@@ -53,9 +53,7 @@ describe("shortlist visibility", () => {
     const sk = await scanner("sk");
     expect(sk).toContain("Užší výber");
     expect(sk).toContain("Najvyššie podľa pravidiel");
-    const dash = await dashboard();
-    expect(dash).toContain('data-shortlist="top"');
-    expect(dash).toContain("Open the full shortlist");
+    expect(await dashboard()).not.toContain("data-shortlist=");
   });
 
   it("shows the model portfolio lens: whole percents for customers, exact weights for the owner", async () => {
@@ -73,20 +71,20 @@ describe("shortlist visibility", () => {
   it("gives an anonymous visitor the lock card while PAYWALL is off, without loading the shortlist", async () => {
     process.env.PAYWALL = "off";
     who.viewer = anonymous;
-    for (const html of [await scanner(), await dashboard()]) {
-      expect(html).toContain('data-tier-lock="scanner-shortlist"');
-      expect(html).not.toContain("data-shortlist=");
-    }
+    const html = await scanner();
+    expect(html).toContain('data-tier-lock="scanner-shortlist"');
+    expect(html).not.toContain("data-shortlist=");
+    expect(await dashboard()).not.toContain("data-tier-lock");
     expect(loader.calls).toBe(0);
   });
 
   it("gives a free viewer the lock card and none of the shortlist rows", async () => {
     who.viewer = free;
-    for (const html of [await scanner(), await dashboard()]) {
-      expect(html).toContain('data-tier-lock="scanner-shortlist"');
-      expect(html).not.toContain("data-shortlist=");
-      expect(html).not.toContain("Order decided by");
-    }
+    const html = await scanner();
+    expect(html).toContain('data-tier-lock="scanner-shortlist"');
+    expect(html).not.toContain("data-shortlist=");
+    expect(html).not.toContain("Order decided by");
+    expect(await dashboard()).not.toContain("data-tier-lock");
     expect(loader.calls).toBe(0);
   });
 

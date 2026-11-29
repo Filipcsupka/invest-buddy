@@ -22,8 +22,8 @@ Checked in `src/proxy.ts` and again on each page. Tests: `src/proxy.test.ts` (ro
 
 | Route | Visitor | Free | Passive | Active (Plus, trial) | Owner |
 | --- | --- | --- | --- | --- | --- |
-| `/dashboard` | Paths, macro calendar | Paths, macro calendar | Paths, macro calendar | Paths and the full board | Full board, no paths |
-| `/stocks`, `/company/*`, `/heatmap`, `/track-record`, `/portfolio`, `/insiders` | Sign-in | Plus preview | Plus preview | Open | Open |
+| `/dashboard` | Paths, macro calendar | Paths, macro calendar | Paths, ETF block, macro calendar | Portfolio, stocks and ETF blocks, no paths | Portfolio, stocks and ETF blocks, no paths |
+| `/stocks`, `/company/*`, `/heatmap`, `/track-record`, `/insiders` | Sign-in | Plus preview | Plus preview | Open | Open |
 | `/screener`, `/news`, `/congress` | Sign-in | Plus preview | Plus preview | Open | Open |
 | `/etf`, `/etf/fund/*`, `/etf/track-record` | Sign-in | Plus preview | Open | Open | Open |
 | `/indices`, `/economy`, `/calendar` | Sign-in | Plus preview | Open | Open | Open |

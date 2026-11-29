@@ -81,7 +81,7 @@ Every value is a token in `src/app/globals.css`, set with `light-dark()`. Light 
 - **Accent orange** (`--accent`, #fb8c09 / #ff9a22): the single call to action per view and the active nav icon. Always dark ink on it (`--accent-on`), never white. `--accent-ink` is the AA text version.
 - **State bands**: green Conditions met, blue Watching, amber Waiting, orange Not now, red Criteria broken, grey Not enough data. Each has a text colour, a wash and an on-colour. A state is always shown with an icon and a label as well as colour.
 - **Tier mark**: violet, used only for Paid badges, the paid frame and lock cards.
-- **Area colours** (`--area-stocks`, `--area-etf`, `--area-indices`, each with `-on`, `-wash` and `-nav`): one hue per investor path, so a reader always knows the area. Stocks is teal (Active investor), ETF is indigo (Passive investor), Indices is magenta (Market overview). They mark the sidebar group, the area chip in page headers and the dashboard path cards, and nothing else. `-nav` is the value on the navy sidebar. An area colour always comes with the area name or its icon.
+- **Area colours** (`--area-stocks`, `--area-etf`, `--area-indices`, each with `-on`, `-wash` and `-nav`): one hue per investor path, so a reader always knows the area. Stocks is teal (Active investor), ETF is indigo (Passive investor), Indices is magenta (Market overview). They mark the sidebar group, the area chip in page headers, the dashboard path cards, the dashboard section titles and the dashboard asset class cards, and nothing else. `-nav` is the value on the navy sidebar. An area colour always comes with the area name or its icon.
 - **Neutrals**: ground, sheet (white), sheet-hover, sheet-raised, ink, ink-2, ink-3, rule, rule-strong.
 
 Rules: orange is rare. Red and green never carry meaning alone. Area colours never stand for a state or a score. Dark mode is designed, not inverted: near-black ground, lifted sheets, lighter signal and state colours.
@@ -115,7 +115,7 @@ Two soft, cool shadows (`--shadow-1`, `--shadow-2`) with offset and blur, plus a
 
 - **Buttons.** `.button` is signal blue with a soft shadow. `.button.secondary` is white with a rule border. `.button.cta` is orange with dark ink. Minimum 44px tall.
 - **Chips (`StateChip`).** Pill, tinted wash, 38% border of the state colour, icon plus label, three sizes.
-- **State strip.** A white rounded card with the label, a Pause pill on the right and a slowly scrolling row of `TICKER [chip] to [chip]` pills. It pauses on hover and focus and stands still with reduced motion.
+- **State strip.** A white rounded card with the label, a Pause pill on the right and a slowly scrolling row of `TICKER [chip] to [chip]` items split by hairlines. ETF rows use band chips. It pauses on hover and focus and stands still with reduced motion.
 - **Score dial and bar.** Round-capped arc on a 10% ink track; the bar is a pill track with a round fill. Both settle in once.
 - **Rule rows.** Display-font group heads, a round pass mark in green, plain fail and no-data marks.
 - **Data tables.** A card: 14px radius, shadow-1, sticky tinted header, sheet-hover rows, signal-tint selected row.

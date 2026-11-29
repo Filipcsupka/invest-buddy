@@ -4,7 +4,6 @@ import type { Locale } from "./index";
 const en = {
   rank: "Rank",
   rankShort: "#",
-  kpiHint: "Select a state to filter the lists below.",
   filters: "Filters",
   rulesPips: "{met} of {total} rules met",
   results: "Results",
@@ -13,7 +12,6 @@ const en = {
 const sk: typeof en = {
   rank: "Poradie",
   rankShort: "#",
-  kpiHint: "Vyberte stav a zoznamy nižšie sa prefiltrujú.",
   filters: "Filtre",
   rulesPips: "Splnené pravidlá: {met} z {total}",
   results: "Výsledky",

@@ -1,12 +1,14 @@
 import type { MarketDataProvider } from "../data/providers";
 import { parseFlexStatement } from "./flex";
 import { toEurPortfolio, type EurPortfolio } from "./eur";
+import { costReturnByClass, flexCategories, flexCategory, type AssetClass, type FlexCategory } from "./asset-class";
 
 export interface PortfolioSnapshot {
   asOf: string;
   publishOn: string;
   sample: boolean;
-  weights: { symbol: string; weightPercent: number }[];
+  weights: ({ symbol: string; weightPercent: number } & FlexCategory)[];
+  costReturnPercent?: Partial<Record<AssetClass, number>>;
   /** Fixture and legacy shapes only. Live snapshots leave it empty: the page builds the series from portfolio_nav_history. */
   series: { date: string; nav: number; twrPercent: number; benchmark: number }[];
 }
@@ -48,26 +50,27 @@ export function parseFlexPortfolio(xml: string, today = new Date().toISOString()
 }
 
 /** Live shape: weights only. The series comes from portfolio_nav_history, so no amounts and no benchmark are stored here. */
-function normalizeLive(xml: string, delayTradingDays: number): PortfolioSnapshot {
+function normalizeLive(xml: string, delayTradingDays: number, positions: readonly Record<string, unknown>[]): PortfolioSnapshot {
   const eur = parseFlexPortfolio(xml);
+  const categories = flexCategories(positions);
   const total = eur.positions.reduce((sum, p) => sum + p.valueEur, 0);
   if (!eur.positions.length || total <= 0) throw new Error("Incomplete Flex statement");
   if (!eur.fromDate || eur.fromDate >= eur.asOf) throw new Error("Flex period too short");
   if (eur.nav.start <= 0) throw new Error("Flex NAV invalid");
-  const weights = eur.positions.map((p) => ({ symbol: p.symbol, weightPercent: Number((100 * p.valueEur / total).toFixed(2)) }));
-  return { asOf: eur.asOf, publishOn: tradingDayAfter(eur.asOf, delayTradingDays), sample: false, weights, series: [] };
+  const weights = eur.positions.map((p) => ({ symbol: p.symbol, weightPercent: Number((100 * p.valueEur / total).toFixed(2)), ...categories.get(p.symbol) }));
+  return { asOf: eur.asOf, publishOn: tradingDayAfter(eur.asOf, delayTradingDays), sample: false, weights, costReturnPercent: costReturnByClass(eur.positions, categories), series: [] };
 }
 
 export async function normalizeFlex(xml: string, benchmarkProvider: MarketDataProvider, delayTradingDays = 1): Promise<PortfolioSnapshot> {
   const raw = parseFlexStatement(xml);
-  if (raw.navSummary) return normalizeLive(xml, delayTradingDays);
+  if (raw.navSummary) return normalizeLive(xml, delayTradingDays, raw.positions);
   if (!raw.positions.length || !raw.nav.length) throw new Error("Incomplete Flex statement");
   const nav = raw.nav.map((row) => ({ date: iso(row.reportDate ?? row.date), twr: number(row.twr ?? row.TWR) }))
     .sort((a, b) => a.date.localeCompare(b.date));
   if (new Set(nav.map((point) => point.date)).size !== nav.length) throw new Error("Duplicate NAV date");
   const asOf = nav.at(-1)!.date;
   const weights = raw.positions.filter((row) => String(row.symbol ?? "").toUpperCase() !== "CASH")
-    .map((row) => ({ symbol: String(row.symbol ?? ""), weightPercent: number(row.weightPercent ?? row.weight) }));
+    .map((row) => ({ symbol: String(row.symbol ?? ""), weightPercent: number(row.weightPercent ?? row.weight), ...flexCategory(row) }));
   if (!weights.length || weights.some((row) => !/^[A-Z0-9.\-]+$/.test(row.symbol) || row.weightPercent < 0 || row.weightPercent > 100)) throw new Error("Invalid positions");
   const bars = await benchmarkProvider.bars("SPY");
   const byDate = new Map(bars.map((bar) => [bar.date, bar.close]));

@@ -5,16 +5,18 @@ import type { Viewer } from "@/viewer/viewer";
 const scores = vi.fn();
 const portfolio = vi.fn();
 const viewer = vi.fn();
-const marketData = vi.fn();
 const changes = vi.fn();
+const etfTop = vi.fn();
+const etfChanges = vi.fn();
 vi.mock("@/data/store", () => ({ latestScoreSummaries: () => scores(), latestScores: () => scores(), latestPortfolio: () => portfolio() }));
 vi.mock("@/data/state-changes", () => ({ latestStateChanges: () => changes() }));
 vi.mock("@/viewer/get-viewer", () => ({ getViewer: () => viewer() }));
 vi.mock("@/data/macro-calendar-store", () => ({ storedMacroEvents: async () => [] }));
-vi.mock("@/data/cross-market-dashboard", async (importOriginal) => ({ ...await importOriginal<typeof import("@/data/cross-market-dashboard")>(), latestCrossMarketData: () => marketData(), latestPeriodPrices: async () => ({ stocks: {}, funds: {} }) }));
+vi.mock("@/data/etf-state-changes", () => ({ latestEtfBandChanges: () => etfChanges() }));
+vi.mock("@/db/etf-catalog", async (importOriginal) => ({ ...await importOriginal<typeof import("@/db/etf-catalog")>(), etfTopRated: () => etfTop() }));
 import Dashboard, { dashboardStockAccess } from "./page";
 
-const props = (locale: "en" | "sk") => ({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({}) });
+const props = (locale: "en" | "sk") => ({ params: Promise.resolve({ locale }) });
 const viewers: Record<string, Viewer> = {
   anonymous: { tier: "free", preview: false },
   free: { tier: "free", preview: false, userId: "6", plan: "free" },
@@ -35,7 +37,8 @@ beforeEach(() => {
   scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
   portfolio.mockResolvedValue(null);
   changes.mockResolvedValue([]);
-  marketData.mockResolvedValue({ sample: false, funds: [], indices: [] });
+  etfTop.mockResolvedValue({ groups: [], sample: false });
+  etfChanges.mockResolvedValue({ asOf: null, comparable: false, changes: [] });
 });
 afterEach(() => { process.env = { ...env }; vi.clearAllMocks(); });
 
@@ -67,9 +70,10 @@ describe("choose your path", () => {
     expect(scores).not.toHaveBeenCalled();
     expect(portfolio).not.toHaveBeenCalled();
     expect(changes).not.toHaveBeenCalled();
-    expect(marketData).not.toHaveBeenCalled();
     expect(html).not.toContain("data-state=\"setup\"");
-    expect(html).not.toContain("Portfolio structure (example)");
+    expect(html).not.toContain("data-portfolio");
+    expect(html).not.toContain("data-stocks-block");
+    expect(html.includes("data-etf-block")).toBe(name === "passive");
   });
 
   it.each([
@@ -111,15 +115,13 @@ describe("choose your path", () => {
     expect(card(html, "active")).toContain("Nie je vo vašom pláne");
   });
 
-  it.each(["plus", "trial"] as const)("%s: highlights Active, shows the others as included, and keeps the stock board", async (name) => {
+  it.each(["plus", "trial"] as const)("%s: gets the overview without path cards", async (name) => {
     viewer.mockResolvedValue(viewers[name]);
     const html = renderToStaticMarkup(await Dashboard(props("en")));
-    expect(card(html, "active")).toContain('data-state="current"');
-    expect(card(html, "active")).toContain('href="/en/stocks"');
-    expect(card(html, "passive")).toContain('data-state="open"');
-    expect(card(html, "passive")).toContain("Included in your plan");
-    expect(card(html, "overview")).toContain('href="/en/indices"');
-    expect(html).not.toContain('data-state="locked"');
+    expect(html).not.toContain("data-investor-paths");
+    expect(html).toContain("data-portfolio");
+    expect(html).toContain("data-stocks-block");
+    expect(html).toContain("data-etf-block");
     expect(scores).toHaveBeenCalled();
   });
 
@@ -151,18 +153,14 @@ describe("choose your path", () => {
   });
 });
 
-it("does not call an open-to-everyone path part of a Passive plan in the fixture sample universe", async () => {
+it("gives a Passive viewer the full overview in the fixture sample universe", async () => {
   process.env.EODHD_PRIVATE_USE = "off";
   process.env.DATA_MODE = "fixture";
-  process.env.MARKETS_VIEWS = "on";
   viewer.mockResolvedValue({ tier: "free", preview: false, userId: "5", plan: "passive" });
-  scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
-  portfolio.mockResolvedValue(null);
-  changes.mockResolvedValue([]);
   const html = renderToStaticMarkup(await Dashboard(props("en")));
-  expect(card(html, "active")).toContain('data-state="open"');
-  expect(card(html, "active")).not.toContain("Included in your plan");
-  expect(card(html, "passive")).toContain('data-state="current"');
+  expect(html).not.toContain("data-investor-paths");
+  expect(html).toContain("data-stocks-block");
+  expect(html).toContain("data-etf-block");
 });
 
 it.each([["en", "Stocks", "ETFs", "Indices"], ["sk", "Akcie", "ETF", "Indexy"]] as const)("gives each card its area colour and name: Active=Stocks, Passive=ETF, Market overview=Indices (%s)", async (locale, stocks, etf, indices) => {
@@ -188,11 +186,10 @@ it.each([
       const html = renderToStaticMarkup(await Dashboard(props("en")));
       expect(html).toContain("data-investor-paths");
       expect(html).not.toContain('href="/en/company/');
-      expect(html).not.toContain("Highest rule scores");
+      expect(html).not.toContain("data-stocks-block");
       expect(scores).not.toHaveBeenCalled();
       expect(portfolio).not.toHaveBeenCalled();
       expect(changes).not.toHaveBeenCalled();
-      expect(marketData).not.toHaveBeenCalled();
     }
 });
 
@@ -204,4 +201,19 @@ it("private use off with a display licence: a visitor still gets only the path c
   const html = renderToStaticMarkup(await Dashboard(props("en")));
   expect(html).toContain("data-investor-paths");
   expect(scores).not.toHaveBeenCalled();
+});
+
+it("gives a Passive viewer without stock access the ETF block and no stock or portfolio data", async () => {
+  process.env.DATA_MODE = "db";
+  viewer.mockResolvedValue({ tier: "free", preview: false, userId: "5", plan: "passive" });
+  etfTop.mockResolvedValue({ groups: [{ assetClass: "equity", funds: [{ listingKey: "VWCE.XETRA", name: "Vanguard FTSE All-World", mnemonic: "VWCE", exchange: "XETRA", isin: null, assetClass: "equity", percent: 81, band: "rulesMet", incompleteData: false, evidencedMax: 90, groupsWithData: 7, applicableGroups: 7, terPct: 0.22, aumEurM: 900, aumGap: null }] }], sample: false });
+  const html = renderToStaticMarkup(await Dashboard(props("en")));
+  expect(html).toContain("data-investor-paths");
+  expect(html).toContain("data-etf-block");
+  expect(html).toContain('href="/en/etf/fund/VWCE.XETRA"');
+  expect(etfChanges).toHaveBeenCalledOnce();
+  expect(scores).not.toHaveBeenCalled();
+  expect(portfolio).not.toHaveBeenCalled();
+  expect(changes).not.toHaveBeenCalled();
+  expect(html).not.toContain("data-portfolio");
 });

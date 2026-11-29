@@ -117,7 +117,7 @@ export function PerformanceChart({ locale, points, label }: { locale: Locale; po
         <path d={area} className="pc-area-gain" clipPath={`url(#${clipAbove})`} />
         <path d={area} className="pc-area-loss" clipPath={`url(#${clipBelow})`} />
         {bench.some((v) => v != null) && <path d={line(bench)} className="pc-line-bench" />}
-        <path d={line(portfolio)} className="pc-line-portfolio" />
+        <path d={line(portfolio)} className="pc-line-portfolio" pathLength={1} />
         <circle cx={x(lastP.date)} cy={y(portfolio.at(-1)!)} r={4} className="pc-dot" data-tone={tone(portfolio.at(-1)!)} />
         {dateTicks.map((i) => (
           <text key={i} x={x(points[i].date)} y={H - 8} className="pc-axis" textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}>{formatDate(locale, points[i].date, "short")}</text>

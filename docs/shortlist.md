@@ -49,7 +49,7 @@ The kept list is grouped by sector group with a count and share, for example "9 
 
 ## Top picks (S1)
 
-On 2026-11-12 the stored Setup met count was 54, and 20 on 2026-11-13 after the macro fix (#370). Nobody looks at 50 names, so the scanner and the dashboard now open with the first `SHORTLIST_TOP_N` names (default 6, accepted 1 to 15) in lens order. The block is titled "Highest ranked by the rules". Each name shows its theme, sector group, displayed percent, F3 flags and why it sits where it does: first by the rules, the tie-breaker against the name above with its value, or "placed after the names above" when the lens moved it. Below the names are two collapsed parts: the full shortlist (on the scanner, the grouped view described above) and every Setup met name of the day. The dashboard links to the scanner for the full view.
+A day can have dozens of Setup met names, so the scanner opens with the first `SHORTLIST_TOP_N` names (default 6, accepted 1 to 15) in lens order. The block is titled "Highest ranked by the rules". Each name shows its theme, sector group, displayed percent, F3 flags and why it sits where it does: first by the rules, the tie-breaker against the name above with its value, or "placed after the names above" when the lens moved it. Below the names are two collapsed parts: the full shortlist (on the scanner, the grouped view described above) and every Setup met name of the day.
 
 The wording follows ADR-001: no action words, no amounts, no position sizes. The page tests check the rendered block in both languages for buy, sell, hold, recommend and their Slovak forms, and for EUR.
 
@@ -84,7 +84,7 @@ Customers see this as information about the public model portfolio: the newest p
 
 ## Who sees it
 
-The scanner shows the top picks with the full view collapsed under them, and the dashboard shows the top picks block. The list is built from vendor-backed data, so it follows `canUseVendorData`: the owner and customers with an active Plus or trial plan see it. Everyone else gets a lock card and the page does not load the shortlist, including anonymous visitors while `PAYWALL` is off. `SHORTLIST_VIEW=off` hides it for everyone; the default is on.
+The scanner shows the top picks with the full view collapsed under them. The list is built from vendor-backed data, so it follows `canUseVendorData`: the owner and customers with an active Plus or trial plan see it. Everyone else gets a lock card and the page does not load the shortlist, including anonymous visitors while `PAYWALL` is off. `SHORTLIST_VIEW=off` hides it for everyone; the default is on.
 
 ## Owner limits
 

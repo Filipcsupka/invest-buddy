@@ -47,6 +47,19 @@ describe("live Flex shape", () => {
     expect(snapshot.series).toEqual([]);
     expect(JSON.stringify(snapshot)).not.toMatch(/PRIVATE-ACCOUNT|52000|50000|1495|990|3000|CCCC|cash/i);
   });
+
+  it("carries the Flex asset category into the snapshot and splits the return against cost by class", async () => {
+    const xml = (await readFile(fixture, "utf8"))
+      .replace('symbol="AAAA"', 'symbol="AAAA" assetCategory="STK" subCategory="COMMON"')
+      .replace('symbol="BBBB"', 'symbol="BBBB" assetCategory="STK" subCategory="ETF"');
+    const snapshot = await normalizeFlex(xml, provider);
+    expect(snapshot.weights).toEqual([
+      { symbol: "AAAA", weightPercent: 24.81, assetCategory: "STK", subCategory: "COMMON" },
+      { symbol: "BBBB", weightPercent: 75.19, assetCategory: "STK", subCategory: "ETF" },
+    ]);
+    expect(snapshot.costReturnPercent).toEqual({ stocks: 22.22, etf: 7.14 });
+    expect(JSON.stringify(snapshot)).not.toMatch(/PRIVATE-ACCOUNT|52000|50000|1495|990|3000|2800|810|CCCC|cash/i);
+  });
 });
 
 describe("portfolio job baseline post", () => {

@@ -521,12 +521,19 @@
 /* ── StateStrip ────────────────────────────────────────────── */
 .kit-strip {
   display: grid;
-  gap: var(--s1);
-  padding: var(--s2) var(--s4) var(--s3);
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
   border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
   background: var(--sheet);
   box-shadow: var(--shadow-1);
+}
+.kit-strip .kit-strip-label {
+  font-family: var(--display);
+  font-size: var(--t-base);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 .kit-strip-head {
   display: flex;
@@ -584,23 +591,26 @@
 }
 .kit-strip-list {
   display: flex;
-  gap: var(--s3);
+  gap: 0;
   margin: 0;
-  padding: 0 var(--s6) 0 0;
+  padding: 0;
   list-style: none;
 }
 .kit-strip-item {
   flex: none;
+  border-inline-end: 1px solid var(--rule);
 }
 .kit-strip-link {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
-  padding: 0 var(--s3);
-  border-radius: var(--radius-pill);
-  background: var(--sheet-hover);
+  min-height: 3rem;
+  padding: 0 var(--s5);
   color: inherit;
   text-decoration: none;
+  transition: background-color var(--dur-feedback) var(--ease-out);
+}
+a.kit-strip-link:hover {
+  background: var(--sheet-hover);
 }
 .kit-strip-visual {
   display: inline-flex;
@@ -609,8 +619,35 @@
 }
 .kit-strip-ticker {
   font-family: var(--display);
+  font-size: var(--t-base);
   font-weight: 800;
   letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.kit-band {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--area-etf);
+  border-radius: var(--radius-pill);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.kit-band[data-band="rulesMet"] {
+  background: var(--area-etf);
+  color: var(--area-etf-on);
+}
+.kit-band[data-band="mostlyMet"] {
+  background: var(--area-etf-wash);
+  color: var(--area-etf);
+}
+.kit-band[data-band="partlyMet"] {
+  color: var(--area-etf);
+}
+.kit-band[data-band="fewMet"] {
+  border-color: var(--rule-strong);
+  color: var(--ink-2);
 }
 a.kit-strip-link:hover .kit-strip-ticker {
   color: var(--signal);

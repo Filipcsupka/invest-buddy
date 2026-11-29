@@ -1,207 +1,226 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { scoredUniverse } from "@/data/scored";
 import { gzipSync } from "node:zlib";
-import { toRow } from "@/components/view-model";
+import { scoredUniverse } from "@/data/scored";
+import { samplePortfolio } from "@/portfolio/fixture";
 
 const scores = vi.fn();
 const portfolio = vi.fn();
+const indexed = vi.fn();
 const viewer = vi.fn();
-const marketData = vi.fn();
-const periodPrices = vi.fn();
-vi.mock("@/data/store", () => ({ latestScoreSummaries: () => scores(), latestScores: () => scores(), latestPortfolio: () => portfolio() }));
+const changes = vi.fn();
+const etfChanges = vi.fn();
+const etfTop = vi.fn();
+vi.mock("@/data/store", () => ({ latestScoreSummaries: () => scores(), latestScores: () => scores(), latestPortfolio: () => portfolio(), portfolioIndexedSeries: () => indexed(), stale: () => false }));
 vi.mock("@/viewer/get-viewer", () => ({ getViewer: () => viewer() }));
-vi.mock("@/data/cross-market-dashboard", async (importOriginal) => ({ ...await importOriginal<typeof import("@/data/cross-market-dashboard")>(), latestCrossMarketData: () => marketData(), latestPeriodPrices: () => periodPrices() }));
+vi.mock("@/data/state-changes", () => ({ latestStateChanges: () => changes() }));
+vi.mock("@/data/etf-state-changes", () => ({ latestEtfBandChanges: () => etfChanges() }));
+vi.mock("@/data/macro-calendar-store", () => ({ storedMacroEvents: async () => [] }));
+vi.mock("@/db/etf-catalog", async (importOriginal) => ({ ...await importOriginal<typeof import("@/db/etf-catalog")>(), etfTopRated: () => etfTop() }));
 import Dashboard, * as page from "./page";
-import { PortfolioStructure } from "@/components/dashboard/portfolio-structure";
 
-const props = (locale = "sk", period?: string) => ({ params: Promise.resolve({ locale }), searchParams: Promise.resolve(period ? { period } : {}) });
-const originalMode = process.env.DATA_MODE;
-beforeEach(() => { viewer.mockResolvedValue({ tier: "free", preview: false }); periodPrices.mockResolvedValue({ stocks: {}, funds: {} }); });
-afterEach(() => { scores.mockReset(); portfolio.mockReset(); viewer.mockReset(); marketData.mockReset(); periodPrices.mockReset(); process.env.DATA_MODE = originalMode; });
+const props = (locale = "sk") => ({ params: Promise.resolve({ locale }) });
+const plus = { tier: "paid", preview: false, userId: "3", plan: "plus" };
+const owner = { tier: "admin", preview: false, owner: true, userId: "1" };
+const fund = (listingKey: string, percent: number, band: string, incompleteData = false) => ({ listingKey, name: `${listingKey} World Equity UCITS ETF`, mnemonic: listingKey, exchange: "XETRA", isin: null, assetClass: "equity", percent, band, incompleteData, evidencedMax: 90, groupsWithData: 7, applicableGroups: 7, terPct: 0.2, aumEurM: 900, aumGap: null });
+const env = { ...process.env };
+const series = Array.from({ length: 6 }, (_, index) => ({ date: `2026-11-0${index + 2}`, portfolio: 100 + index, benchmark: 100 + index / 2 }));
 
-describe("merged stock screen", () => {
-  // Stored stock data needs a stock permission (canSeeStockData): these tests render the board for an Active customer.
-  beforeEach(() => {
-    viewer.mockResolvedValue({ tier: "paid", preview: false, userId: "3", plan: "plus" });
-    marketData.mockResolvedValue({ sample: false, funds: [], indices: [] });
-  });
+beforeEach(() => {
+  process.env.DATA_MODE = "db";
+  viewer.mockResolvedValue(plus);
+  scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
+  portfolio.mockResolvedValue(null);
+  indexed.mockResolvedValue({ points: [], twrPercent: null, benchmarkPercent: null });
+  changes.mockResolvedValue([]);
+  etfChanges.mockResolvedValue({ asOf: null, comparable: false, changes: [] });
+  etfTop.mockResolvedValue({ groups: [], sample: false });
+});
+afterEach(() => { process.env = { ...env }; vi.clearAllMocks(); });
+
+describe("dashboard overview", () => {
   it.each(["en", "sk"])("shows empty and stale live data in %s", async (locale) => {
-    process.env.DATA_MODE = "db";
-    portfolio.mockResolvedValue(null);
-    scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
     const empty = renderToStaticMarkup(await Dashboard(props(locale)));
     expect(empty).toContain(locale === "en" ? "No data yet" : "Zatiaľ tu nie sú údaje");
     expect(empty).not.toMatch(/SAMPLE DATA|UKÁŽKOVÉ ÚDAJE/);
     scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: "2026-01-01", stale: true });
     const old = renderToStaticMarkup(await Dashboard(props(locale)));
     expect(old).toContain(locale === "en" ? "Stale since" : "Zastarané od");
-    expect(old).not.toMatch(/SAMPLE DATA|UKÁŽKOVÉ ÚDAJE/);
   });
-  it("uses dashboard metadata and includes the controls and state groups", async () => {
+
+  it("uses dashboard metadata and puts the portfolio first, then stocks, then ETFs", async () => {
     const rows = await scoredUniverse();
     scores.mockResolvedValue({ rows, sample: true, lastUpdated: rows[0].result.asOf, stale: false });
-    portfolio.mockResolvedValue(null);
+    portfolio.mockResolvedValue(samplePortfolio);
     const meta = await page.generateMetadata(props());
     expect(meta.alternates?.canonical).toBe("/sk/dashboard");
+    expect(meta.title).toBe("Prehľad");
     const html = renderToStaticMarkup(await Dashboard(props()));
-    expect(html).toContain("Hľadať v zozname");
-    expect(html).toContain("Stav pravidiel");
-    expect(html).toContain("Ostatné stavy");
-    expect(html).toContain('aria-sort="descending"');
-    expect(html).not.toContain('href="/sk/scanner"');
+    const order = ["data-portfolio", "data-stocks-block", "data-etf-block"].map((marker) => html.indexOf(marker));
+    expect(order.every((index) => index > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html).toContain("Prehľad najvyšších skóre");
+    expect(html).toContain("Zmeny stavov");
+    expect(html).toMatch(/href="\/sk\/company\/[A-Z.]+"/);
+    expect(html).not.toContain("Hľadať v zozname");
+    expect(html).not.toContain("data-investor-paths");
   });
 
-  it("shows holdings only from the published portfolio snapshot and no weights", async () => {
+  it("shows the chart, KPIs, disclosure, delay note and the largest weights from the published snapshot", async () => {
+    portfolio.mockResolvedValue({ asOf: "2026-11-07", publishOn: "2026-11-10", sample: false, series: [], costReturnPercent: { stocks: 12.34 },
+      weights: [{ symbol: "NVDA", weightPercent: 40 }, { symbol: "MSFT", weightPercent: 25 }, { symbol: "AMZN", weightPercent: 15 }, { symbol: "GOOGL", weightPercent: 10 }, { symbol: "META", weightPercent: 6 }, { symbol: "TSM", weightPercent: 4, assetCategory: "STK", subCategory: "COMMON" }] });
+    indexed.mockResolvedValue({ points: series, twrPercent: 5, benchmarkPercent: 2.5 });
+    const html = renderToStaticMarkup(await Dashboard(props("en")));
+    expect(indexed).toHaveBeenCalledOnce();
+    expect(html).toContain("Owner&#x27;s portfolio");
+    expect(html).toContain("Return since start");
+    expect(html).toContain("SPY over the same period");
+    expect(html).toContain('pathLength="1"');
+    expect(html).toContain("Published one trading day after the statement date.");
+    expect(html).toContain("The site owner holds the positions shown.");
+    expect(html).toContain("The 5 largest of 6 positions by weight.");
+    expect(html).toContain("NVDA");
+    expect(html).not.toContain(">TSM<");
+    expect(html).toContain("Return against cost (past, not a forecast)");
+    expect(html).toContain("+12.34 %");
+    expect(html).toContain("No ETF held");
+    expect(html).not.toMatch(/EUR|€/);
+  });
+
+  it("splits share, return against cost and count by the Flex asset class", async () => {
+    portfolio.mockResolvedValue({ asOf: "2026-11-07", publishOn: "2026-11-10", sample: false, series: [], costReturnPercent: { stocks: 3.5, etf: -1.25 },
+      weights: [{ symbol: "AAPL", weightPercent: 70, assetCategory: "STK", subCategory: "COMMON" }, { symbol: "VWCE", weightPercent: 30, assetCategory: "STK", subCategory: "ETF" }] });
+    const html = renderToStaticMarkup(await Dashboard(props("sk")));
+    const card = (assetClass: string) => html.match(new RegExp(`<article[^>]*data-asset-class="${assetClass}"[\\s\\S]*?</article>`))?.[0] ?? "";
+    expect(card("stocks")).toContain("70,0 %");
+    expect(card("stocks")).toContain("+3,50 %");
+    expect(card("etf")).toContain("30,0 %");
+    expect(card("etf")).toContain("−1,25 %");
+    expect(card("etf")).not.toContain("Žiadne ETF v portfóliu");
+    expect(card("etf")).toContain("Výnos voči nákupnej cene (minulosť, nie prognóza)");
+  });
+
+  it("shows the history notice below the minimum number of points", async () => {
+    portfolio.mockResolvedValue({ asOf: "2026-11-07", publishOn: "2026-11-10", sample: false, series: [], weights: [{ symbol: "NVDA", weightPercent: 100 }] });
+    indexed.mockResolvedValue({ points: series.slice(0, 2), twrPercent: null, benchmarkPercent: null });
+    const html = renderToStaticMarkup(await Dashboard(props("en")));
+    expect(html).toContain("History builds from");
+    expect(html).not.toContain("pc-line-portfolio");
+  });
+
+  it("renders the ETF block with band changes and top-rated tiles for an entitled viewer", async () => {
+    viewer.mockResolvedValue(owner);
+    etfChanges.mockResolvedValue({ asOf: "2026-11-20", comparable: true, changes: [{ listingKey: "VWCE.XETRA", name: "Vanguard FTSE All-World", mnemonic: "VWCE", from: "mostlyMet", to: "rulesMet", asOf: "2026-11-20" }] });
+    etfTop.mockResolvedValue({ groups: [{ assetClass: "equity", funds: [fund("AAA", 70, "mostlyMet"), fund("BBB", 80, "rulesMet"), fund("CCC", 75, "mostlyMet", true)] }], sample: false });
+    const html = renderToStaticMarkup(await Dashboard(props("en")));
+    const block = html.slice(html.indexOf("data-etf-block"));
+    expect(block).toContain("Rating band changes");
+    expect(block).toContain("VWCE: Mostly met to Rules met");
+    expect(block).toContain('data-band="rulesMet"');
+    expect(block).toContain('href="/en/etf/fund/VWCE.XETRA"');
+    expect(block).toContain("Highest ETF ratings");
+    expect([...block.matchAll(/href="\/en\/etf\/fund\/(\w+)\.?/g)].map((match) => match[1]).slice(1)).toEqual(["BBB", "CCC", "AAA"]);
+    expect(block).toContain("Incomplete data");
+    expect(block).toContain('aria-describedby="etf-disclaimer"');
+    expect(block).toContain('id="etf-disclaimer"');
+  });
+
+  it("orders tied ETF tiles by EUR AUM like the top-rated read", async () => {
+    viewer.mockResolvedValue(owner);
+    etfTop.mockResolvedValue({ groups: [{ assetClass: "equity", funds: [{ ...fund("TA", 80, "rulesMet"), aumEurM: 1000 }] }, { assetClass: "bond", funds: [{ ...fund("TB", 80, "rulesMet"), aumEurM: 2000 }] }], sample: false });
+    const html = renderToStaticMarkup(await Dashboard(props("en")));
+    const block = html.slice(html.indexOf("data-etf-block"));
+    expect([...block.matchAll(/href="\/en\/etf\/fund\/(\w+)"/g)].map((match) => match[1])).toEqual(["TB", "TA"]);
+  });
+
+  it("shows an empty band strip and the empty top list", async () => {
+    etfChanges.mockResolvedValue({ asOf: "2026-11-20", comparable: true, changes: [] });
+    const html = renderToStaticMarkup(await Dashboard(props("en")));
+    expect(html).toContain("No rating band changed among the 50 highest rated funds in the latest run.");
+    expect(html).toContain("No fund has a current rating yet.");
+  });
+
+  it.each([["en", "Not enough rating history to compare yet."], ["sk", "Na porovnanie zatiaľ nie je dosť histórie hodnotení."]])("says when there is no earlier run to compare (%s)", async (locale, text) => {
+    etfChanges.mockResolvedValue({ asOf: "2026-11-20", comparable: false, changes: [] });
+    const html = renderToStaticMarkup(await Dashboard(props(locale)));
+    expect(html).toContain(text);
+    expect(html).not.toContain("No rating band changed");
+  });
+
+  it("keeps the state strip pause control, the band labels and the disclaimer link on the stock tiles", async () => {
     const rows = await scoredUniverse();
     scores.mockResolvedValue({ rows, sample: true, lastUpdated: rows[0].result.asOf, stale: false });
-    portfolio.mockResolvedValue({ weights: [{ symbol: rows[0].instrument.ticker, weightPercent: 34 }] });
-    const html = renderToStaticMarkup(await Dashboard(props()));
-    expect(html).toContain("V portfóliu");
-    expect(html).not.toContain("34 %");
-    portfolio.mockResolvedValue(null);
-    expect(renderToStaticMarkup(await Dashboard(props()))).not.toContain("V portfóliu");
-  });
-
-  it("renders a 511-name dashboard below one megabyte gzip without price bars in client rows", async () => {
-    const fixture = await scoredUniverse();
-    const fullRows = Array.from({ length: 511 }, (_, index) => {
-      const original = fixture[index % fixture.length];
-      const ticker = `T${index.toString().padStart(3, "0")}`;
-      return { instrument: { ...original.instrument, ticker, name: `Company ${index}` }, result: { ...original.result, ticker } };
-    });
-    const rows = fullRows.map(({ instrument, result }) => ({ instrument, result: { ...result, inputs: { ...result.inputs, bars: [] } } }));
-    const screenRows = rows.map((row) => toRow("en", row));
-    const oldClientProps = JSON.stringify({ profileRows: fullRows, scannerRows: screenRows });
-    const before = gzipSync(oldClientProps).length;
-    const clientProps = JSON.stringify({ profileRows: screenRows, scannerRows: screenRows });
-    const after = gzipSync(clientProps).length;
-    expect(clientProps).not.toContain('"bars"');
-    expect(after).toBeLessThan(before);
-    scores.mockResolvedValue({ rows, sample: true, lastUpdated: rows[0].result.asOf, stale: false });
-    portfolio.mockResolvedValue(null);
+    changes.mockResolvedValue([{ ticker: "NVDA", from: "watch", to: "setup", asOf: rows[0].result.asOf }, { ticker: "AMD", from: "wait", to: "watch", asOf: rows[0].result.asOf }]);
     const html = renderToStaticMarkup(await Dashboard(props("en")));
-    if (process.env.PERF_MEASURE === "1") console.info(JSON.stringify({ names: 511, beforeClientPropsBytes: Buffer.byteLength(oldClientProps), beforeClientPropsGzip: before, afterClientPropsBytes: Buffer.byteLength(clientProps), afterClientPropsGzip: after, htmlBytes: Buffer.byteLength(html), htmlGzip: gzipSync(html).length }));
-    expect(html).toContain("511");
-    expect([...html.matchAll(/<tr data-state=/g)].length).toBeLessThanOrEqual(200);
-    expect(clientProps).toContain("T510");
-    expect(gzipSync(html).length).toBeLessThan(1_000_000);
-  }, 30_000);
-});
-
-describe("cross-market dashboard", () => {
-  it.each(["en", "sk"])("renders the portfolio structure and dated sleeves in %s for an entitled viewer", async (locale) => {
-    viewer.mockResolvedValue({ tier: "admin", preview: false, owner: true });
-    scores.mockResolvedValue({ rows: [], sample: true, lastUpdated: null, stale: false });
-    portfolio.mockResolvedValue(null);
-    marketData.mockResolvedValue({ sample: true, funds: [
-      { key: "F1", name: "Global sample equity fund", symbol: "F1", assetClass: "equity", region: "Global", trackedIndex: "Global index", scorePercent: 92, terPercent: 0.1, aumUsdM: 1000, asOf: "2026-11-06" },
-      { key: "F2", name: "Bond sample fund", symbol: "F2", assetClass: "bond", region: "Global", trackedIndex: "Bond index", scorePercent: 88, terPercent: 0.12, aumUsdM: 800, asOf: "2026-11-05" },
-    ], indices: [{ code: "SAMPLE", name: "Sample index", asOf: "2026-11-07", closes: Array.from({ length: 253 }, (_, index) => 100 + index), aboveMa200: true, return1y: 8, volatility1y: 12 }] });
-    periodPrices.mockResolvedValue({ stocks: {}, funds: { "F1": { asOf: "2026-11-07", closes: Array.from({ length: 253 }, (_, index) => 100 + index) } } });
-    const html = renderToStaticMarkup(await Dashboard(props(locale, "3m")));
-    expect(html).toContain(locale === "en" ? "Highest rule scores" : "Najvyššie skóre podľa pravidiel");
-    expect(html).toContain('/' + locale + '/dashboard?period=3m');
-    expect(html).toContain('aria-current="page"');
-    expect(html).toContain(locale === "en" ? "Return over period (past, not a forecast)" : "Zmena za obdobie (minulosť, nie prognóza)");
-    expect(html).toContain(locale === "en" ? "Insufficient price history" : "Nedostatočná história cien");
-    expect(html).toContain(locale === "en" ? "Portfolio structure (example)" : "Štruktúra portfólia (príklad)");
-    expect(html).toContain(locale === "en" ? "No names meet the shortlist checks yet." : "Žiadna firma zatiaľ nespĺňa podmienky užšieho výberu.");
-    expect(html).toContain("Global sample equity fund");
-    expect(html).toContain("Bond sample fund");
-    expect(html).toContain('dateTime="2026-11-06"');
-    expect(html).toContain('href="/' + locale + '/stocks"');
-    expect(html).toContain('href="/' + locale + '/etf"');
-    expect(html).toContain('href="/' + locale + '/indices"');
-    expect(html).toContain(locale === "en" ? 'aria-label="Market views"' : 'aria-label="Prehľady trhov"');
-    expect(html).toContain('AU-Adviser_guide-Vanguard_Core-Satellite_Model_Portfolios_with_LIS.pdf');
-    expect(html).toContain('9781119487333/f06.xhtml');
-    expect(html).toContain('the_vanguard_asset_allocation_model_an_investment_solution_for_active_passive_factor_portfolios.pdf');
-    expect(html).toContain(locale === "en" ? "Informational screening only" : "Iba informačný prehľad");
-    const panel = html.slice(html.indexOf('id="portfolio-structure-title"'), html.indexOf('id="structure-references-title"'));
-    expect(panel).not.toMatch(/\b(?:buy|sell|recommend|best|top picks)\b/i);
-    const periods = html.slice(html.indexOf('id="period-highlights-title"'), html.indexOf('id="portfolio-structure-title"'));
-    expect(periods).not.toMatch(/\b(?:buy|sell|recommend|best|top picks)\b/i);
+    const stocks = html.slice(html.indexOf("data-stocks-block"), html.indexOf("data-etf-block"));
+    expect(stocks).toContain("kit-strip-toggle");
+    expect(stocks).toContain("NVDA: Watching to Conditions met");
+    expect(stocks).toContain('aria-describedby="stocks-disclaimer"');
+    expect(stocks).toContain('id="stocks-disclaimer"');
+    expect(stocks).toMatch(/class="kit-chip" data-state="\w+"/);
+    expect(stocks).not.toContain("Buy zone");
   });
 
-  it.each(["plus", "trial"])("shows the same entitled panel to %s customers", async (plan) => {
-    viewer.mockResolvedValue({ tier: "paid", preview: false, userId: "customer", plan });
-    scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
-    portfolio.mockResolvedValue(null);
-    marketData.mockResolvedValue({ sample: false, funds: [], indices: [] });
+  it("uses no advice wording in the new sections", async () => {
+    viewer.mockResolvedValue(owner);
+    portfolio.mockResolvedValue(samplePortfolio);
+    etfTop.mockResolvedValue({ groups: [{ assetClass: "equity", funds: [fund("AAA", 80, "rulesMet")] }], sample: false });
+    for (const locale of ["en", "sk"]) {
+      const html = renderToStaticMarkup(await Dashboard(props(locale)));
+      const board = html.slice(html.indexOf("data-portfolio"));
+      expect(board).not.toMatch(/\b(?:buy|sell|add|recommended?|best|top picks)\b|kúpiť|kúpte|predať|predajte|prikúp|odporúčame|najlepš/i);
+    }
+  });
+
+  it("hides the ETF block from a viewer without fund access", async () => {
+    process.env.DATA_MODE = "fixture";
+    process.env.EODHD_PRIVATE_USE = "off";
+    viewer.mockResolvedValue({ tier: "free", preview: false });
     const html = renderToStaticMarkup(await Dashboard(props("en")));
-    expect(html).toContain("Portfolio structure (example)");
-    expect(html).toContain("No rated funds yet");
-    expect(marketData).toHaveBeenCalledOnce();
+    expect(html).toContain("data-stocks-block");
+    expect(html).not.toContain("data-etf-block");
+    expect(etfTop).not.toHaveBeenCalled();
+    expect(etfChanges).not.toHaveBeenCalled();
   });
 
-  it("keeps the cross-market panel when the shortlist is hidden", async () => {
-    const previous = process.env.SHORTLIST_VIEW;
-    process.env.SHORTLIST_VIEW = "off";
-    try {
-      viewer.mockResolvedValue({ tier: "admin", preview: false, owner: true });
-      scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
-      portfolio.mockResolvedValue(null);
-      marketData.mockResolvedValue({ sample: false, funds: [], indices: [] });
-      const html = renderToStaticMarkup(await Dashboard(props("en")));
-      expect(html).toContain("Portfolio structure (example)");
-      expect(html).not.toContain("Shortlist checks");
-      expect(marketData).toHaveBeenCalledOnce();
-    } finally { if (previous === undefined) delete process.env.SHORTLIST_VIEW; else process.env.SHORTLIST_VIEW = previous; }
-  });
-
-  it("shows the free version during owner preview and reads no stock or market data", async () => {
+  it("shows the free version during owner preview and reads no stock, portfolio or ETF data", async () => {
     viewer.mockResolvedValue({ tier: "free", preview: true, owner: true });
-    scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
-    portfolio.mockResolvedValue(null);
     const html = renderToStaticMarkup(await Dashboard(props("en")));
-    expect(html).not.toContain("Portfolio structure (example)");
-    expect(html).not.toContain('href="/en/indices"');
-    expect(marketData).not.toHaveBeenCalled();
     expect(scores).not.toHaveBeenCalled();
+    expect(portfolio).not.toHaveBeenCalled();
+    expect(etfTop).not.toHaveBeenCalled();
     expect(html).toContain("data-investor-paths");
+    expect(html).not.toContain("data-etf-block");
   });
 
-  it("shows the shortlist lock in the fixture sample universe during owner preview", async () => {
+  it("shows no shortlist lock in the fixture sample universe during owner preview", async () => {
     process.env.DATA_MODE = "fixture";
     viewer.mockResolvedValue({ tier: "free", preview: true, owner: true });
     scores.mockResolvedValue({ rows: [], sample: true, lastUpdated: null, stale: false });
-    portfolio.mockResolvedValue(null);
     const html = renderToStaticMarkup(await Dashboard(props("en")));
-    expect(marketData).not.toHaveBeenCalled();
-    expect(html).toContain('data-tier-lock="scanner-shortlist"');
+    expect(html).not.toContain("data-tier-lock");
+    expect(html).not.toContain("data-etf-block");
+    expect(etfTop).not.toHaveBeenCalled();
   });
 
-  it("uses the concentration threshold carried by the data", () => {
-    const html = renderToStaticMarkup(<PortfolioStructure locale="en" data={{ sample: false, stocks: [], core: [], defensive: [], indices: [],
-      concentration: { total: 2, thresholdPercent: 25, unknownCount: 0, groups: [{ sector: "Technology", count: 2, sharePercent: 100, flagged: true, tickers: ["A", "B"] }] } }} />);
-    expect(html).toContain("above the 25% reference line");
-    expect(html).not.toContain("above the 30% reference line");
+  it("no longer reads the removed dashboard sources", () => {
+    const source = readFileSync(join(process.cwd(), "src/app/[locale]/(app)/dashboard/page.tsx"), "utf8");
+    for (const name of ["latestCrossMarketData", "latestPeriodPrices", "latestShortlist", "withModelLens", "shortlistAccess", "ShortlistLock", "publicHorizons", "ScannerTable", "ProfileLists", "PeriodHighlights", "PortfolioStructure", "ShortlistTopPicks"]) expect(source).not.toContain(name);
   });
 
-  it("starts price reads while the independent dashboard score read is pending", async () => {
-    const previous = process.env.SHORTLIST_VIEW;
-    process.env.SHORTLIST_VIEW = "off";
-    try {
-      viewer.mockResolvedValue({ tier: "admin", preview: false, owner: true });
-      let release!: (value: { rows: never[]; sample: boolean; lastUpdated: null; stale: boolean }) => void;
-      scores.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
-      portfolio.mockResolvedValue(null);
-      marketData.mockResolvedValue({ sample: false, funds: [], indices: [] });
-      const render = Dashboard(props("en"));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(periodPrices).toHaveBeenCalledOnce();
-      release({ rows: [], sample: false, lastUpdated: null, stale: false });
-      await render;
-    } finally { if (previous === undefined) delete process.env.SHORTLIST_VIEW; else process.env.SHORTLIST_VIEW = previous; }
-  });
-
-  it("keeps vendor-backed sleeves behind the existing lock", async () => {
-    scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
-    portfolio.mockResolvedValue(null);
+  it("keeps a 511-name dashboard small and links only the top names", async () => {
+    const fixture = await scoredUniverse();
+    const rows = Array.from({ length: 511 }, (_, index) => {
+      const original = fixture[index % fixture.length];
+      const ticker = `T${index.toString().padStart(3, "0")}`;
+      return { instrument: { ...original.instrument, ticker, name: `Company ${index}` }, result: { ...original.result, ticker, inputs: { ...original.result.inputs, bars: [] } } };
+    });
+    scores.mockResolvedValue({ rows, sample: true, lastUpdated: rows[0].result.asOf, stale: false });
     const html = renderToStaticMarkup(await Dashboard(props("en")));
-    expect(marketData).not.toHaveBeenCalled();
-    expect(html).not.toContain("Portfolio structure (example)");
-    expect(html).not.toContain('href="/en/etf"');
-  });
+    expect(html).toContain("511");
+    expect([...html.matchAll(/href="\/en\/company\//g)].length).toBeLessThanOrEqual(12);
+    expect(gzipSync(html).length).toBeLessThan(100_000);
+  }, 30_000);
 });

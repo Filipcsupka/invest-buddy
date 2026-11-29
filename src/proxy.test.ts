@@ -34,7 +34,7 @@ it("keeps vendor-backed pages private while allowing public content and health p
   process.env.MARKETS_VIEWS = "on";
   process.env.AUTH = "on";
   universe.mockResolvedValue([{ ticker: "NVDA" }]);
-  for (const path of ["stocks", "company/NVDA", "etf", "heatmap", "insiders", "portfolio", "track-record"]) {
+  for (const path of ["stocks", "company/NVDA", "etf", "heatmap", "insiders", "track-record"]) {
     const url = `https://example.com/en/${path}`;
     const blocked = await proxy(new NextRequest(url));
     expect(blocked.status, path).toBe(401);
@@ -53,7 +53,7 @@ it("opens vendor-backed pages to Plus and trial customers, not to free customers
   process.env.MARKETS_VIEWS = "on";
   process.env.AUTH = "on";
   universe.mockResolvedValue([{ ticker: "NVDA" }]);
-  for (const path of ["stocks", "company/NVDA", "heatmap", "insiders", "portfolio", "track-record"]) {
+  for (const path of ["stocks", "company/NVDA", "heatmap", "insiders", "track-record"]) {
     const url = `https://example.com/en/${path}`;
     for (const who of ["plus", "trial"]) {
       const response = await proxy(new NextRequest(url, { headers: { cookie: `__Host-ib_session=${who}` } }));
@@ -75,7 +75,6 @@ const ROUTE_MATRIX: [string, Record<"anon" | "free" | "passive" | "plus" | "tria
   ["company/NVDA", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
   ["heatmap", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
   ["track-record", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
-  ["portfolio", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
   ["insiders", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
   ["screener", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
   ["news", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
@@ -121,7 +120,7 @@ it.each(["on", "off"] as const)("private use %s: stock routes need Active or own
   process.env.INSIDERS_PAGE = "on";
   universe.mockResolvedValue([{ ticker: "NVDA" }]);
   const { resetRateLimits } = await import("@/security/rate-limit");
-  const routes = ["stocks", "company/NVDA", "heatmap", "portfolio", "track-record", "insiders", "news", "congress", "screener"];
+  const routes = ["stocks", "company/NVDA", "heatmap", "track-record", "insiders", "news", "congress", "screener"];
   for (const licence of ["on", "off"] as const) {
     process.env.VENDOR_DISPLAY_LICENSE = licence;
     for (const path of routes) {
@@ -163,6 +162,18 @@ it.each(["en", "sk"])('returns a permanent HTTP redirect from /scanner with filt
   const response = await proxy(new NextRequest(`https://example.com/${locale}/scanner?state=watch&q=NVDA`));
   expect(response.status).toBe(308);
   expect(response.headers.get("location")).toBe(`https://example.com/${locale}/stocks?state=watch&q=NVDA`);
+});
+
+it.each(["en", "sk"])("redirects /%s/portfolio to the dashboard before the stock gate for every viewer", async (locale) => {
+  process.env.EODHD_PRIVATE_USE = "on";
+  process.env.DATA_MODE = "db";
+  process.env.AUTH = "on";
+  for (const who of ["anon", "free", "passive", "owner"]) {
+    const headers = new Headers({ ...browserDoc, ...(who === "anon" ? {} : { cookie: `__Host-ib_session=${who}` }) });
+    const response = await proxy(new NextRequest(`https://example.com/${locale}/portfolio`, { headers }));
+    expect(response.status, who).toBe(308);
+    expect(response.headers.get("location"), who).toBe(`https://example.com/${locale}/dashboard`);
+  }
 });
 
 it("keeps insiders available when its flag is on and markets are off", async () => {

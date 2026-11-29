@@ -22,7 +22,7 @@ The method is public and the output is the same for every visitor. The track rec
 
 ## Operating Context
 
-- Dashboard: today's scored universe grouped by rule state.
+- Dashboard: the owner's portfolio against SPY split into stocks and ETFs, today's stock state changes and highest scores, and the ETF rating band changes and highest ratings.
 - Scanner: the whole universe as a sortable, filterable table.
 - Company page: score breakdown, every rule hit, the price chart with MA50, MA200 and the 5 to 10% dip zone.
 - Methodology: the rules in full, read before trusting a score.

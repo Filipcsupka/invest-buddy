@@ -7,7 +7,7 @@ import { instrumentUniverse, latestScores } from "@/data/store";
 export const dynamic = "force-dynamic";
 
 /** Public-safe, indexable pages. Only bare paths are listed: filtered stock URLs and ?view= previews stay out. */
-const routes = ["", "/dashboard", "/stocks", "/heatmap", "/track-record", "/portfolio", "/methodology", "/legal/privacy", "/legal/terms", "/legal/disclaimer"];
+const routes = ["", "/dashboard", "/stocks", "/heatmap", "/track-record", "/methodology", "/legal/privacy", "/legal/terms", "/legal/disclaimer"];
 
 /** One entry per path and locale, each with hreflang alternates. `lastModified` is the data date, not the request time. */
 function entries(paths: { path: string; lastModified?: string }[]): MetadataRoute.Sitemap {

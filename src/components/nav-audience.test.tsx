@@ -37,7 +37,8 @@ it.each(["en", "sk"] as const)("opens the sections for owner, Plus and active tr
   for (const me of [{ kind: "owner", markets: true }, { kind: "customer", email: "a@b.cz", plan: "plus", markets: false }, { kind: "customer", email: "a@b.cz", plan: "trial", trialDaysLeft: 3, markets: false }] as const) {
     as(me);
     const hrefs = links(renderToStaticMarkup(<Nav locale={locale} />));
-    for (const route of ["dashboard", "stocks", "heatmap", "track-record", "portfolio", ...paid, "methodology", "pricing"]) expect(hrefs).toContain(`/${locale}/${route}`);
+    for (const route of ["dashboard", "stocks", "heatmap", "track-record", ...paid, "methodology", "pricing"]) expect(hrefs).toContain(`/${locale}/${route}`);
+    expect(hrefs).not.toContain(`/${locale}/portfolio`);
     // The ETF track record measures the research model's picks: owner only, and customers never receive the link.
     if (me.kind === "owner") expect(hrefs).toContain(`/${locale}/etf/track-record`);
     else expect(hrefs.some((href) => href.includes("etf/track-record") || href.includes("etf%2Ftrack-record"))).toBe(false);
@@ -62,7 +63,7 @@ it.each(["en", "sk"] as const)("opens ETF, indices, economy and calendar for Pas
   const hrefs = links(html);
   for (const route of ["dashboard", "etf", "indices", "economy", "calendar", "methodology", "pricing"]) expect(hrefs, route).toContain(`/${locale}/${route}`);
   expect(hrefs.some((href) => href.includes("track-record") && href.includes("etf"))).toBe(false);
-  for (const route of ["stocks", "heatmap", "track-record", "portfolio", "news", "congress", "insiders", "screener"]) {
+  for (const route of ["stocks", "heatmap", "track-record", "news", "congress", "insiders", "screener"]) {
     expect(hrefs, route).not.toContain(`/${locale}/${route}`);
     expect(hrefs, route).toContain(`/${locale}/plus-preview?page=${encodeURIComponent(route)}`);
   }
