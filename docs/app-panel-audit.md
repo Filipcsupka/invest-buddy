@@ -20,12 +20,12 @@ While `EODHD_PRIVATE_USE=on`, every EODHD-derived route opens for the owner and 
 
 | Entry | Page exists | Data source | Licensed for customers | Decision |
 | --- | --- | --- | --- | --- |
-| Dashboard | Yes, `/dashboard` | Stored scores built from EODHD prices and fundamentals, SEC facts, Alpha Vantage EPS | Only after the EODHD display licence (private gate on today) | Show, locked by tier while the gate is on |
+| Dashboard | Yes, `/dashboard` | Portfolio snapshots and NAV history from the IBKR Flex report with SPY bars, stored scores built from EODHD prices and fundamentals, SEC facts, Alpha Vantage EPS, stored ETF ratings | Only after the EODHD display licence (private gate on today) | Show, locked by tier while the gate is on |
 | Scanner | Yes, `/scanner` | Same stored scores | Same | Show, locked by tier while the gate is on |
 | Heat map | Yes, `/heatmap` | Same stored scores, sector and price change | Same | Show, locked by tier while the gate is on |
 | Track record | Yes, `/track-record` | Score history and outcomes derived from EODHD bars | Same (the derivation from vendor bars is still to be confirmed in TASK-064) | Show, locked by tier while the gate is on |
 | Insider filings | Yes, `/insiders` | SEC EDGAR Form 4 (public domain). EODHD Form 4 lines are a fallback and are excluded from public display | The SEC rows yes. The route sits in the private list, so it is gated with the others | Show, locked by tier while the gate is on |
-| Portfolio | Yes, `/portfolio` | Portfolio snapshots computed from stored scores and EODHD prices | Same as the dashboard | Show, locked by tier while the gate is on |
+| Portfolio | No, `/portfolio` redirects to `/dashboard` | Shown in the dashboard portfolio section | Same as the dashboard | Not in the panel; the dashboard entry covers it |
 | Ideas | Yes, `/ideas` | Judge output | No: `ADVICE_OUTPUT` is off and the page returns 404 | Hide (already hidden by the flag) |
 | Sizing guide | Yes, `/sizing` | Own content | No: `ADVICE_OUTPUT` is off | Hide (already hidden by the flag) |
 | Methodology | Yes, `/methodology` | Own content | Yes, no vendor data | Show, open to all |

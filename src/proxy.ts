@@ -105,8 +105,8 @@ async function handle(request: NextRequest) {
   const privateDataRoute = privateDataSections.has(section);
   if (section === "forex" || section === "crypto") return withPrivate(statusPage("notFound", 404, locale === "sk" ? "sk" : "en", requestId));
   if (section === "insiders" && !featureFlags.INSIDERS_PAGE) return withPrivate(statusPage("notFound", 404, locale === "sk" ? "sk" : "en", requestId));
-  if (section === "scanner" && (locale === "en" || locale === "sk")) {
-    const response = NextResponse.redirect(sameOrigin(request, `/${locale}/stocks${request.nextUrl.search}`), 308);
+  if ((section === "scanner" || section === "portfolio") && (locale === "en" || locale === "sk")) {
+    const response = NextResponse.redirect(sameOrigin(request, section === "scanner" ? `/${locale}/stocks${request.nextUrl.search}` : `/${locale}/dashboard`), 308);
     response.headers.set("X-Robots-Tag", "noindex");
     response.headers.set("x-request-id", requestId);
     return response;

@@ -25,6 +25,7 @@ describe("sitemap", () => {
       expect(urls.some((url) => url.endsWith(`/en/${path}`)), path).toBe(true);
       expect(urls.some((url) => url.endsWith(`/sk/${path}`)), path).toBe(true);
     }
+    expect(urls.some((url) => url.endsWith("/portfolio"))).toBe(false);
   });
   it("lists no filtered, preview or query URL", async () => {
     const urls = (await sitemap()).map((entry) => entry.url);

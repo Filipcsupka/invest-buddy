@@ -18,26 +18,20 @@ test.describe("pages load", () => {
 });
 
 test.describe("dashboard", () => {
-  test("state filter narrows the rows and clear restores them", async ({ page }) => {
+  test("shows the portfolio against SPY and the top score tiles", async ({ page }) => {
     await page.goto("/en/dashboard");
-    const showing = page.locator("[aria-live=polite]").filter({ hasText: /\d/ }).first();
-    const before = await showing.innerText();
-
-    // The radio is visually hidden inside its chip label; click the chip and retry until the client has hydrated.
-    const chip = page.locator("label:has(input[type=radio][name=state]:not([value=all]):not([disabled]))").first();
-    await expect(async () => {
-      await chip.click();
-      await expect(showing).not.toHaveText(before, { timeout: 1_000 });
-    }).toPass();
-
-    await page.getByRole("button", { name: /clear|reset/i }).first().click();
-    await expect(showing).toHaveText(before);
+    await expect(page.getByRole("heading", { level: 2, name: "Owner's portfolio" })).toBeVisible();
+    await expect(page.getByRole("img", { name: /Portfolio and SPY/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: /State changes/ })).toBeVisible();
+    const tiles = page.getByRole("region", { name: "Highest scores at a glance" }).getByRole("link");
+    await expect(tiles.first()).toBeVisible();
+    await tiles.first().click();
+    await expect(page).toHaveURL(/\/en\/company\/[A-Z.]+$/);
   });
 
-  test("search by ticker finds the company", async ({ page }) => {
-    await page.goto("/en/dashboard");
-    await page.getByRole("searchbox").fill("NVDA");
-    await expect(page.getByRole("link", { name: /NVDA/ }).first()).toBeVisible();
+  test("the portfolio route redirects to the dashboard", async ({ page }) => {
+    await page.goto("/sk/portfolio");
+    await expect(page).toHaveURL(/\/sk\/dashboard$/);
   });
 });
 
@@ -56,10 +50,6 @@ test.describe("company page", () => {
 
 test.describe("public profiles", () => {
   test("fixture pages show labelled empty states and profile presets", async ({ page }) => {
-    await page.goto("/en/dashboard");
-    const lists = page.getByRole("region", { name: "Company profile" });
-    await expect(lists.getByRole("region", { name: "Sustained growers" })).toContainText("Profiles not computed yet");
-    await expect(lists.getByRole("region", { name: "Higher volatility, event-driven" })).toContainText("Profiles not computed yet");
     await page.goto("/en/company/NVDA");
     const profile = page.locator("[data-profile-block]");
     await expect(profile.getByRole("heading", { name: "Company profile" })).toBeVisible();

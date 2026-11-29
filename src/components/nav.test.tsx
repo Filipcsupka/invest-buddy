@@ -25,7 +25,7 @@ it.each(["en", "sk"] as const)("links Stocks and keeps the heat map link (%s)", 
   expect(html).not.toContain("data jobs and judge");
   expect(html).toContain(`href="/${locale}/stocks"`);
   expect(html).toContain(`href="/${locale}/heatmap"`);
-  expect(html).toContain(`href="/${locale}/portfolio"`);
+  expect(html).not.toContain(`href="/${locale}/portfolio"`);
   expect(html).toContain(`href="/${locale}/pricing"`);
   expect(html).toContain(locale === "en" ? "Stocks" : "Akcie");
 });

@@ -105,6 +105,7 @@ const AUM_EUR = `CASE WHEN st.total_assets IS NOT NULL AND st.total_assets_curre
 const AUM_GAP = `CASE WHEN (${AUM_EUR}) IS NOT NULL THEN NULL
   WHEN (st.total_assets IS NOT NULL AND st.total_assets_currency='USD') OR (c.listing_region='US' AND c.trading_currency='USD' AND c.aum_usd_m > 0) THEN 'fx'
   WHEN st.total_assets IS NOT NULL OR c.aum_usd_m IS NOT NULL THEN 'currency' ELSE 'missing' END`;
+const TOP_ORDER = (version: string) => `${BAND_RANK(bandSql(version))}, ${PCT} DESC, s.evidenced_max DESC, (${AUM_EUR}) DESC NULLS LAST, c.listing_key`;
 const FACT_COLUMNS = `${TER} AS fact_ter_pct,${AUM_EUR} AS aum_eur_m,${AUM_GAP} AS aum_gap,st.category,st.ret_1y_pct,st.ret_3y_pct,st.vol_1y_pct,st.yield_pct,st.holdings_count,st.as_of AS stats_as_of`;
 const PICK_JOIN = "LEFT JOIN LATERAL (SELECT symbol FROM etf_picks WHERE (c.isin IS NOT NULL AND isin=c.isin) OR (exchange=c.exchange AND symbol=c.mnemonic) ORDER BY last_seen_at DESC,symbol LIMIT 1) p ON true";
 const PAGE_PICKS_SQL = `SELECT c.listing_key,p.symbol AS pick_symbol FROM etf_catalog c ${PICK_JOIN} WHERE c.listing_key=ANY($1::text[])`;
@@ -308,7 +309,7 @@ export interface TopRatedGroup { assetClass: EtfAssetClass; funds: TopRatedFund[
 /** Applicable groups for a v3 score: eight, or seven when no income rule applies (accumulating funds). */
 export const applicableGroups = (rules: readonly Pick<EtfRuleHit, "group">[]) => rules.some((rule) => rule.group === "income") ? 8 : 7;
 const groupTop = (funds: TopRatedFund[]): TopRatedGroup[] => ETF_ASSET_CLASSES.map((assetClass) => ({ assetClass, funds: funds.filter((fund) => fund.assetClass === assetClass) })).filter((group) => group.funds.length);
-const topOrder = (a: TopRatedFund, b: TopRatedFund) => RATING_BANDS.indexOf(a.band) - RATING_BANDS.indexOf(b.band) || b.percent - a.percent || b.evidencedMax - a.evidencedMax || (b.aumEurM ?? -Infinity) - (a.aumEurM ?? -Infinity) || a.listingKey.localeCompare(b.listingKey);
+export const topOrder = (a: TopRatedFund, b: TopRatedFund) => RATING_BANDS.indexOf(a.band) - RATING_BANDS.indexOf(b.band) || b.percent - a.percent || b.evidencedMax - a.evidencedMax || (b.aumEurM ?? -Infinity) - (a.aumEurM ?? -Infinity) || a.listingKey.localeCompare(b.listingKey);
 /**
  * The highest rated in-scope ETFs per asset class from the latest current-version run: band, then percent, then evidenced points.
  * The band already caps thin evidence at Mostly met, so a high percent on few facts does not lead.
@@ -330,7 +331,7 @@ export async function etfTopRated(perClass = 5, db: Query | null = getPool(), ac
   if (!db) return { groups: [], sample: false };
   const result = await db.query<{ listing_key: string; name: string; mnemonic: string | null; exchange: string; isin: string | null; asset_class: EtfAssetClass | null; earned: number; evidenced_max: number; rule_hits: EtfRuleHit[]; fact_ter_pct: string | number | null; aum_eur_m: string | number | null; aum_gap: AumGap }>(`WITH ${FX_CTE}, ${latestCte("$1")},
     ranked AS (SELECT c.listing_key,c.name,c.mnemonic,c.exchange,c.isin,c.asset_class,s.earned,s.evidenced_max,s.rule_hits,${TER} AS fact_ter_pct,${AUM_EUR} AS aum_eur_m,${AUM_GAP} AS aum_gap,
-      row_number() OVER (PARTITION BY COALESCE(c.asset_class,'other') ORDER BY ${BAND_RANK(bandSql("$1"))}, ${PCT} DESC, s.evidenced_max DESC, (${AUM_EUR}) DESC NULLS LAST, c.listing_key) AS rank
+      row_number() OVER (PARTITION BY COALESCE(c.asset_class,'other') ORDER BY ${TOP_ORDER("$1")}) AS rank
       FROM etf_catalog c JOIN etf_scores s ON s.listing_key=c.listing_key AND s.rules_version=$1 AND s.as_of=(SELECT as_of FROM latest)
       ${statsJoin("$2")} LEFT JOIN fx ON true
       WHERE s.state='rated' AND s.evidenced_max > 0 AND c.instrument_type IN ('ETF','ACTIVE_ETF'))
@@ -343,6 +344,15 @@ export async function etfTopRated(perClass = 5, db: Query | null = getPool(), ac
       terPct: num(row.fact_ter_pct), aumEurM: num(row.aum_eur_m), aumGap: row.aum_gap };
   });
   return { groups: groupTop(funds.sort(topOrder)), sample: false };
+}
+
+export async function etfTopRatedKeys(limit: number, db: Query, asOf: string, access: CatalogAccess = {}): Promise<string[]> {
+  const result = await db.query<{ listing_key: string }>(`WITH ${FX_CTE}
+    SELECT c.listing_key FROM etf_catalog c JOIN etf_scores s ON s.listing_key=c.listing_key AND s.rules_version=$1 AND s.as_of=$4::date
+    ${statsJoin("$2")} LEFT JOIN fx ON true
+    WHERE s.state='rated' AND s.evidenced_max > 0 AND c.instrument_type IN ('ETF','ACTIVE_ETF')
+    ORDER BY ${TOP_ORDER("$1")} LIMIT $3`, [ETF_RULES_VERSION, access.vendor === true, Math.max(1, Math.trunc(limit)), asOf]);
+  return result.rows.map((row) => row.listing_key);
 }
 
 export const RESEARCH_CANDIDATE_LIMIT = 150;

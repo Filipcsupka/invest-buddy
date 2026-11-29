@@ -85,7 +85,6 @@ export function Nav({ locale }: { locale: Locale }) {
             { href: "/stocks", text: m.nav.stocks, icon: "scanner" },
             { href: "/heatmap", text: getHeatmapMessages(locale).navLabel, icon: "heatmap" },
             { href: "/track-record", text: m.nav.trackRecord, icon: "track" },
-            { href: "/portfolio", text: m.nav.portfolio, icon: "portfolio" },
             ...(f.INSIDERS_PAGE && !f.MARKETS_VIEWS ? [{ href: "/insiders", text: m.nav.insiders, icon: "insiders" }] : []),
             ...(ideasEnabled() && f.ADVICE_OUTPUT ? [{ href: "/ideas", text: m.nav.ideas, icon: "ideas", locked: true as const }] : []),
             ...(f.ADVICE_OUTPUT ? [{ href: "/sizing", text: m.nav.sizing, icon: "sizing" }] : []),

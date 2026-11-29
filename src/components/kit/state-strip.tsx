@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { EtfBand } from "@/engine/etf-bands";
 import { IconArrowRight } from "../icons";
 import { IconPause, IconPlay } from "./kit-icons";
 import { StateChip } from "./state-chip";
@@ -8,8 +9,8 @@ import type { KitState } from "./types";
 
 export interface StateChange {
   ticker: string;
-  from: KitState;
-  to: KitState;
+  from: KitState | EtfBand;
+  to: KitState | EtfBand;
   fromLabel: string;
   toLabel: string;
   /** Company page, for example `/en/company/NVDA`. */
@@ -28,6 +29,12 @@ export interface StateStripProps {
   playLabel: string;
   /** Seconds per item for one pass. Default 7, slow enough to read every chip. */
   secondsPerItem?: number;
+}
+
+const etfBands: readonly string[] = ["rulesMet", "mostlyMet", "partlyMet", "fewMet"];
+
+function StripMark({ value, label }: { value: KitState | EtfBand; label: string }) {
+  return etfBands.includes(value) ? <span className="kit-band" data-band={value}>{label}</span> : <StateChip state={value as KitState} label={label} size="sm" />;
 }
 
 /**
@@ -62,9 +69,9 @@ export function StateStrip({ label, changes, empty, pauseLabel, playLabel, secon
         <>
           <span className="kit-strip-visual" aria-hidden="true">
             <span className="kit-strip-ticker">{change.ticker}</span>
-            <StateChip state={change.from} label={change.fromLabel} size="sm" />
+            <StripMark value={change.from} label={change.fromLabel} />
             <IconArrowRight className="icon kit-strip-arrow" />
-            <StateChip state={change.to} label={change.toLabel} size="sm" />
+            <StripMark value={change.to} label={change.toLabel} />
           </span>
           <span className="visually-hidden">{change.sentence}</span>
         </>

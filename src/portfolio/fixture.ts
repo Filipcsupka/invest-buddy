@@ -10,6 +10,7 @@ export const samplePortfolio: PortfolioSnapshot = {
     { symbol: "AMZN", weightPercent: 22 },
     { symbol: "GOOGL", weightPercent: 16 },
   ],
+  costReturnPercent: { stocks: 8.4 },
   series: [
     { date: "2025-08-04", nav: 100, twrPercent: 0, benchmark: 100 },
     { date: "2025-08-05", nav: 101.2, twrPercent: 1.2, benchmark: 100.7 },
