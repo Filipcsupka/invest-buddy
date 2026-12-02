@@ -14,6 +14,7 @@ import { flags } from "@/config/flags";
 import { ideasCountText } from "@/i18n/tier-lists-messages";
 import { getViewer } from "@/viewer/get-viewer";
 import { getMessages } from "@/i18n";
+import { latestPortfolio } from "@/data/store";
 import { pageMetadata } from "@/i18n/metadata";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 
@@ -30,7 +31,8 @@ async function Ideas({ params }: LocaleParams) {
   if (!ideasEnabled() || !flags().ADVICE_OUTPUT) notFound();
   const m = getMessages(locale);
   const viewer = await getViewer();
-  const data = await latestIdeas();
+  const [data, portfolio] = await Promise.all([latestIdeas(), latestPortfolio()]);
+  const held = new Set(portfolio?.weights.filter((position) => position.weightPercent > 0).map((position) => position.symbol.toUpperCase()) ?? []);
   const macroSchedule = await storedMacroEvents(new Date().toISOString().slice(0, 10));
   return (
     <div className="frame page">
@@ -45,7 +47,7 @@ async function Ideas({ params }: LocaleParams) {
         <RecordCard id="ideas-feed" title={m.ideas.listLabel} meta={data.rows.length ? ideasCountText(locale, data.rows.length) : undefined} className="rp-bare">
           {data.rows.length ? (
             <div role="list" aria-label={m.ideas.listLabel} className="rp-ideas">
-              {data.rows.map((idea) => <div role="listitem" key={idea.id}><IdeaCard idea={idea} locale={locale} showAmounts={false} /></div>)}
+              {data.rows.map((idea) => <div role="listitem" key={idea.id}><IdeaCard idea={idea} locale={locale} showAmounts={false} held={held.has(idea.symbol) && ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(idea.action)} /></div>)}
             </div>
           ) : (
             <p className="rp-empty">{m.ideas.empty}</p>

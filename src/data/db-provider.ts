@@ -6,6 +6,8 @@ import { fieldSourcesFor, type SourceItem } from "./sources";
 import { scoringMember } from "../db/universe";
 import { carryForwardEnabled, carryState, type ConsensusRow } from "./carry-forward";
 import { eodhdPrivateUse } from "./eodhd-private-use";
+import { loadSplitActions } from "../db/corporate-actions";
+import { splitAdjustedBars } from "./split-adjust";
 
 type CarryRow = ConsensusRow & { field: string };
 export { CONFIRMED_FUNDAMENTAL_AGREEMENTS };
@@ -52,7 +54,9 @@ export class DatabaseUniverseProvider implements UniverseProvider {
   }
   async bars(ticker: string): Promise<OHLCV[]> {
     const rows = await this.pool.query<{ bar_date: string; open: string; high: string; low: string; close: string; volume: string }>("SELECT bar_date::text,open,high,low,close,volume FROM (SELECT bar_date,open,high,low,close,volume FROM daily_bars WHERE ticker=$1 AND ($2::date IS NULL OR bar_date <= $2) ORDER BY bar_date DESC LIMIT $3) recent ORDER BY bar_date", [ticker, this.asOf ?? null, BAR_HISTORY_LIMIT]);
-    return rows.rows.map((row) => ({ date: row.bar_date, open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close), volume: Number(row.volume) }));
+    const bars = rows.rows.map((row) => ({ date: row.bar_date, open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close), volume: Number(row.volume) }));
+    const actions = await loadSplitActions(this.pool, [ticker], this.refDate);
+    return splitAdjustedBars(bars, actions.get(ticker) ?? []);
   }
   async fundamentals(ticker: string): Promise<Fundamentals> {
     if (this.carry) return this.fundamentalsWithCarry(ticker);
@@ -75,7 +79,7 @@ export class DatabaseUniverseProvider implements UniverseProvider {
     const get = (field: string) => { const row = by.get(field); return row && confirmedFundamental(row) ? row.value : null; };
     const epsBeat = get("epsBeat"), guidanceCut = get("guidanceCut");
     const growth = revenueGrowth([by.get("revenueAccelerating"), by.get("revenueDeclining")]);
-    return { revenueGrowthCurrent: growth.current, revenueGrowthPrior: growth.prior, revenueAccelerating: get("revenueAccelerating"), revenueDeclining: get("revenueDeclining"), epsBeat, guidanceRaised: get("guidanceRaised"), earningsMissAndGuidanceCut: epsBeat === false && guidanceCut === true ? true : epsBeat === null || guidanceCut === null ? null : false, productCatalyst: get("productCatalyst"), insiderOrInstitutionalAccumulation: get("insiderOrInstitutionalBuying"), noRevenue: null, memePump: null };
+    return { revenueGrowthCurrent: growth.current, revenueGrowthPrior: growth.prior, revenueAccelerating: get("revenueAccelerating"), revenueDeclining: get("revenueDeclining"), narrativeChanged: get("narrativeChanged"), epsBeat, guidanceRaised: get("guidanceRaised"), earningsMissAndGuidanceCut: epsBeat === false && guidanceCut === true ? true : epsBeat === null || guidanceCut === null ? null : false, productCatalyst: get("productCatalyst"), insiderOrInstitutionalAccumulation: get("insiderOrInstitutionalBuying"), noRevenue: null, memePump: null };
   }
   async macro(ticker: string): Promise<Macro> {
     if (this.carry) return this.macroWithCarry(ticker);
@@ -113,7 +117,7 @@ export class DatabaseUniverseProvider implements UniverseProvider {
     const get = (field: string) => { const row = by.get(field); return row && confirmedFundamental(row) ? row.value : null; };
     const epsBeat = get("epsBeat"), guidanceCut = get("guidanceCut");
     const growth = revenueGrowth([by.get("revenueAccelerating"), by.get("revenueDeclining")]);
-    return { revenueGrowthCurrent: growth.current, revenueGrowthPrior: growth.prior, revenueAccelerating: get("revenueAccelerating"), revenueDeclining: get("revenueDeclining"), epsBeat, guidanceRaised: get("guidanceRaised"), earningsMissAndGuidanceCut: epsBeat === false && guidanceCut === true ? true : epsBeat === null || guidanceCut === null ? null : false, productCatalyst: get("productCatalyst"), insiderOrInstitutionalAccumulation: get("insiderOrInstitutionalBuying"), noRevenue: null, memePump: null };
+    return { revenueGrowthCurrent: growth.current, revenueGrowthPrior: growth.prior, revenueAccelerating: get("revenueAccelerating"), revenueDeclining: get("revenueDeclining"), narrativeChanged: get("narrativeChanged"), epsBeat, guidanceRaised: get("guidanceRaised"), earningsMissAndGuidanceCut: epsBeat === false && guidanceCut === true ? true : epsBeat === null || guidanceCut === null ? null : false, productCatalyst: get("productCatalyst"), insiderOrInstitutionalAccumulation: get("insiderOrInstitutionalBuying"), noRevenue: null, memePump: null };
   }
   private async macroWithCarry(ticker: string): Promise<Macro> {
     const rows = await this.pool.query<CarryRow>(`SELECT DISTINCT ON (field) field,as_of::text AS as_of,carried_from::text AS carried_from,value,agreement,evidence_refs,reason,verified FROM consensus_findings

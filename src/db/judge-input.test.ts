@@ -20,6 +20,10 @@ describe("judge input", () => {
     const rows = [row("A", "Setup met (>=18)", 19), row("NEW", "Wait", 13), row("B", "Watch", 16)];
     expect(pickSymbols(rows, new Set(), new Set(), 2, new Set(["NEW"])).map((r) => r.ticker)).toEqual(["NEW", "A"]);
   });
+  it("includes a drawdown candidate even when its score is Ignore", () => {
+    const rows = [row("A", "Setup met (>=18)", 19), row("DROP", "Ignore", 5), row("B", "Watch", 16)];
+    expect(pickSymbols(rows, new Set(), new Set(), 2, new Set(), new Set(["DROP"])).map((item) => item.ticker)).toEqual(["DROP", "A"]);
+  });
   it("flags carried fields and keeps evidence urls of the symbol", () => {
     const s = shapeSymbol(row("X", "Watch", 16, { expiredFields: ["epsBeat"] }), [c("epsBeat", { carried_from: "2026-09-23", value: null }), c("guidanceRaised")], { ...sampleBaseline, positions: [{ symbol: "X", valueEur: 300 }] }, 1200, null, new Set(["https://sec.gov/epsBeat", "https://sec.gov/guidanceRaised"]));
     expect(s.carriedFrom).toBe("2026-09-23");
@@ -39,7 +43,8 @@ describe("judge input", () => {
       if (sql.includes("FROM research_findings")) return { rows: [] };
       if (sql.includes("FROM source_documents") && sql.includes("doc_type")) return { rows: [{ symbol: "NVDA", doc_type: "8-K EX-99.1", url: "https://sec.gov/ex991", published_at: "2026-09-30" }, { symbol: "NVDA", doc_type: "10-Q", url: "https://sec.gov/10q", published_at: "2026-08-26" }] };
       if (sql.includes("FROM source_documents")) return { rows: [{ url: "https://sec.gov/epsBeat" }] };
-      if (sql.includes("FROM daily_bars")) return { rows: Array.from({ length: 260 }, (_, i) => ({ ticker: "NVDA", bar_date: new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10), open: String(50 + i * 0.3), high: String(51 + i * 0.3), low: String(49 + i * 0.3), close: String(50 + i * 0.3), volume: "1000000" })) };
+      if (sql.includes("FROM corporate_actions")) return { rows: [{ ticker: "NVDA", action_date: new Date(Date.UTC(2026, 0, 1) + 255 * 86400000).toISOString().slice(0, 10), ratio: "4" }] };
+      if (sql.includes("FROM daily_bars")) return { rows: Array.from({ length: 260 }, (_, i) => ({ ticker: "NVDA", bar_date: new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10), open: String((50 + i * 0.3) * (i < 255 ? 4 : 1)), high: String((51 + i * 0.3) * (i < 255 ? 4 : 1)), low: String((49 + i * 0.3) * (i < 255 ? 4 : 1)), close: String((50 + i * 0.3) * (i < 255 ? 4 : 1)), volume: String(i < 255 ? 250000 : 1000000) })) };
       return { rows: [c("epsBeat", { symbol: "NVDA" }), c("revenueAccelerating", { symbol: "NVDA" })] };
     } };
     const input = await buildJudgeInput(pool as never, "2026-10-05", new Date("2026-10-05T20:00:00Z"));
@@ -50,6 +55,8 @@ describe("judge input", () => {
     expect(calls.some((s) => s.includes("carried_from"))).toBe(true);
     expect(input.ruleConfigVersion).toBe(SIGNAL_RULES.version);
     expect(input.symbols[0].technicals?.regime).toBe("uptrend");
+    expect(input.symbols[0].technicals?.belowHigh52wPercent).toBeLessThan(2);
+    expect(calls.some((sql) => sql.includes("FROM corporate_actions"))).toBe(true);
     expect(input.symbols[0].evidence.map((e) => [e.url, e.label])).toEqual([["https://sec.gov/epsBeat", null], ["https://sec.gov/ex991", "Earnings release"], ["https://sec.gov/10q", "10-Q"]]);
     expect(calls.some((sql) => sql.includes("d.meta->>'display_allowed' = 'true'"))).toBe(true);
     expect(JSON.stringify(input)).not.toContain("costEur");
@@ -57,6 +64,53 @@ describe("judge input", () => {
     const sig = input.signals.find((x) => x.symbol === "NVDA")!;
     expect(sig.action).toBe("WATCH");
     expect(sig.signature).toMatch(/^WATCH\|/);
+  });
+  it.each(["Unknown", "", "   ", null])("falls back to SPY for sector %s in requested-only mode", async (sector) => {
+    const calls: { sql: string; args: unknown[] }[] = [];
+    const prices = ["X", "SPY"].flatMap((ticker) => Array.from({ length: 260 }, (_, index) => ({ ticker, bar_date: new Date(Date.UTC(2026, 0, 1) + index * 86400000).toISOString().slice(0, 10), open: "100", high: "101", low: "99", close: "100", volume: "1000" })));
+    const pool = { query: async (sql: string, args: unknown[] = []) => {
+      calls.push({ sql, args });
+      if (sql.includes("FROM score_results")) return { rows: [{ ...(row("X", "Watch", 16) as object), sector }, { ...(row("OTHER", "Watch", 16) as object), sector }] };
+      if (sql.includes("FROM daily_bars")) return { rows: prices };
+      return { rows: [] };
+    } };
+    const input = await buildJudgeInput(pool as never, "2026-10-05", new Date("2026-10-05T20:00:00Z"), 1, ["X"], true);
+    expect(calls.find((call) => call.sql.includes("FROM daily_bars"))?.args[0]).toEqual(["X", "SPY"]);
+    expect(input.symbols[0].technicals?.benchmarkKind52w).toBe("SPY");
+  });
+  it("caches sector comparisons by score date while held misses read only held prices and SPY", async () => {
+    const calls: string[][] = [];
+    const names = ["A", "B", "OTHER", "SPY"];
+    const prices = names.flatMap((ticker) => Array.from({ length: 260 }, (_, index) => ({ ticker, bar_date: new Date(Date.UTC(2026, 0, 1) + index * 86400000).toISOString().slice(0, 10), open: "100", high: "100", low: "99", close: "90", volume: "1000" })));
+    const pool = { query: async (sql: string, args: unknown[] = []) => {
+      if (sql.includes("FROM score_results")) return { rows: [row("A", "Watch", 16), row("B", "Watch", 16), { ...(row("OTHER", "Watch", 16) as object), sector: "Energy" }] };
+      if (sql.includes("FROM daily_bars")) { const tickers = args[0] as string[]; calls.push(tickers); return { rows: prices.filter((price) => tickers.includes(price.ticker)) }; }
+      return { rows: [] };
+    } };
+    const first = await buildJudgeInput(pool as never, "2026-10-05", new Date(), 1, ["A"], true);
+    expect(first.symbols[0].technicals?.benchmarkKind52w).toBe("sector");
+    const second = await buildJudgeInput(pool as never, "2026-10-05", new Date(), 1, ["B"], true);
+    expect(second.symbols[0].technicals?.benchmarkDrawdown52wPercent).toBe(10);
+    expect(calls).toEqual([["A", "SPY"], ["A", "B"], ["B", "SPY"]]);
+    await buildJudgeInput(pool as never, "2026-10-06", new Date(), 1, ["A"], true);
+    expect(calls.at(-1)).toEqual(["A", "B"]);
+  });
+  it("measures the full-universe judge read with a bounded 395-name fixture", async () => {
+    const names = Array.from({ length: 395 }, (_, index) => `FIX${index}`);
+    const rows = names.map((ticker, index) => ({ ...(row(ticker, "Watch", 16) as object), sector: `Sector ${index % 11}` }));
+    const tickers = [...names, "SPY"];
+    const prices = tickers.flatMap((ticker) => Array.from({ length: 290 }, (_, index) => ({ ticker, bar_date: new Date(Date.UTC(2026, 0, 1) + index * 86400000).toISOString().slice(0, 10), open: "100", high: "101", low: "99", close: "100", volume: "1000" })));
+    let rowsRead = 0;
+    const pool = { query: async (sql: string) => {
+      if (sql.includes("FROM score_results")) return { rows };
+      if (sql.includes("FROM daily_bars")) { rowsRead += prices.length; return { rows: prices }; }
+      return { rows: [] };
+    } };
+    const started = performance.now();
+    const input = await buildJudgeInput(pool as never, "2026-10-17");
+    process.stdout.write(`${JSON.stringify({ fixture: "judge-395", rowsRead, milliseconds: Math.round(performance.now() - started) })}\n`);
+    expect(rowsRead).toBe(114840);
+    expect(input.symbols).toHaveLength(12);
   });
   it("passes only dated EODHD rows observed by the score date", async () => {
     vi.stubEnv("EODHD_PRIVATE_USE", "on");
@@ -113,6 +167,14 @@ describe("judge input", () => {
     const rows = ([row("A", "Watch", 16), row("B", "Watch", 17)] as unknown as (Parameters<typeof shapeSymbol>[0] & { ticker: string })[]).map((r) => shapeSymbol(r, [c("epsBeat", { symbol: r.ticker }), c("revenueAccelerating", { symbol: r.ticker })], sampleBaseline, 3030, null));
     const p = { ...sampleBaseline, investedEur: 3030 };
     expect(signalsFor([...rows].reverse(), p)).toEqual(signalsFor(rows, p));
+  });
+  it("changes the signature on the first qualifying drawdown even at the same ADD tier", () => {
+    const facts = [c("revenueDeclining", { value: false }), c("revenueAccelerating"), c("epsBeat"), c("guidanceRaised")];
+    const technicals = { date: "2026-10-05", regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkKind52w: "sector", stabilisedHigherLow: true, vsMa20Percent: -1 } as never;
+    const symbol = shapeSymbol(row("X", "Watch", 16), facts, null, 0, technicals);
+    const signal = signalsFor([symbol], null)[0];
+    expect(signal.action).toBe("ADD");
+    expect(signal.signature).toMatch(/\|drawdown$/);
   });
   it("the baseline never changes a signature: it holds the action, ratings and tier, not the EUR band", () => {
     const rows = ([row("A", "Setup met (>=18)", 19), row("B", "Watch", 16)] as unknown as (Parameters<typeof shapeSymbol>[0] & { ticker: string })[]).map((r) => shapeSymbol(r, [c("epsBeat", { symbol: r.ticker }), c("revenueAccelerating", { symbol: r.ticker })], sampleBaseline, 3030, null));

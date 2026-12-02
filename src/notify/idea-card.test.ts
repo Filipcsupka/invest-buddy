@@ -60,7 +60,7 @@ describe("formatIdeaCard", () => {
 
   it("owner mode adds the action word, the EUR band and the plan steps", () => {
     const text = formatIdeaCard({ ...base, mode: "owner", adviceOutput: false });
-    expect(text).toContain("🟢 <b>NVDA</b> · Conditions met · Add · EUR 60-90");
+    expect(text).toContain("🟢 <b>NVDA</b> · Conditions met · Buy · EUR 60-90");
     for (const label of ["When to start", "When to add", "When to stop", "Opportunity cost"]) expect(text).toContain(`<b>${label}:</b>`);
     expect(text).toContain("EUR 60-90");
   });
@@ -88,7 +88,7 @@ describe("formatIdeaCard", () => {
 
   it("owner mode in Slovak uses Slovak action and plan labels", () => {
     const text = formatIdeaCard({ ...base, locale: "sk", idea: skIdea, mode: "owner" });
-    expect(text).toContain("Prikúpiť · EUR 60-90");
+    expect(text).toContain("Kúpiť · EUR 60-90");
     expect(text).toContain("<b>Kedy začať:</b> EUR 60-90");
   });
 

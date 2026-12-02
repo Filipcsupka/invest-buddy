@@ -1,0 +1,169 @@
+{
+  "description": "Hand-built quality drawdown entry with a broken trend and a score below the start threshold.",
+  "asOf": "2026-10-08",
+  "signalRulesVersion": "2026-12-02.1",
+  "scoreRulesVersion": "2026-12-02.1",
+  "symbols": [
+    {
+      "symbol": "DRAW17A",
+      "score": {
+        "total": 17,
+        "technical": 10,
+        "fundamentals": 7,
+        "macro": 0,
+        "state": "Watch"
+      },
+      "matchedRules": [
+        "revenue-acceleration",
+        "earnings",
+        "catalyst"
+      ],
+      "fields": {
+        "epsBeat": {
+          "value": true,
+          "agreement": "agree",
+          "verified": true,
+          "carriedFrom": null
+        },
+        "guidanceCut": {
+          "value": false,
+          "agreement": "agree",
+          "verified": true,
+          "carriedFrom": null
+        },
+        "guidanceRaised": {
+          "value": true,
+          "agreement": "agree",
+          "verified": true,
+          "carriedFrom": null
+        },
+        "productCatalyst": {
+          "value": true,
+          "agreement": "agree",
+          "verified": true,
+          "carriedFrom": null
+        },
+        "revenueAccelerating": {
+          "value": true,
+          "agreement": "agree",
+          "verified": true,
+          "carriedFrom": null
+        },
+        "revenueDeclining": {
+          "value": false,
+          "agreement": "agree",
+          "verified": true,
+          "carriedFrom": null
+        }
+      },
+      "expiredFields": [],
+      "technicals": {
+        "date": "2026-10-08",
+        "close": 100,
+        "return1dPercent": 0.5,
+        "return5dPercent": -3,
+        "return20dPercent": 2,
+        "return60dPercent": 8,
+        "vsMa20Percent": -2,
+        "vsMa50Percent": 4,
+        "vsMa200Percent": 15,
+        "belowHigh20Percent": 7,
+        "belowHigh52wPercent": 20,
+        "aboveLow52wPercent": 60,
+        "rangePosition52w": 85,
+        "rsi14": 35,
+        "avgVolume20": 1000000,
+        "volumeRatio": 1,
+        "atrPercent14": 2.5,
+        "relativeStrength20": -1,
+        "relativeStrength60": -1,
+        "regime": "downtrend",
+        "belowHigh63Percent": 14,
+        "benchmarkDrawdown52wPercent": 10,
+        "benchmarkDrawdown63Percent": 5,
+        "benchmarkKind52w": "sector",
+        "benchmarkKind63d": "sector",
+        "stabilisedHigherLow": true
+      },
+      "expected": {
+        "action": "ADD",
+        "sizeTier": "ADD_THIRD",
+        "ratings": {
+          "company": "Very strong",
+          "entry": "Weak",
+          "catalyst": "Very strong"
+        },
+        "points": {
+          "company": 9,
+          "entry": 0,
+          "catalyst": 5
+        },
+        "unconfirmed": false,
+        "carriedFrom": null,
+        "confirmedFields": [
+          "revenueAccelerating",
+          "revenueDeclining",
+          "epsBeat",
+          "guidanceRaised",
+          "guidanceCut",
+          "productCatalyst"
+        ],
+        "reasons": [
+          "Drawdown entry: 252-session drop, sector-peer median comparison, 3 positive fundamentals and stabilisation."
+        ]
+      },
+      "ruleHits": [
+        {
+          "id": "revenue-acceleration",
+          "points": 4,
+          "matched": true
+        },
+        {
+          "id": "earnings",
+          "points": 3,
+          "matched": true
+        },
+        {
+          "id": "catalyst",
+          "points": 2,
+          "matched": true
+        },
+        {
+          "id": "accumulation",
+          "points": 1,
+          "matched": false
+        },
+        {
+          "id": "above-ma",
+          "points": 3,
+          "matched": false
+        },
+        {
+          "id": "uptrend",
+          "points": 3,
+          "matched": false
+        },
+        {
+          "id": "green-volume",
+          "points": 2,
+          "matched": false
+        },
+        {
+          "id": "dip",
+          "points": 2,
+          "matched": false
+        },
+        {
+          "id": "rotation",
+          "points": 2,
+          "matched": false
+        },
+        {
+          "id": "macro-data",
+          "points": 3,
+          "matched": false
+        }
+      ]
+    }
+  ]
+}

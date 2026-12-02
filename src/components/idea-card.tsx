@@ -13,7 +13,7 @@ const PUBLIC_SOURCE_LABEL = /^(?:Sample )?(?:Earnings release|Výsledková sprá
  * One alert in the fixed layout: headline, verdict, what happened, why it matters, setup, numbers, plan, evidence.
  * Public callers set showAmounts false. The legal flag reduces the card to rule state and evidence.
  */
-export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = false, stateLabel }: { idea: StoredIdea; locale: Locale; showAmounts?: boolean; nested?: boolean; stateLabel?: string }) {
+export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = false, stateLabel, held = false, drawdownEntry = stored.signature?.endsWith("|drawdown") ?? false }: { idea: StoredIdea; locale: Locale; showAmounts?: boolean; nested?: boolean; stateLabel?: string; held?: boolean; drawdownEntry?: boolean }) {
   const m = getMessages(locale).ideas;
   if (!flags().ADVICE_OUTPUT) {
     const H = nested ? "h3" : "h2";
@@ -51,23 +51,26 @@ export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = f
   const id = `idea-${idea.id}`;
   const tier = publicTier(idea);
   const action = m.actions[idea.action];
+  const buyActions = ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"];
+  const drawdownBuy = drawdownEntry && buyActions.includes(idea.action);
   const headline = showAmounts
     ? fill(m.headline, { symbol: idea.symbol, action, min: formatNumber(locale, idea.amountMinEur), max: formatNumber(locale, idea.amountMaxEur) })
-    : tier && idea.action === "ADD" && (tier === "ADD_THIRD" || tier === "ADD_HALF") ? fill(m.headlinePublic, { symbol: idea.symbol, action: m.tiersShort[tier] })
     : hasBuySize(tier) ? fill(m.headlineTier, { symbol: idea.symbol, action, size: m.tiersShort[tier] }) : fill(m.headlinePublic, { symbol: idea.symbol, action });
   const ratings: [string, keyof typeof idea.setup][] = [[m.company, "company"], [m.entry, "entry"], [m.catalyst, "catalyst"]];
   return (
     <article className={styles.card} aria-labelledby={`${id}-title`} data-action={idea.action}>
       <header className={styles.head}>
-        <H id={`${id}-title`} className={styles.headline}>{headline}</H>
+        <H id={`${id}-title`} className={styles.headline}>{headline}{held && <span className="tag"> · {getMessages(locale).portfolio.held}</span>}</H>
         <p className={styles.meta}>
           <span>{fill(m.dated, { date: formatDate(locale, idea.asOf) })}</span>
+          {drawdownBuy && <span className="tag">{getMessages(locale).status.labels.setup}</span>}
           {englishFallback && <span className={`stamp ${styles.flag}`}>{m.shownInEnglish}</span>}
           {idea.unconfirmed && <span className={`stamp ${styles.flag}`} title={m.unconfirmedNote}>{m.unconfirmed}</span>}
           {idea.conflictNote && <span className={`stamp ${styles.flag}`}>{m.conflict}</span>}
-          {idea.downgradedFrom && <span className={`stamp ${styles.flag}`}>{fill(m.downgraded, { action: m.actions[idea.downgradedFrom] })}</span>}
+          {idea.downgradedFrom && !(buyActions.includes(idea.downgradedFrom) && buyActions.includes(idea.action)) && <span className={`stamp ${styles.flag}`}>{fill(m.downgraded, { action: m.actions[idea.downgradedFrom] })}</span>}
           {idea.carriedFrom && <span className={`stamp ${styles.flag}`} title={m.carriedNote}>{fill(m.carried, { date: formatDate(locale, idea.carriedFrom) })}</span>}
         </p>
+        {drawdownBuy && <p className={styles.verdict}>{m.drawdownEntryReason}</p>}
         {idea.verdict && <p className={styles.verdict}>{idea.verdict}</p>}
         {idea.conflictNote && <p className={styles.conflict}>{fill(m.conflictLabel, { note: idea.conflictNote })}</p>}
         {idea.downgradedFrom && (locale === "sk" ? selected.translations?.sk?.downgradeReason ?? selected.translations?.en?.downgradeReason : selected.translations?.en?.downgradeReason) && <p className={styles.conflict}>{locale === "sk" ? selected.translations?.sk?.downgradeReason ?? selected.translations?.en?.downgradeReason : selected.translations?.en?.downgradeReason}</p>}

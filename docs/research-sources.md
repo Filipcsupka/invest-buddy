@@ -23,7 +23,7 @@ Status words:
 | Stop | O'Neil 7 to 8 percent loss rule | UNVERIFIED |
 | Take profit | Sell half after +100 percent | UNVERIFIED, no source found |
 | Exit | Fisher, three reasons to sell | UNVERIFIED (book not opened) |
-| Averaging down (EN7) | Any support for adding to a falling stock | No source found |
+| Drawdown entry | Quality, earnings news, market context and contrary momentum evidence | VERIFIED for opened papers; PARTLY for abstracts; no source verifies the chosen thresholds |
 
 ## Sources
 
@@ -119,4 +119,69 @@ Status words:
 - Supported: most single stocks underperform cash, and a large share suffer lasting 70% falls (sources 1, 2). That is a reason for position limits and for a clear exit test. It is not a reason to add on a dip.
 - Supported at index or futures level only: trend rules (5, 7, 8). No source here tests a trend or stop rule on single stocks.
 - Behaviour: investors hold losers and sell winners (3). Verified in direction only.
-- Not supported by anything opened: a fixed percent stop, a take-profit trim, averaging down.
+- No opened academic study verifies a fixed stop, a take-profit trim or the drawdown-entry thresholds for one stock. Practitioner sources disagree on adding after a decline.
+
+### 13. George and Hwang, "The 52-Week High and Momentum Investing". VERIFIED
+
+- Opened paper: https://www.bauer.uh.edu/tgeorge/papers/gh4-paper.pdf
+- Nearness to the prior high predicts returns in diversified equity portfolios. It does not validate buying a stock after a large drop.
+
+### 14. Jegadeesh and Titman, "Returns to Buying Winners and Selling Losers". VERIFIED
+
+- Opened paper: https://www.smallake.kr/wp-content/uploads/2015/01/Jegadeesh_Titman_1993.pdf
+- Intermediate momentum argues against treating a falling price alone as a buy condition.
+
+### 15. De Bondt and Thaler, "Does the Stock Market Overreact?". PARTLY
+
+- Opened publisher abstract: https://onlinelibrary.wiley.com/doi/10.1111/j.1540-6261.1985.tb05004.x
+- Extreme loser portfolios can reverse over long horizons. The accessible abstract does not establish a single-stock entry threshold.
+
+### 16. Daniel and Moskowitz, "Momentum Crashes". VERIFIED
+
+- Opened paper: https://kentdaniel.net/papers/published/jfe_16.pdf
+- Market-wide declines and rebounds form a distinct regime for momentum portfolios. This does not identify a safe individual stock.
+
+### 17. Asness, Frazzini and Pedersen, "Quality Minus Junk". VERIFIED
+
+- Opened paper: https://conference.nber.org/confer/2013/APf13/Frazzini_Pedersen_Asness.pdf
+- Profitability, growth and safety matter across diversified portfolios. No drawdown or timing threshold follows from the factor result.
+
+### 18. Meursault, Liang, Routledge and Scanlon, "PEAD.txt". VERIFIED
+
+- Opened paper: https://www.philadelphiafed.org/-/media/frbp/assets/working-papers/2021/wp21-07.pdf
+- Earnings text carries information beyond a simple EPS beat. The paper does not test buying after a drawdown.
+
+### 19. Demers and Vega, "Soft Information in Earnings Announcements". VERIFIED
+
+- Opened Federal Reserve working paper: https://www.federalreserve.gov/pubs/ifdp/2008/951/ifdp951.htm
+- Managerial language adds earnings context. Its effect depends on information quality and does not define a drawdown rule.
+
+### 20. Chan, Jegadeesh and Lakonishok, "Momentum Strategies". PARTLY
+
+- Opened publisher abstract: https://onlinelibrary.wiley.com/doi/10.1111/j.1540-6261.1996.tb05222.x
+- Past returns and earnings surprises independently predict drift. Sample details and numerical thresholds are not verified from the accessible abstract.
+
+### 21. Penman and Reggiani, "The Value Trap: Value Buys Risky Growth". PARTLY
+
+- Opened institutional summary: https://business.columbia.edu/faculty/research/value-trap-value-buys-risky-growth
+- A low valuation can reflect risky future growth. The full paper and sample details were not checked.
+
+### 22. O'Neil, "20 Rules for Your Investment Success". VERIFIED
+
+- Opened practitioner rules: https://shop.investors.com/images/promotional/20-Rules_102808.pdf
+- The rules explicitly oppose averaging down. They do not verify the drawdown-entry thresholds.
+
+### 23. Lynch, Stock Shop presentation transcript. PARTLY
+
+- Opened archived transcript: https://thinkersarchive.com/peter-lynch/stock-picking-stock-shop-1990/
+- A market correction can present an opportunity when the business story holds. This is practitioner judgment, not a tested threshold.
+
+### 24. Fundsmith, Equity Fund Owner's Manual and annual letter. VERIFIED
+
+- Opened official documents: https://www.fundsmith.co.uk/media/mv3abv1h/fef-owners-manual-a4-2025.pdf and https://www.fundsmith.co.uk/media/31plodnq/2023-fef-annual-letter-to-shareholders.pdf
+- The method emphasizes durable quality and valuation, with no automatic buy-after-drop rule.
+
+### 25. Fisher, "Common Stocks and Uncommon Profits" excerpt. UNVERIFIED
+
+- Opened excerpt page: https://www.vii-llc.com/2020/06/19/common-stocks-and-uncommon-profits/
+- The accessible excerpt does not establish a complete buy-more-on-dip rule or any numerical threshold.

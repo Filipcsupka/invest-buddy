@@ -4,6 +4,7 @@ export interface Fundamentals {
   revenueAccelerating?: boolean | null;
   revenueGrowthPrior: number | null;
   revenueDeclining: boolean | null;
+  narrativeChanged?: boolean | null;
   epsBeat: boolean | null;
   guidanceRaised: boolean | null;
   earningsMissAndGuidanceCut: boolean | null;
@@ -29,6 +30,7 @@ export interface ScoreResult {
   inputs: ScoreInputs;
   ruleHits: RuleHit[];
   rejectionReasons: string[];
+  trendReasons?: string[];
   /** Relative scoring (EN45). Absent on audits stored before rules version 2026-10-11.1. Points with evidence, out of 25. */
   evidencedMax?: number;
   /** total / evidencedMax in percent, one decimal. */

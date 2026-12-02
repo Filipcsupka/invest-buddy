@@ -33,10 +33,25 @@ it("shows only known document labels while preserving every source link", () => 
 });
 
 describe("idea card", () => {
+  it.each(["en", "sk"] as const)("shows the drawdown conditions and reason on a stored drawdown Buy (%s)", (locale) => {
+    const out = renderToStaticMarkup(<IdeaCard idea={{ ...add, signature: `${add.signature}|drawdown` }} locale={locale} />);
+    expect(out).toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
+    expect(out).toContain(locale === "en" ? "Drawdown entry:" : "Nákup po poklese:");
+  });
+  it.each(["en", "sk"] as const)("uses one public Buy action and the held badge (%s)", (locale) => {
+    const out = renderToStaticMarkup(<IdeaCard idea={add} locale={locale} held />);
+    expect(out).toContain(locale === "en" ? "NVDA - Buy - 1/3" : "NVDA - Kúpiť - 1/3");
+    expect(out).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
+    expect(out).toContain(locale === "en" ? 'class="tag"> · In portfolio' : 'class="tag"> · V portfóliu');
+  });
+  it("does not stamp a buy-class change as a downgrade from Buy", () => {
+    const out = html({ ...add, downgradedFrom: "START_POSITION" });
+    expect(out).not.toContain("Downgraded from Buy");
+  });
   it("shows the alert layout in order, with the headline and evidence links", () => {
     const out = html();
-    expect(out).toContain("NVDA - Add - EUR 60-90");
-    expect(out).toContain("Add about 1/3 of a full position");
+    expect(out).toContain("NVDA - Buy - EUR 60-90");
+    expect(out).toContain("About 1/3 of a full position");
     const order = ["What happened", "Why it matters", "Setup", "Numbers", "Plan", "Evidence"].map((t) => out.indexOf(`>${t}<`));
     expect(order.every((n) => n > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -55,7 +70,7 @@ describe("idea card", () => {
     expect(out).toContain("UNCONFIRMED");
     expect(out).toContain("Carried data from");
     expect(out).toContain("RULES CONFLICT");
-    expect(out).toContain("Downgraded from Start position");
+    expect(out).toContain("Downgraded from Buy");
     expect(out).toContain("Conflict noted: Sample");
     expect(out).not.toContain(">Evidence<");
   });
@@ -63,7 +78,7 @@ describe("idea card", () => {
     const out = html(add, "sk");
     expect(out).toContain("Čo sa stalo");
     expect(out).toContain("Veľmi silné");
-    expect(out).toContain("NVDA - Prikúpiť - EUR 60-90");
+    expect(out).toContain("NVDA - Kúpiť - EUR 60-90");
     expect(html(watch, "sk")).toContain("NEPOTVRDENÉ");
     expect(html(watch, "sk")).toContain("KONFLIKT PRAVIDIEL");
   });
@@ -105,23 +120,23 @@ describe("idea card", () => {
 describe("idea card without amounts (ADR-001)", () => {
   it("shows the tier and its wording in the headline and the plan, never EUR", () => {
     const out = renderToStaticMarkup(<IdeaCard idea={add} locale="en" showAmounts={false} />);
-    expect(out).toContain("NVDA - Add 1/3<");
-    expect(out).toContain("Add about 1/3 of a full position");
+    expect(out).toContain("NVDA - Buy - 1/3<");
+    expect(out).toContain("About 1/3 of a full position");
     expect(out).toContain("Not an amount and not tailored to you.");
     expect(out).not.toMatch(/EUR|€|Amount now/);
     const watchOut = renderToStaticMarkup(<IdeaCard idea={watch} locale="en" showAmounts={false} />);
     expect(watchOut).toContain("AMD - Watch<");
     expect(watchOut).toContain("No new money");
-    expect(renderToStaticMarkup(<IdeaCard idea={add} locale="sk" showAmounts={false} />)).toContain("NVDA - Prikúpiť 1/3<");
+    expect(renderToStaticMarkup(<IdeaCard idea={add} locale="sk" showAmounts={false} />)).toContain("NVDA - Kúpiť - 1/3<");
   });
   it("an idea stored before tiers shows no size", () => {
     const out = renderToStaticMarkup(<IdeaCard idea={{ ...add, sizeTier: null }} locale="en" showAmounts={false} />);
-    expect(out).toContain("NVDA - Add<");
+    expect(out).toContain("NVDA - Buy<");
     expect(out).not.toContain(">Size<");
   });
   it("drops the band, amountNow and every sentence naming EUR", () => {
     const out = renderToStaticMarkup(<IdeaCard idea={{ ...add, verdict: "Setup holds. Buy EUR 80 now.", numbers: [...add.numbers, { label: "Size", value: "EUR 80" }] }} locale="en" showAmounts={false} />);
-    expect(out).toContain("NVDA - Add 1/3<");
+    expect(out).toContain("NVDA - Buy - 1/3<");
     expect(out).toContain("Setup holds.");
     expect(out).toContain("Opportunity cost");
     expect(out).not.toMatch(/EUR|€|Amount now|Cash left/);

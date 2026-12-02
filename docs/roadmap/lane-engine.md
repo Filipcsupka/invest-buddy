@@ -131,6 +131,7 @@ Status: thresholds and boundary tests merged in PR #80; PR #90 introduced the go
 - Risk or open question: ratings feed the judge prompt (`scanner/prompts/judge.md`) and stored ideas (`trade_ideas.setup`); the signature in `ideaSignature` changes, which makes the judge re-write ideas once. Expect one extra judge run.
 
 ### EN6. Owner overlay: holding-aware ADD and dip bounds
+- Status: Public stock signals use the same Buy action regardless of holdings. The benchmark portfolio supplies an In portfolio badge; owner amount bands remain private.
 - Why: Guide rule 2 adds only to an existing position on a 5 to 10 percent dip, with a trend intact and score above 15. G1 made public actions holding-blind, so this must sit in the private owner view. C5 mismatch 4.
 - Steps:
   1. New pure function `ownerAction(signal, technicals, held)` in `src/engine/owner-overlay.ts` returning START, ADD (held, `belowHigh20Percent` between 5 and 10, uptrend, score at least the ADD value from EN3), HOLD or WATCH, with reasons.
@@ -144,7 +145,7 @@ Status: thresholds and boundary tests merged in PR #80; PR #90 introduced the go
 - Risk or open question: owner confirmation that the overlay (not the public signal) is the right place; legal view on public ADD labels is G5 and is not this task.
 
 ### EN7. Deep add rule (15 to 20 percent dip)
-- Status: REMOVED 2026-10-14 (PM3). The owner decided to drop the DEEP_ADD action because no source supports averaging down. DEEP_ADD was never in code, so nothing is implemented. Do not build the steps below. Guide rule 3 stays unimplemented on purpose.
+- Status: The DEEP_ADD action is absent. A separate public drawdown-entry rule gives Buy at the internal ADD tier when the drawdown, sector-relative loss, fresh confirmed fundamentals, known non-declining revenue and stabilisation checks pass. The thresholds are owner choices, not validated by the cited studies.
 - Why: Guide rule 3 and section 7 (EUR 50 if 15 to 20 percent dip, no earnings or guidance damage, score above 18). No code path today; `deepPullback` only adds one entry point. C5 mismatch 3.
 - Steps:
   1. In `src/data/technicals.ts` add `belowRecentHigh` over a window the owner picks (20 day is the repo's definition for the 5 to 10 percent rule; a 60 day high is an alternative) and a `deepAddZone` boolean (15 to 20 percent under, still above MA200).
@@ -173,6 +174,7 @@ Status: thresholds and boundary tests merged in PR #80; PR #90 introduced the go
 - Risk or open question: the definition is subjective, so label it as one explicit definition on the methodology page; false positives are likely and should be measured in EN26.
 
 ### EN9. Stop-adding and sell rules from Guide sections 7 and 8
+- Status: A held stock with trend damage alone shows HOLD. Confirmed fundamental damage shows THESIS_BROKEN for a held stock and WATCH otherwise. A downtrend Buy requires the sector-relative or SPY comparison and stabilisation.
 - Why: Guide stop-adding list (revenue declines, guidance cut, 200 day break after bad earnings, narrative change) and SELL only for fundamentals collapse, guidance cut plus broken trend, or fraud. Code treats "Criteria broken" (close under MA200 or MA50 under MA200) as THESIS_BROKEN for a held name. C5 mismatch 5 and 6.
 - Steps:
   1. Add `addBlocked: string[]` to `Signal` in `signals.ts`: confirmed revenue decline, confirmed guidance cut, `narrativeChanged` true, close under MA200 within N sessions after an earnings report that is flagged bad (use `epsBeat` false or `guidanceCut` true from the last 100 day fact).

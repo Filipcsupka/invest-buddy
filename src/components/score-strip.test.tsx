@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { SCORE_STRIP_LIMIT, ScoreStrip } from "./score-strip";
-import type { ScreenRow } from "./view-model";
+import { heldWithoutBuy, withCurrentSignal, type ScreenRow } from "./view-model";
+import type { Signal } from "@/engine/signals";
 
 const row = (n: number, percent: number | null): ScreenRow => ({ ticker: `T${n}`, state: percent === null ? "insufficient" : "watch", stateLabel: "Watch", percent, percentLabel: percent === null ? null : `${percent}%` }) as ScreenRow;
 
@@ -21,6 +22,11 @@ it("renders nothing when no name has a score", () => {
   expect(renderToStaticMarkup(<ScoreStrip locale="en" rows={[row(1, null)]} />)).toBe("");
 });
 
+it.each(["en", "sk"] as const)("marks held tickers beside dashboard stock signals (%s)", (locale) => {
+  const html = renderToStaticMarkup(<ScoreStrip locale={locale} rows={[row(1, 80)]} held={new Set(["T1"])} />);
+  expect(html).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
+});
+
 it("keeps long exchange tickers whole on their own row", () => {
   const rows = ["DB1.XETRA", "MOWI.OL", "EXPN.LSE"].map((ticker, i) => ({ ...row(i, 80 - i), ticker }));
   const html = renderToStaticMarkup(<ScoreStrip locale="en" rows={rows} />);
@@ -29,4 +35,22 @@ it("keeps long exchange tickers whole on their own row", () => {
   expect(css).not.toContain("overflow-wrap");
   expect(css).not.toContain("word-break");
   expect(css).toMatch(/\.ticker \{[^}]*white-space: nowrap/);
+});
+
+it.each(["ADD", "START_POSITION", "HIGH_CONVICTION_ADD"] as const)("shows a consistent held Buy state for %s despite an Ignore score", (action) => {
+  const signal = { action, reasons: ["Drawdown entry: 252-session drop"] } as Signal;
+  const scored = { ...row(1, 20), state: "ignore" as const, stateLabel: "Ignore" };
+  const current = withCurrentSignal("en", scored, signal);
+  const html = renderToStaticMarkup(<ScoreStrip locale="en" rows={[current]} held={new Set(["T1"])} />);
+  expect(current.state).toBe("setup");
+  expect(html).toContain("Conditions met");
+  expect(html).toContain('class="tag">In portfolio</span>');
+  expect(html).not.toContain("no signal for another purchase");
+  expect(heldWithoutBuy("ignore", signal)).toBe(false);
+});
+
+it.each(["ignore", "broken", "insufficient"] as const)("marks held %s rows without a Buy as having no purchase signal", (state) => {
+  const html = renderToStaticMarkup(<ScoreStrip locale="en" rows={[{ ...row(1, 20), state }]} held={new Set(["T1"])} />);
+  expect(html).toContain("In portfolio, no signal for another purchase");
+  expect(heldWithoutBuy(state, { action: "HOLD" })).toBe(true);
 });

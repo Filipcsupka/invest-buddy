@@ -7,6 +7,16 @@ import { httpsUrl, type SourceItem, type SourceKind } from "@/data/sources";
 import { fill, formatDate, formatScorePercent, getMessages, type Locale } from "@/i18n";
 import { reasonsFor, sectorLabel, stateKey } from "@/i18n/score-text";
 import { type StateKey } from "@/i18n/rules";
+import type { Signal } from "@/engine/signals";
+
+const BUY_ACTIONS: readonly Signal["action"][] = ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"];
+
+export const heldWithoutBuy = (state: StateKey, signal?: Pick<Signal, "action"> | null) => !(signal && BUY_ACTIONS.includes(signal.action)) && ["ignore", "broken", "insufficient"].includes(state);
+
+export function withCurrentSignal(locale: Locale, row: ScreenRow, signal?: Signal): ScreenRow {
+  if (!signal || !BUY_ACTIONS.includes(signal.action)) return row;
+  return { ...row, state: "setup", stateLabel: getMessages(locale).status.labels.setup, pullbackLabel: null };
+}
 
 /** Everything a table row needs, already localized and serializable for client components. */
 export type ScreenRow = {
