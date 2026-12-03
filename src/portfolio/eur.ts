@@ -1,12 +1,14 @@
 import type { FlexRaw } from "./flex";
 
 export interface EurPosition { symbol: string; quantity: number; valueEur: number; costEur: number }
+export interface BrokerIdentity { symbol: string; brokerSymbol: string; conid?: string; listingExchange?: string; isin?: string }
 export interface EurTrade { date: string; symbol: string; quantity: number; proceedsEur: number; feesEur: number }
 export interface EurPortfolio {
   /** Report date YYYY-MM-DD, or null when the statement has no toDate. */
   asOf: string | null;
   fromDate: string | null;
   positions: EurPosition[];
+  brokerIdentities: BrokerIdentity[];
   trades: EurTrade[];
   cashEur: number;
   nav: { start: number; end: number; deposits: number };
@@ -77,8 +79,10 @@ export function toEurPortfolio(raw: FlexRaw): EurPortfolio {
   trades.sort((a, b) => a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol) || a.quantity - b.quantity);
 
   const bySymbol = new Map<string, EurPosition>();
+  const brokerIdentities = new Map<string, BrokerIdentity>();
   let skippedPositions = 0;
   for (const row of raw.positions) {
+    const brokerSymbol = String(row.symbol ?? "").trim();
     const symbol = String(row.symbol ?? "").trim().toUpperCase().replace(/\s+/g, ".");
     const quantity = num(row.position);
     const value = num(row.positionValue);
@@ -90,6 +94,10 @@ export function toEurPortfolio(raw: FlexRaw): EurPortfolio {
     prev.valueEur += value * rate;
     prev.costEur += quantity * cost * rate;
     bySymbol.set(symbol, prev);
+    const conid = String(row.conid ?? row.conId ?? "").trim();
+    const listingExchange = String(row.listingExchange ?? row.exchange ?? "").trim();
+    const isin = String(row.isin ?? row.ISIN ?? "").trim().toUpperCase();
+    brokerIdentities.set(symbol, { ...brokerIdentities.get(symbol), symbol, brokerSymbol, ...(conid ? { conid } : {}), ...(listingExchange ? { listingExchange } : {}), ...(/^[A-Z]{2}[A-Z0-9]{10}$/.test(isin) ? { isin } : {}) });
   }
   const positions = [...bySymbol.values()].map((p) => ({ symbol: p.symbol, quantity: p.quantity, valueEur: round2(p.valueEur), costEur: round2(p.costEur) }));
 
@@ -114,5 +122,5 @@ export function toEurPortfolio(raw: FlexRaw): EurPortfolio {
     if (base !== null && Math.abs(base - sum) > Math.max(1, Math.abs(sum) * 0.01)) cashSource = "sum-base-mismatch";
   } else if (base !== null) { cashEur = base; cashSource = "base-summary"; }
   else throw new Error("Flex cash missing");
-  return { asOf: isoFlexDate(raw.toDate), fromDate: isoFlexDate(raw.fromDate), positions, trades, cashEur: round2(cashEur), nav: { start, end, deposits }, warnings: { skippedPositions, skippedCashRows, cashSource } };
+  return { asOf: isoFlexDate(raw.toDate), fromDate: isoFlexDate(raw.fromDate), positions, brokerIdentities: [...brokerIdentities.values()], trades, cashEur: round2(cashEur), nav: { start, end, deposits }, warnings: { skippedPositions, skippedCashRows, cashSource } };
 }

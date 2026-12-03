@@ -6,11 +6,14 @@ import { StateChip } from "./kit/state-chip";
 import { kitState } from "./kit/types";
 import { type ScreenRow } from "./view-model";
 import styles from "./score-strip.module.css";
+import { InstrumentIdentityLine } from "./instrument-identity";
+import type { InstrumentIdentity } from "@/db/instrument-identities";
+import { identityText } from "@/db/instrument-identities";
 
 /** How many names the strip shows. Twelve links keep the dashboard payload small however large the universe is. */
 export const SCORE_STRIP_LIMIT = 12;
 
-export interface ScoreTile { key: string; href: string; name: string; detail?: string; percentLabel: string; mark: ReactNode; label: string }
+export interface ScoreTile { key: string; href: string; name: string; detail?: string; identity?: InstrumentIdentity; locale?: Locale; percentLabel: string; mark: ReactNode; label: string }
 
 export function ScoreTiles({ id, title, note, tiles, describedBy }: { id: string; title: string; note: ReactNode; tiles: ScoreTile[]; describedBy?: string }) {
   return (
@@ -21,7 +24,7 @@ export function ScoreTiles({ id, title, note, tiles, describedBy }: { id: string
           <li key={tile.key}>
             <Link className={styles.tile} href={tile.href} aria-label={tile.label} aria-describedby={describedBy}>
               <span className={styles.rank} aria-hidden="true">{index + 1}</span>
-              <span className={styles.name}><span className={styles.ticker}>{tile.name}</span>{tile.detail ? <span className={styles.detail}>{tile.detail}</span> : null}</span>
+              <span className={styles.name}><span className={styles.ticker}>{tile.name}</span>{tile.identity && tile.locale ? <InstrumentIdentityLine identity={tile.identity} locale={tile.locale} compact copy={false} /> : null}{tile.detail ? <span className={styles.detail}>{tile.detail}</span> : null}</span>
               <span className={styles.percent}>{tile.percentLabel}</span>
               <span className={styles.mark}>{tile.mark}</span>
             </Link>
@@ -38,7 +41,7 @@ export function ScoreStrip({ locale, rows, describedBy, held = new Set<string>()
   const ranked = rows.filter((row) => row.percent !== null && row.percentLabel !== null).slice(0, SCORE_STRIP_LIMIT);
   if (ranked.length === 0) return null;
   return <ScoreTiles id="score-strip-title" title={t.title} describedBy={describedBy} note={fill(t.note, { n: ranked.length, total: rows.length })}
-    tiles={ranked.map((row) => ({ key: row.ticker, href: `/${locale}/company/${row.ticker}`, name: row.ticker, detail: `${locale === "sk" ? "Skóre hlavných pravidiel" : "Core score"} · ${row.pointsKnown}/${row.coreTotal}`, percentLabel: row.percentLabel!,
-      label: fill(t.ariaItem, { ticker: row.ticker, state: row.pullbackLabel ?? row.stateLabel, score: row.percentLabel! }),
+    tiles={ranked.map((row) => ({ key: row.ticker, href: `/${locale}/company/${row.ticker}`, name: row.ticker, identity: row.identity, locale, detail: `${locale === "sk" ? "Skóre hlavných pravidiel" : "Core score"} · ${row.pointsKnown}/${row.coreTotal}`, percentLabel: row.percentLabel!,
+      label: `${fill(t.ariaItem, { ticker: row.ticker, state: row.pullbackLabel ?? row.stateLabel, score: row.percentLabel! })}${row.identity ? ` · ${identityText(row.identity, locale)}` : ""}`,
       mark: <><StateChip state={kitState(row.state, Boolean(row.pullbackLabel))} label={row.pullbackLabel ?? row.stateLabel} size="sm" />{held.has(row.ticker) && <span className="tag">{getMessages(locale).portfolio.held}</span>}</> }))} />;
 }

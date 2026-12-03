@@ -3,6 +3,7 @@ import { tickerDecision } from "@/engine/ticker-decision";
 import { DecisionPanel } from "@/components/decision-panel";
 import { verdictLabel, pathLabel } from "@/i18n/ticker-decision";
 import { withPageLog } from "@/app/page-log";
+import { InstrumentIdentityLine } from "@/components/instrument-identity";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
@@ -31,7 +32,7 @@ import { statusView } from "@/engine/status";
 import { SourceList, SourceNotes } from "@/components/source-list";
 import { inputSources, ruleSourceNotes, ruleSources, sourceSummary } from "@/components/view-model";
 import { companyIdea, companyReview } from "@/data/ideas-store";
-import { instrumentForTicker, instrumentUniverse, latestPortfolio, scoreForTicker } from "@/data/store";
+import { brokerSymbolsForOwner, instrumentForTicker, instrumentUniverse, latestPortfolio, scoreForTicker } from "@/data/store";
 import { DataStatus, DataStatusBlock } from "@/components/data-status";
 import { datasetFreshness } from "@/data/data-freshness-store";
 import { coverageOf } from "@/data/data-freshness";
@@ -111,7 +112,9 @@ async function Company({ params }: Params) {
     const [portfolio, freshness] = await common;
     const held = portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === instrument.ticker) ?? false;
     const decision = { ...tickerDecision(null, null, held), ticker: instrument.ticker };
-    return <div className="frame page company is-empty"><header className="company-head co-hero"><div className="company-id"><h1 className="title"><span className="title-ticker">{instrument.ticker}</span>{instrument.name !== instrument.ticker && <span className="title-name">{instrument.name}</span>}</h1><p className="company-meta"><span className="company-sector">{sectorLabel(locale, instrument.sector)}</span><StateChip state={kitState("insufficient")} label={verdictLabel(locale, "insufficient", adviceOutput)} />{held && <span className="tag">{m.portfolio.held}</span>}</p><TickerSeoSummary locale={locale} ticker={instrument.ticker} name={instrument.name} result={null} decision={decision} /></div></header><DecisionPanel locale={locale} decision={decision} /><p className="disclaimer is-compact" id="score-disclaimer">{m.common.disclaimer}</p><DataStatus locale={locale} lastUpdated={data.lastUpdated} stale={data.stale} detail={freshness ? { datasets: freshness, coverage: null } : null} /></div>;
+    const brokerSymbol = held && (await getViewer()).owner ? (await brokerSymbolsForOwner())[instrument.ticker] : undefined;
+    const displayIdentity = instrument.identity && brokerSymbol ? { ...instrument.identity, brokerSymbol } : instrument.identity;
+    return <div className="frame page company is-empty"><header className="company-head co-hero"><div className="company-id"><h1 className="title"><span className="title-ticker">{instrument.ticker}</span>{instrument.name !== instrument.ticker && <span className="title-name">{instrument.name}</span>}</h1><InstrumentIdentityLine identity={displayIdentity} locale={locale} /><p className="company-meta"><span className="company-sector">{sectorLabel(locale, instrument.sector)}</span><StateChip state={kitState("insufficient")} label={verdictLabel(locale, "insufficient", adviceOutput)} />{held && <span className="tag">{m.portfolio.held}</span>}</p><TickerSeoSummary locale={locale} ticker={instrument.ticker} name={instrument.name} result={null} decision={decision} /></div></header><DecisionPanel locale={locale} decision={decision} /><p className="disclaimer is-compact" id="score-disclaimer">{m.common.disclaimer}</p><DataStatus locale={locale} lastUpdated={data.lastUpdated} stale={data.stale} detail={freshness ? { datasets: freshness, coverage: null } : null} /></div>;
   }
   const state = stateKey(result.state);
   const scored = state !== "insufficient";
@@ -164,6 +167,8 @@ async function Company({ params }: Params) {
   ]);
   const held = portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === instrument.ticker) ?? false;
   const currentSignal = (await currentSignals(result.asOf, [instrument.ticker], held ? [instrument.ticker] : []))[0];
+  const brokerSymbol = held && viewer.owner ? (await brokerSymbolsForOwner())[instrument.ticker] : undefined;
+  const displayIdentity = instrument.identity && brokerSymbol ? { ...instrument.identity, brokerSymbol } : instrument.identity;
   const decision = tickerDecision(result, currentSignal, held);
   const stateLabel = verdictLabel(locale, decision.verdict, adviceOutput);
   const drawdownRows = currentSignal?.ruleHits?.length ? drawdownRowsFor(locale, currentSignal.ruleHits) : undefined;
@@ -224,6 +229,7 @@ async function Company({ params }: Params) {
             <span className="title-ticker">{instrument.ticker}</span>
             {instrument.name !== instrument.ticker && <span className="title-name">{instrument.name}</span>}
           </h1>
+          <InstrumentIdentityLine identity={displayIdentity} locale={locale} />
           <p className="company-meta">
             <span className="company-sector">{sectorLabel(locale, instrument.sector)}</span>
             {chip}
@@ -396,7 +402,7 @@ async function Company({ params }: Params) {
           {ideaRow ? (
             <section className="co-card co-card-paid co-idea" aria-labelledby="idea" data-o="7">
               <PaidPart id="idea-card" head={ideaHead} viewer={viewer} locale={locale} status={chip}>
-                {(v) => <PaywallSegment id="idea-card" viewer={v} locale={locale}><IdeaCard idea={ideaRow.idea} locale={locale} showAmounts={false} stateLabel={stateLabel} nested held={held} drawdownEntry={ideaRow.drawdownEntry} decision={decision} /></PaywallSegment>}
+                {(v) => <PaywallSegment id="idea-card" viewer={v} locale={locale}><IdeaCard idea={ideaRow.idea} locale={locale} showAmounts={false} stateLabel={stateLabel} nested held={held} drawdownEntry={ideaRow.drawdownEntry} decision={decision} identity={instrument.identity} /></PaywallSegment>}
               </PaidPart>
             </section>
           ) : (

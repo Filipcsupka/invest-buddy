@@ -2,6 +2,7 @@ import Link from "next/link";
 import { fill, getMessages, type Locale } from "@/i18n";
 import { StatusCell } from "./status-slider";
 import type { ScreenRow } from "./view-model";
+import { InstrumentIdentityLine } from "./instrument-identity";
 
 export type Column = "date" | "company" | "sector" | "score" | "state" | "reason";
 
@@ -48,6 +49,7 @@ export function ScreenTable({ locale, rows, columns, caption, disclaimerId, labe
                   {row.agreementLabel ? <span className="tag" title={m.agreement.title}>{row.agreementLabel}</span> : null}
                   {row.extension ? <span className="tag">{m.common.extension}</span> : null}
                 </span>
+                <InstrumentIdentityLine identity={row.identity} locale={locale} compact />
               </th>
               {has("sector") ? <td className="col-sector muted">{row.sector}</td> : null}
               {has("score") ? <td className="col-score num" aria-describedby={disclaimerId}>{row.percent === null ? <span className="muted">{m.common.noScore}</span> : <>{row.percentLabel}<span className="small muted"> {row.bonusLabel}</span><span className="small muted">{` · ${fill(m.status.coreData, { known: row.pointsKnown, total: row.coreTotal })}`}</span></>}</td> : null}

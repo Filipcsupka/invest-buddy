@@ -22,6 +22,14 @@ it("renders nothing when no name has a score", () => {
   expect(renderToStaticMarkup(<ScoreStrip locale="en" rows={[row(1, null)]} />)).toBe("");
 });
 
+it("keeps the identity readable inside a linked score tile", () => {
+  const identity = { ticker: "SAN.PA", eodhdCode: "SAN", name: "Sanofi SA", country: "France", exchange: "Euronext Paris", currency: "EUR", isin: "FR0000120578" };
+  const html = renderToStaticMarkup(<ScoreStrip locale="en" rows={[{ ...row(1, 80), ticker: "SAN.PA", identity }]} />);
+  expect(html).toContain("SAN.PA · Sanofi SA · Euronext Paris · EUR · ISIN FR0000120578");
+  expect(html).toContain('href="/en/company/SAN.PA"');
+  expect(html).not.toContain("<button");
+});
+
 it.each(["en", "sk"] as const)("marks held tickers beside dashboard stock signals (%s)", (locale) => {
   const html = renderToStaticMarkup(<ScoreStrip locale={locale} rows={[row(1, 80)]} held={new Set(["T1"])} />);
   expect(html).toContain(locale === "en" ? "In portfolio" : "V portfóliu");

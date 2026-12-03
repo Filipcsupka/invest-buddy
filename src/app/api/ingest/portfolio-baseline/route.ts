@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import pg from "pg";
 import { isIsoDate } from "../../../../db/iso-date";
 import { baselineSchema, latestBaseline, saveBaseline } from "../../../../db/portfolio-baseline";
+import { matchBrokerPosition } from "../../../../db/instrument-identities";
 import { readBoundedBody } from "../read-bounded-body";
 
 export const runtime = "nodejs";
@@ -44,7 +45,18 @@ async function postHandler(request: Request) {
   const parsed = baselineSchema.safeParse(raw);
   if (!parsed.success) return Response.json({ error: "Invalid body" }, { status: 400 });
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-  try { await saveBaseline(pool, parsed.data); return Response.json({ recorded: true }); }
+  try {
+    const mapped = new Map<string, string>();
+    for (const identity of parsed.data.brokerIdentities ?? []) mapped.set(identity.symbol, await matchBrokerPosition(pool, identity.isin ?? null, identity.symbol));
+    const baseline = {
+      ...parsed.data,
+      positions: parsed.data.positions.map((position) => ({ ...position, symbol: mapped.get(position.symbol) ?? position.symbol })),
+      brokerIdentities: parsed.data.brokerIdentities?.map((identity) => ({ ...identity, symbol: mapped.get(identity.symbol) ?? identity.symbol })),
+      trades: parsed.data.trades?.map((trade) => ({ ...trade, symbol: mapped.get(trade.symbol) ?? trade.symbol })),
+    };
+    await saveBaseline(pool, baseline);
+    return Response.json({ recorded: true });
+  }
   catch (error) { recordIngestError(request, error); return Response.json({ error: "Database unavailable" }, { status: 503 }); }
   finally { await pool.end(); }
 }

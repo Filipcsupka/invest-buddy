@@ -14,7 +14,7 @@ const changes = vi.fn();
 const etfChanges = vi.fn();
 const etfTop = vi.fn();
 const heldSignals = vi.fn();
-vi.mock("@/data/store", () => ({ latestScoreSummaries: () => scores(), latestScores: () => scores(), latestPortfolio: () => portfolio(), portfolioIndexedSeries: () => indexed(), stale: () => false }));
+vi.mock("@/data/store", () => ({ latestScoreSummaries: () => scores(), latestScores: () => scores(), latestPortfolio: () => portfolio(), portfolioIndexedSeries: () => indexed(), brokerSymbolsForOwner: async () => ({}), stale: () => false }));
 vi.mock("@/viewer/get-viewer", () => ({ getViewer: () => viewer() }));
 vi.mock("@/data/state-changes", () => ({ latestStateChanges: () => changes() }));
 vi.mock("@/data/etf-state-changes", () => ({ latestEtfBandChanges: () => etfChanges() }));

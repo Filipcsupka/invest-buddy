@@ -7,6 +7,8 @@ import { flags } from "../config/flags";
 import { AdrLine } from "./disclaimer";
 import type { TickerDecision } from "../engine/ticker-decision";
 import { decisionSentence, verdictLabel } from "../i18n/ticker-decision";
+import { InstrumentIdentityLine } from "./instrument-identity";
+import type { InstrumentIdentity } from "@/db/instrument-identities";
 
 const RATING_KEY = { "Very strong": "Very strong", Strong: "Strong", Good: "Good", Neutral: "Neutral", Weak: "Weak" } as const;
 const PUBLIC_SOURCE_LABEL = /^(?:Sample )?(?:Earnings release|Výsledková správa|10-[QK]|8-K|Form [345]|Proxy statement|Annual report|Quarterly report|Press release|Tlačová správa)$/i;
@@ -15,7 +17,7 @@ const PUBLIC_SOURCE_LABEL = /^(?:Sample )?(?:Earnings release|Výsledková sprá
  * One alert in the fixed layout: headline, verdict, what happened, why it matters, setup, numbers, plan, evidence.
  * Public callers set showAmounts false. The legal flag reduces the card to rule state and evidence.
  */
-export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = false, stateLabel, held = false, drawdownEntry = stored.signature?.endsWith("|drawdown") ?? false, decision }: { idea: StoredIdea; locale: Locale; showAmounts?: boolean; nested?: boolean; stateLabel?: string; held?: boolean; drawdownEntry?: boolean; decision?: TickerDecision }) {
+export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = false, stateLabel, held = false, drawdownEntry = stored.signature?.endsWith("|drawdown") ?? false, decision, identity }: { idea: StoredIdea; locale: Locale; showAmounts?: boolean; nested?: boolean; stateLabel?: string; held?: boolean; drawdownEntry?: boolean; decision?: TickerDecision; identity?: InstrumentIdentity }) {
   const m = getMessages(locale).ideas;
   const drawdownBuy = drawdownEntry && ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(stored.action);
   const publicStateLabel = drawdownBuy ? getMessages(locale).status.drawdownEntry.label : stateLabel;
@@ -23,6 +25,7 @@ export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = f
     const H = nested ? "h3" : "h2";
     return <article className={styles.card} aria-labelledby={`idea-${stored.id}-title`}>
       <H id={`idea-${stored.id}-title`} className={styles.headline}>{stored.symbol} · {locale === "sk" ? "Uložená udalosť" : "Recorded event"} · {formatDate(locale, stored.asOf)}{drawdownBuy ? ` · ${publicStateLabel}` : ""}</H>
+      <InstrumentIdentityLine identity={identity} locale={locale} compact />
       {decision && <p>{verdictLabel(locale, decision.verdict, false)} · {decisionSentence(locale, decision)}</p>}
       {stored.evidence.length > 0 && <section aria-label={m.evidence}>
         <ul className={styles.links}>{stored.evidence.map((item, index) => {
@@ -66,6 +69,7 @@ export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = f
       <header className={styles.head}>
         {decision && <p>{verdictLabel(locale, decision.verdict, true)} · {decisionSentence(locale, decision)}</p>}
         <H id={`${id}-title`} className={styles.headline}>{locale === "sk" ? "Uložená udalosť" : "Recorded event"}: {headline}{held && <span className="tag"> · {getMessages(locale).portfolio.held}</span>}</H>
+        <InstrumentIdentityLine identity={identity} locale={locale} compact />
         <p className={styles.meta}>
           <span>{fill(m.dated, { date: formatDate(locale, idea.asOf) })}</span>
           {drawdownBuy && <span className="tag">{publicStateLabel}</span>}

@@ -28,6 +28,12 @@ const scanner = async (locale = "en") => renderToStaticMarkup(await Scanner({ pa
 const dashboard = async (locale = "en") => renderToStaticMarkup(await Dashboard({ params: Promise.resolve({ locale }) }));
 
 describe("shortlist visibility", () => {
+  it("shows the stock identity line in the scanner table", async () => {
+    who.viewer = owner;
+    const html = await scanner("en");
+    expect(html).toContain('class="instrument-identity"');
+    expect(html).toContain("ISIN unavailable");
+  });
   const saved = { PAYWALL: process.env.PAYWALL, DATA_MODE: process.env.DATA_MODE, SHORTLIST_VIEW: process.env.SHORTLIST_VIEW };
   beforeEach(() => { process.env.PAYWALL = "on"; process.env.DATA_MODE = "fixture"; delete process.env.SHORTLIST_VIEW; loader.calls = 0; });
   afterEach(() => {

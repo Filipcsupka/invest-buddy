@@ -10,6 +10,7 @@ import { IconArrowRight, IconCheck, IconCross } from "./icons";
 import { OperatorDisclosure, SampleStamp } from "./operator-disclosure";
 import { StateChip } from "./score-badge";
 import { coreRulesMet } from "./status-slider";
+import { InstrumentIdentityLine } from "./instrument-identity";
 
 /** Title block: the field grid at the head of every datasheet. */
 export function TitleBlock({ fields, stamp }: { fields: { label: string; value: React.ReactNode; wide?: boolean }[]; stamp?: string }) {
@@ -53,6 +54,7 @@ export function Datasheet({ locale, instrument, result, sample = true }: { local
           { label: m.company.session, value: <span className="num">{date}</span> },
         ]}
       />
+      <InstrumentIdentityLine identity={instrument.identity} locale={locale} compact />
       <div className="specimen-score">
         <p className="score-total num">
           {display.percent === null ? m.common.noScore : formatScorePercent(locale, display.percent)}

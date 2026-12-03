@@ -26,7 +26,7 @@ it("does not expose a stored fixture portfolio in db mode", async () => {
 describe("instrumentUniverse", () => {
   it("returns fixture instruments in fixture mode without touching the database", async () => {
     process.env.DATA_MODE = "fixture";
-    expect(await instrumentUniverse()).toBe(fixtures);
+    expect(await instrumentUniverse()).toEqual(fixtures.map((instrument) => ({ ...instrument, identity: { ticker: instrument.ticker, eodhdCode: null, name: instrument.name, country: null, exchange: null, currency: null, isin: null } })));
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -44,7 +44,7 @@ describe("instrumentUniverse", () => {
     query.mockResolvedValue({ rows: [] });
     await instrumentUniverse();
     await latestScores();
-    for (const call of query.mock.calls) expect(call[0]).toContain("m.list NOT IN ('benchmark', 'extended')");
+    for (const call of query.mock.calls.filter((call) => call[0].includes("universe_membership"))) expect(call[0]).toContain("m.list NOT IN ('benchmark', 'extended')");
     expect(query.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -59,7 +59,7 @@ it("loads short-bar listings, bar-free summaries and one full chart for a compan
   const summaries = await latestScoreSummaries();
   expect(summaries.rows).toHaveLength(fixtures.length);
   expect(summaries.rows.every((row) => row.result.inputs.bars.length === 0)).toBe(true);
-  expect(await instrumentForTicker(fixtures[0].ticker)).toEqual(fixtures[0]);
+  expect(await instrumentForTicker(fixtures[0].ticker)).toMatchObject(fixtures[0]);
   const company = await scoreForTicker(fixtures[0].ticker);
   expect(company.rows?.result.inputs.bars).toHaveLength(220);
   expect((await latestScores()).rows[0].result.inputs.bars).toEqual(company.rows?.result.inputs.bars.slice(-LISTING_BAR_LIMIT));

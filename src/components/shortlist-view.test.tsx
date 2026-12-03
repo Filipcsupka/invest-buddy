@@ -15,6 +15,12 @@ function data(inputs: ShortlistInput[]): ShortlistData {
 }
 
 describe("shortlist view", () => {
+  it("shows the identity in the ranked table", () => {
+    const view = data([input("TOP")]);
+    const identity = { ticker: "TOP", eodhdCode: "TOP", name: "Top Co", country: "USA", exchange: "US", currency: "USD", isin: "US0000000001" };
+    const html = renderToStaticMarkup(<ShortlistView locale="en" data={{ ...view, identities: { TOP: identity } }} />);
+    expect(html).toContain("TOP · Top Co · US · USD · ISIN US0000000001");
+  });
   it("says how many names sit in each sector group and flags a crowded one", () => {
     const names = [...Array.from({ length: 9 }, (_, i) => input(`T${i}`)), ...Array.from({ length: 6 }, (_, i) => input(`H${i}`, { sector: "Healthcare" }))];
     const html = renderToStaticMarkup(<ShortlistView locale="en" data={data(names)} />);

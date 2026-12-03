@@ -35,6 +35,11 @@ const model = { asOf: "2026-11-13", holdings: [
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("top picks block", () => {
+  it("shows the listing identity beside a shortlisted name", () => {
+    const identity = { ticker: "CHIP", eodhdCode: "CHIP", name: "Chip Co", country: "USA", exchange: "US", currency: "USD", isin: "US0000000001" };
+    const html = renderToStaticMarkup(<ShortlistTopPicks locale="en" data={{ ...base, identities: { CHIP: identity } }} limit={1} variant="dashboard" />);
+    expect(html).toContain("CHIP · Chip Co · US · USD · ISIN US0000000001");
+  });
   it("formats model weights as whole percent for customers and one decimal for the owner", () => {
     expect(weightText("en", 45.4, false)).toBe("45%");
     expect(weightText("en", 45.4, true)).toBe("45.4%");

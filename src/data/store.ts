@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { getPool } from "../db/pool";
+import { resolveInstrumentIdentities, unavailableIdentity } from "../db/instrument-identities";
 import { extendedOn, pageScoreRow, scoreExtended, scoringMember } from "../db/universe";
 import { CACHE_TAGS, webCached } from "./web-cache";
 import { LISTING_BAR_LIMIT, listingAudit, trimmedAudit } from "./audit-sql";
@@ -10,6 +11,7 @@ import { fixtureRecord } from "./record";
 import { instruments as fixtureInstruments } from "./fixtures";
 import { samplePortfolio } from "../portfolio/fixture";
 import { PostgresPortfolioRepository } from "../db/portfolio";
+import { latestBaseline } from "../db/portfolio-baseline";
 import { PostgresNavHistoryRepository } from "../db/portfolio-history";
 import { buildIndexedSeries, type IndexedSeries } from "../portfolio/history";
 import { score } from "../engine";
@@ -33,13 +35,14 @@ const pool = getPool;
 /** No pool means the loader returns an empty result; do not cache it. */
 const noPool = () => !pool();
 const withoutBars = (rows: StoreRow[]): StoreRow[] => rows.map(({ instrument, result }) => ({ instrument, result: { ...result, inputs: { ...result.inputs, bars: [] } } }));
+const withFixtureIdentity = (instrument: Instrument): Instrument => ({ ...instrument, identity: unavailableIdentity(instrument.ticker, instrument.name) });
 const lastBars = (rows: StoreRow[]): StoreRow[] => rows.map(({ instrument, result }) => ({ instrument, result: { ...result, inputs: { ...result.inputs, bars: (result.inputs?.bars ?? []).slice(-LISTING_BAR_LIMIT) } } }));
 /**
  * Latest page row per current member for listing pages (scanner, heatmap, footer, sitemap, OG image, allocation).
  * Reads the generated `listing_audit` (migration 137): rules and evidence plus the last LISTING_BAR_LIMIT bars, never the full audit.
  */
 async function latestScoresUncached(): Promise<StoreData<StoreRow[]>> {
-  if (fixtureMode()) { const rows = lastBars(await fixtureUniverse()); return { rows, sample: true, lastUpdated: rows[0]?.result.asOf ?? null, stale: false }; }
+  if (fixtureMode()) { const rows = lastBars(await fixtureUniverse()).map((row) => ({ ...row, instrument: withFixtureIdentity(row.instrument) })); return { rows, sample: true, lastUpdated: rows[0]?.result.asOf ?? null, stale: false }; }
   const db = pool(); if (!db) return { rows: [], sample: false, lastUpdated: null, stale: false };
   const result = await db.query<{ ticker: string; name: string; sector: string; tier: 1 | 2 | 3 | null; source: Instrument["source"]; list: string; audit: ScoreResult; as_of: string }>(`SELECT l.ticker,l.name,l.sector,l.tier,l.source,l.list,${listingAudit("r")} AS audit,l.as_of::text FROM (SELECT DISTINCT ON (s.ticker) s.ticker,i.name,i.sector,m.tier,i.source,m.list,s.as_of FROM score_results s
     JOIN instruments i ON i.ticker=s.ticker JOIN universe_membership m ON m.ticker=i.ticker
@@ -47,25 +50,30 @@ async function latestScoresUncached(): Promise<StoreData<StoreRow[]>> {
       AND s.as_of >= m.valid_from
       AND (m.valid_to IS NULL OR m.valid_to > CURRENT_DATE) ORDER BY s.ticker,s.as_of DESC) l
     JOIN score_results r ON r.ticker=l.ticker AND r.as_of=l.as_of ORDER BY l.ticker`);
-  const rows = result.rows.map((row) => ({ instrument: { ticker: row.ticker, name: row.name, sector: row.sector, tier: row.tier, source: row.source, list: row.list }, result: row.audit }));
+  const identities = await resolveInstrumentIdentities(db, result.rows.map((row) => row.ticker));
+  const rows = result.rows.map((row) => ({ instrument: { ticker: row.ticker, name: row.name, sector: row.sector, tier: row.tier, source: row.source, list: row.list, ...(identities[row.ticker] ? { identity: identities[row.ticker] } : {}) }, result: row.audit }));
   const lastUpdated = result.rows.map((row) => row.as_of).sort().at(-1) ?? null;
   return { rows, sample: false, lastUpdated, stale: stale(lastUpdated) };
 }
 /** Current, viewable membership for one ticker. Safe to reuse across public requests. */
 async function instrumentForTickerUncached(ticker: string): Promise<Instrument | null> {
   const symbol = ticker.toUpperCase();
-  if (fixtureMode()) return fixtureInstruments.find((item) => item.ticker === symbol) ?? null;
+  if (fixtureMode()) { const instrument = fixtureInstruments.find((item) => item.ticker === symbol); return instrument ? withFixtureIdentity(instrument) : null; }
   const db = pool(); if (!db) return null;
   const result = await db.query<Instrument>(`SELECT i.ticker,i.name,i.sector,m.tier,i.source,m.list FROM universe_membership m
     JOIN instruments i ON i.ticker=m.ticker WHERE i.ticker=$1 AND ${scoringMember()} AND m.valid_from <= CURRENT_DATE
     AND (m.valid_to IS NULL OR m.valid_to > CURRENT_DATE) LIMIT 1`, [symbol]);
-  return result.rows[0] ?? null;
+  const instrument = result.rows[0];
+  if (!instrument) return null;
+  const identities = await resolveInstrumentIdentities(db, [symbol]);
+  return { ...instrument, ...(identities[symbol] ? { identity: identities[symbol] } : {}) };
 }
 /** One full audit, with chart bars, for the selected company only. */
 async function scoreForTickerUncached(ticker: string): Promise<StoreData<StoreRow | null>> {
   const symbol = ticker.toUpperCase();
   if (fixtureMode()) {
-    const instrument = fixtureInstruments.find((item) => item.ticker === symbol);
+    const found = fixtureInstruments.find((item) => item.ticker === symbol);
+    const instrument = found ? withFixtureIdentity(found) : null;
     const row = instrument ? { instrument, result: score({ ticker: symbol, bars: await fixtureProvider.bars(symbol), fundamentals: await fixtureProvider.fundamentals(symbol), macro: await fixtureProvider.macro(symbol) }) } : null;
     return { rows: row, sample: true, lastUpdated: row?.result.asOf ?? null, stale: false };
   }
@@ -77,22 +85,25 @@ async function scoreForTickerUncached(ticker: string): Promise<StoreData<StoreRo
     ORDER BY s.as_of DESC LIMIT 1`, [symbol]);
   const row = result.rows[0];
   const lastUpdated = row?.as_of ?? null;
-  return { rows: row ? { instrument: { ticker: row.ticker, name: row.name, sector: row.sector, tier: row.tier, source: row.source, list: row.list }, result: row.audit } : null, sample: false, lastUpdated, stale: stale(lastUpdated) };
+  const identities = row ? await resolveInstrumentIdentities(db, [symbol]) : {};
+  return { rows: row ? { instrument: { ticker: row.ticker, name: row.name, sector: row.sector, tier: row.tier, source: row.source, list: row.list, ...(identities[symbol] ? { identity: identities[symbol] } : {}) }, result: row.audit } : null, sample: false, lastUpdated, stale: stale(lastUpdated) };
 }
 /** Ticker universe: fixture instruments in fixture mode, otherwise current membership. */
 async function instrumentUniverseUncached(): Promise<Instrument[]> {
-  if (fixtureMode()) return fixtureInstruments;
+  if (fixtureMode()) return fixtureInstruments.map(withFixtureIdentity);
   const db = pool(); if (!db) return [];
   const result = await db.query<Instrument>(`SELECT i.ticker,i.name,i.sector,m.tier,i.source,m.list FROM universe_membership m
     JOIN instruments i ON i.ticker=m.ticker WHERE ${scoringMember()} AND m.valid_from <= CURRENT_DATE
     AND (m.valid_to IS NULL OR m.valid_to > CURRENT_DATE) ORDER BY i.ticker`);
-  return result.rows;
+  const identities = await resolveInstrumentIdentities(db, result.rows.map((row) => row.ticker));
+  return result.rows.map((row) => ({ ...row, ...(identities[row.ticker] ? { identity: identities[row.ticker] } : {}) }));
 }
 async function scoreHistoryUncached(): Promise<StoreData<StoreRow[]>> {
-  if (fixtureMode()) { const rows = fixtureRecord(); return { rows, sample: true, lastUpdated: rows[0]?.result.asOf ?? null, stale: false }; }
+  if (fixtureMode()) { const rows = fixtureRecord().map((row) => ({ ...row, instrument: withFixtureIdentity(row.instrument) })); return { rows, sample: true, lastUpdated: rows[0]?.result.asOf ?? null, stale: false }; }
   const db = pool(); if (!db) return { rows: [], sample: false, lastUpdated: null, stale: false };
   const result = await db.query<{ ticker: string; name: string; sector: string; tier: 1 | 2 | 3 | null; source: Instrument["source"]; audit: ScoreResult; as_of: string }>(`SELECT s.ticker,i.name,i.sector,i.tier,i.source,${listingAudit("s", 0)} AS audit,s.as_of::text FROM score_results s JOIN instruments i ON i.ticker=s.ticker WHERE ${pageScoreRow()}${scoreExtended() ? "" : ` AND NOT ${extendedOn("s.ticker", "s.as_of")}`} ORDER BY s.as_of DESC,s.ticker`);
-  const rows = result.rows.map((row) => ({ instrument: { ticker: row.ticker, name: row.name, sector: row.sector, tier: row.tier, source: row.source }, result: row.audit }));
+  const identities = await resolveInstrumentIdentities(db, result.rows.map((row) => row.ticker));
+  const rows = result.rows.map((row) => ({ instrument: { ticker: row.ticker, name: row.name, sector: row.sector, tier: row.tier, source: row.source, ...(identities[row.ticker] ? { identity: identities[row.ticker] } : {}) }, result: row.audit }));
   const lastUpdated = result.rows[0]?.as_of ?? null;
   return { rows, sample: false, lastUpdated, stale: stale(lastUpdated) };
 }
@@ -118,6 +129,14 @@ export async function alertHistory() {
   const result = await db.query<{ ticker: string; as_of: string; previous_state: ScoreResult["state"] | null; current_state: ScoreResult["state"]; previous_score: number | null; current_score: number }>(`SELECT a.ticker,a.as_of::text,a.previous_state,a.current_state,a.previous_score,a.current_score
       FROM alerts a JOIN score_results s ON s.ticker=a.ticker AND s.as_of=a.as_of WHERE ${pageScoreRow()} ORDER BY a.as_of DESC,a.ticker`);
   return result.rows.map((row) => ({ ticker: row.ticker, asOf: row.as_of, previousState: row.previous_state, currentState: row.current_state, previousScore: row.previous_score, currentScore: row.current_score }));
+}
+
+export async function brokerSymbolsForOwner(): Promise<Record<string, string>> {
+  if (fixtureMode()) return {};
+  const db = pool();
+  if (!db) return {};
+  const baseline = await latestBaseline(db, new Date().toISOString().slice(0, 10));
+  return Object.fromEntries((baseline?.brokerIdentities ?? []).map((identity) => [identity.symbol, identity.brokerSymbol]));
 }
 
 /** Per-request memo (React cache): generateMetadata and the page share one query. */

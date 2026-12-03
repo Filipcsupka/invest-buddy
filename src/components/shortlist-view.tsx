@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ShortlistData } from "@/data/shortlist";
+import { InstrumentIdentityLine } from "./instrument-identity";
 import { decidingTieBreak, type ShortlistRow, type TieBreak } from "@/engine/shortlist";
 import { orderedRows, type LensedRow } from "@/engine/model-lens";
 import { SHORTLIST_CONFIG } from "@/engine/shortlist-config";
@@ -76,7 +77,7 @@ function Lens({ locale, data }: { locale: Locale; data: ShortlistData }) {
   </div>;
 }
 
-function RowTable({ locale, rows, names, label }: { locale: Locale; rows: (ShortlistRow | LensedRow)[]; names: Record<string, string>; label: string }) {
+function RowTable({ locale, rows, names, identities, label }: { locale: Locale; rows: (ShortlistRow | LensedRow)[]; names: Record<string, string>; identities?: ShortlistData["identities"]; label: string }) {
   const m = getMessages(locale).shortlist;
   const t = getShortlistTopMessages(locale);
   return <div className="table-scroll" role="region" tabIndex={0} aria-label={label}><table className="screen">
@@ -86,7 +87,7 @@ function RowTable({ locale, rows, names, label }: { locale: Locale; rows: (Short
       const value = tieBreakValue(locale, row, key);
       return <tr key={row.ticker} data-ticker={row.ticker}>
         <td className="num">{row.rank}</td>
-        <th scope="row"><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link> <span className="company-name">{names[row.ticker] ?? ""}</span> <span className="muted small">{themeLabel(locale, row.theme)}</span></th>
+        <th scope="row"><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link> <span className="company-name">{names[row.ticker] ?? ""}</span> <span className="muted small">{themeLabel(locale, row.theme)}</span><InstrumentIdentityLine identity={identities?.[row.ticker]} locale={locale} compact /></th>
         <td className="num">{row.percent === null ? "–" : formatScorePercent(locale, row.percent)}{row.evidencedPoints === null ? null : <span className="muted small"> · {fill(m.coverage, { n: row.evidencedPoints })}</span>}</td>
         <td><span className={styles.markers}>{markers.length ? markers.map((text) => <span key={text} className="tag">{text}</span>) : "–"}</span></td>
         <td>{lens ? fill(t.placedByLens, { cap: SHORTLIST_CONFIG.themeCapPercent }) : first === "overall" ? m.firstRow : first === "group" ? m.firstInGroup : key ? m.tieBreaks[key] : m.tieBreaks.ticker}{value ? <span className="muted small"> · {value}</span> : null}</td>
@@ -115,6 +116,7 @@ export function ShortlistView({ locale, data, compact = false, limit = 5, nested
       {kept.length ? <ol className={styles.compact}>{kept.slice(0, limit).map((row) => <li key={row.ticker}>
         <span className={styles.rank}>{row.rank}.</span>
         <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link>
+        <InstrumentIdentityLine identity={data.identities?.[row.ticker]} locale={locale} compact />
         <span className="muted">{sectorGroupLabel(locale, row.sector)}</span>
         {row.percent === null ? null : <span>{formatScorePercent(locale, row.percent)}</span>}
         {rowMarkers(locale, row).map((text) => <span key={text} className="tag">{text}</span>)}
@@ -132,7 +134,7 @@ export function ShortlistView({ locale, data, compact = false, limit = 5, nested
       const label = sectorGroupLabel(locale, group.sector);
       return <div key={group.sector} className={styles.group}>
         <h3 className={styles.groupTitle}>{label} ({group.count})</h3>
-        <RowTable locale={locale} rows={kept.filter((row) => row.sector === group.sector)} names={data.names} label={`${m.title} · ${label}`} />
+        <RowTable locale={locale} rows={kept.filter((row) => row.sector === group.sector)} names={data.names} identities={data.identities} label={`${m.title} · ${label}`} />
       </div>;
     }) : <p className={styles.note}>{fill(m.empty, { state })}</p>}
     {shortlist.dropped.length > 0 && <details className={styles.dropped}>
@@ -140,6 +142,7 @@ export function ShortlistView({ locale, data, compact = false, limit = 5, nested
       <p className={styles.note}>{fill(m.droppedNote, { state })}</p>
       <ul>{shortlist.dropped.map((row) => <li key={row.ticker} data-ticker={row.ticker}>
         <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link> {row.dropReasons.map((reason) => m.reasons[reason]).join(" ")}
+        <InstrumentIdentityLine identity={data.identities?.[row.ticker]} locale={locale} compact />
         {rowMarkers(locale, row).map((text) => <span key={text} className="tag">{text}</span>)}
       </li>)}</ul>
     </details>}

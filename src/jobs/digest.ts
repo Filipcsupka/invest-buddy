@@ -12,6 +12,7 @@ import { ideasForDate, type StoredIdea } from "../db/ideas";
 import { flags } from "../config/flags";
 import { getMessages } from "../i18n";
 import { stateKey } from "../i18n/score-text";
+import { identityText, resolveInstrumentIdentities, type InstrumentIdentity } from "../db/instrument-identities";
 
 export type DigestLocale = "en" | "sk";
 export interface MailMessage { to: string; subject: string; text: string }
@@ -27,14 +28,14 @@ function stateLabel(locale: DigestLocale, state: AlertChange["currentState"]): s
   return getMessages(locale).states[stateKey(state)] ?? state;
 }
 
-export function buildDigest(to: string, asOf: string, alerts: AlertChange[], locale: DigestLocale): MailMessage {
+export function buildDigest(to: string, asOf: string, alerts: AlertChange[], locale: DigestLocale, identities: Record<string, InstrumentIdentity> = {}): MailMessage {
   const sorted = [...alerts].sort((a, b) => a.ticker.localeCompare(b.ticker)).map((alert) => ({ ...alert, previousState: alert.previousState === null ? null : stateLabel(locale, alert.previousState), currentState: stateLabel(locale, alert.currentState) }));
   if (locale === "sk") return {
     to,
     subject: `Denný prehľad pravidiel ${asOf}`,
     text: [
       `Zmeny stavov pravidiel k ${asOf}:`,
-      sorted.length ? sorted.map((alert) => alert.previousState === null ? `${alert.ticker}: nové hodnotenie ${alert.currentState} (${alert.currentScore} bodov).` : `${alert.ticker}: ${alert.previousState} → ${alert.currentState} (${alert.previousScore} → ${alert.currentScore} bodov).`).join("\n") : "Dnes sa stav pravidiel nezmenil.",
+      sorted.length ? sorted.map((alert) => `${alert.previousState === null ? `${alert.ticker}: nové hodnotenie ${alert.currentState} (${alert.currentScore} bodov).` : `${alert.ticker}: ${alert.previousState} → ${alert.currentState} (${alert.previousScore} → ${alert.currentScore} bodov).`}${identities[alert.ticker] ? `\n${identityText(identities[alert.ticker], locale)}${identities[alert.ticker].isin ? "\nV brokeri hľadaj podľa ISIN" : ""}` : ""}`).join("\n") : "Dnes sa stav pravidiel nezmenil.",
       "Tento prehľad je len informačný skríning podľa zverejnenej metodiky. Nie je to osobné investičné odporúčanie. Úplný záznam upozornení a metodiku nájdete v aplikácii.",
     ].join("\n\n"),
   };
@@ -43,7 +44,7 @@ export function buildDigest(to: string, asOf: string, alerts: AlertChange[], loc
     subject: `Daily rule summary ${asOf}`,
     text: [
       `Rule state changes on ${asOf}:`,
-      sorted.length ? sorted.map((alert) => alert.previousState === null ? `${alert.ticker}: first rating ${alert.currentState} (${alert.currentScore} points).` : `${alert.ticker}: ${alert.previousState} → ${alert.currentState} (${alert.previousScore} → ${alert.currentScore} points).`).join("\n") : "No rule states changed today.",
+      sorted.length ? sorted.map((alert) => `${alert.previousState === null ? `${alert.ticker}: first rating ${alert.currentState} (${alert.currentScore} points).` : `${alert.ticker}: ${alert.previousState} → ${alert.currentState} (${alert.previousScore} → ${alert.currentScore} points).`}${identities[alert.ticker] ? `\n${identityText(identities[alert.ticker], locale)}${identities[alert.ticker].isin ? "\nSearch your broker by ISIN" : ""}` : ""}`).join("\n") : "No rule states changed today.",
       "This is an informational screen based on the published methodology. It is not personal investment advice. The full alert log and methodology are available in the app.",
     ].join("\n\n"),
   };
@@ -70,7 +71,7 @@ export function bandChanges(alerts: AlertChange[]): AlertChange[] {
  * One failed ticker does not stop the others; the first error is thrown after all were tried.
  * A day with no band change posts the plain list only when postEmpty is set.
  */
-export async function deliverTelegram(input: { asOf: string; alerts: AlertChange[]; locale: DigestLocale; notifier: Notifier; log: DeliveryLog; target: string; postEmpty?: boolean; adviceOutput?: boolean; site?: string; extras?: Record<string, { confirmations?: ConfirmationKey[]; coverage?: Coverage; ruleChanges?: AlertRuleChange[] }>; ideas?: Record<string, StoredIdea>; audits?: Record<string, CardAudit>; cardMode?: CardMode }): Promise<TelegramResult> {
+export async function deliverTelegram(input: { asOf: string; alerts: AlertChange[]; locale: DigestLocale; notifier: Notifier; log: DeliveryLog; target: string; postEmpty?: boolean; adviceOutput?: boolean; site?: string; extras?: Record<string, { confirmations?: ConfirmationKey[]; coverage?: Coverage; ruleChanges?: AlertRuleChange[] }>; ideas?: Record<string, StoredIdea>; audits?: Record<string, CardAudit>; cardMode?: CardMode; identities?: Record<string, InstrumentIdentity> }): Promise<TelegramResult> {
   const changes = bandChanges(input.alerts);
   const site = input.site ?? siteUrl;
   const adviceOutput = input.adviceOutput ?? flags().ADVICE_OUTPUT;
@@ -90,8 +91,8 @@ export async function deliverTelegram(input: { asOf: string; alerts: AlertChange
     const idea = input.ideas?.[alert.ticker];
     const previous = alert.previousState === null ? null : { state: alert.previousState, points: alert.previousScore };
     const text = idea
-      ? formatIdeaCard({ ticker: alert.ticker, locale: input.locale, adviceOutput, site, idea, audit: input.audits?.[alert.ticker], ruleChanges: extra?.ruleChanges, mode: input.cardMode ?? "public", previous, current: { state: alert.currentState, points: alert.currentScore } })
-      : formatEventAlert({ ticker: alert.ticker, locale: input.locale, adviceOutput, site, confirmations: extra?.confirmations, coverage: extra?.coverage, ruleChanges: extra?.ruleChanges,
+      ? formatIdeaCard({ ticker: alert.ticker, identity: input.identities?.[alert.ticker], locale: input.locale, adviceOutput, site, idea, audit: input.audits?.[alert.ticker], ruleChanges: extra?.ruleChanges, mode: input.cardMode ?? "public", previous, current: { state: alert.currentState, points: alert.currentScore } })
+      : formatEventAlert({ ticker: alert.ticker, identity: input.identities?.[alert.ticker], locale: input.locale, adviceOutput, site, confirmations: extra?.confirmations, coverage: extra?.coverage, ruleChanges: extra?.ruleChanges,
       previous, current: { state: alert.currentState, points: alert.currentScore } });
     await post(`alert:${input.locale}:${alert.ticker}`, 1, text);
   }
@@ -118,15 +119,16 @@ async function main() {
     if (!asOf) throw new Error("No completed daily run");
     const repo = pool ? new PostgresScoreRepository(pool) : new MemoryScoreRepository();
     const alerts = await repo.alerts(asOf);
+    const identities = pool ? await resolveInstrumentIdentities(pool, alerts.map((alert) => alert.ticker)) : {};
     if (telegram && pool) {
       const ideas = Object.fromEntries((await ideasForDate(pool, asOf)).map((idea) => [idea.symbol, idea]));
       const audits = Object.fromEntries((await repo.scores(asOf)).map((score) => [score.ticker, { evidencedMax: score.evidencedMax, percent: score.percent, coverage: score.coverage }]));
       const extras: Record<string, { ruleChanges: AlertRuleChange[] }> = {};
       for (const change of await ruleChangesForDate(pool, asOf, locale)) (extras[change.ticker] ??= { ruleChanges: [] }).ruleChanges.push({ label: change.label, from: change.from, to: change.to });
-      const telegramResult = await deliverTelegram({ asOf, alerts, locale, ideas, extras, audits, cardMode: cardModeFromEnv(process.env.TELEGRAM_CARD_MODE), notifier: telegram, log: new PostgresDeliveryLog(pool), target: process.env.TELEGRAM_CHAT_ID!.trim(), postEmpty: process.env.TELEGRAM_POST_EMPTY === "on" });
+      const telegramResult = await deliverTelegram({ asOf, alerts, locale, ideas, extras, audits, identities, cardMode: cardModeFromEnv(process.env.TELEGRAM_CARD_MODE), notifier: telegram, log: new PostgresDeliveryLog(pool), target: process.env.TELEGRAM_CHAT_ID!.trim(), postEmpty: process.env.TELEGRAM_POST_EMPTY === "on" });
       return { alerts: alerts.length, telegram: telegramResult.empty ? "empty" : telegramResult.sent ? "sent" : "duplicate", sent: telegramResult.sent, duplicates: telegramResult.duplicates, failures: 0 };
     }
-    await new ConsoleMailer().send(buildDigest(to, asOf, alerts, locale));
+    await new ConsoleMailer().send(buildDigest(to, asOf, alerts, locale, identities));
     return { alerts: alerts.length, failures: 0 };
   } finally { await pool?.end(); }
 }
