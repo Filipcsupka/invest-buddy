@@ -55,7 +55,7 @@ export type Idea = z.infer<typeof ideaSchema>;
  * The key that decides whether an idea is news: the deterministic action, the three ratings and the size tier. The judge's wording and
  * the owner's EUR band are not part of it, so a change in the private baseline alone never makes an idea new.
  */
-export const ideaSignature = (i: { action: string; setup: Idea["setup"]; sizeTier: SizeTier }) => `${i.action}|${i.setup.company}|${i.setup.entry}|${i.setup.catalyst}|${i.sizeTier}`;
+export const ideaSignature = (i: { action: string; setup: Idea["setup"]; sizeTier: SizeTier; drawdownEntry?: boolean }) => `${i.action}|${i.setup.company}|${i.setup.entry}|${i.setup.catalyst}|${i.sizeTier}${i.drawdownEntry ? "|drawdown" : ""}`;
 
 const count = z.number().int().nonnegative().nullable().optional();
 export const judgeRunSchema = z.object({

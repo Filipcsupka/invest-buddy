@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import pg from "pg";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { BARS_SQL, FILINGS_SQL, drawdownHit, gateSymbols, insiderCluster, parseArgs, persistGate, relevantFiling, valuationHit } from "./detect";
+import { BARS_SQL, FILINGS_SQL, drawdownEntrySymbols, drawdownHit, gateSymbols, insiderCluster, loadDrawdownBands, parseArgs, persistGate, relevantFiling, valuationHit } from "./detect";
 
 it("gates 8-K items, 10-Q, 10-K and amendments, ignoring other forms", () => {
   for (const form of ["10-Q", "10-K", "10-Q/A", "10-K/A"]) expect(relevantFiling({ form, items: "" })).toBe(true);
@@ -29,6 +29,32 @@ it("marks only band crossings and an empty day produces no symbols", () => {
   const empty = { filings: [{ symbol: "NVDA", accession: "a", form: "8-K", items: "1.01" }], insiders: [], drawdowns: [], valuations: [], today: "2026-10-06" };
   expect(gateSymbols(empty, ["NVDA", "AMD"])).toEqual({ symbols: [], reasons: {} });
   expect(gateSymbols({ ...empty, filings: [{ symbol: "AMD", accession: "b", form: "10-Q", items: "" }] }, ["NVDA", "AMD"]).symbols).toEqual(["AMD"]);
+});
+
+it("gates a new quality drawdown after stabilisation without a fresh band crossing", () => {
+  const gate = gateSymbols({ today: "2026-10-06", filings: [], insiders: [], drawdowns: [{ symbol: "AMD", previous: -22, current: -21 }], valuations: [], drawdownEntries: ["AMD"] }, ["AMD"]);
+  expect(gate).toEqual({ symbols: ["AMD"], reasons: { AMD: ["quality drawdown entry"] } });
+});
+
+it("gates the first qualifying entry even at the same buy tier and stops after storing it", () => {
+  const previous = { symbol: "AMD", signature: "ADD|Good|Good|Good|ADD_THIRD" };
+  const unstable = { symbol: "AMD", signature: "WATCH|Good|Good|Good|NONE", reasons: ["Drawdown entry is incomplete: not stabilised."] };
+  const stable = { symbol: "AMD", signature: `${previous.signature}|drawdown`, reasons: ["Drawdown entry: 63-session drop, SPY comparison and stabilisation."] };
+  expect(drawdownEntrySymbols({ signals: [unstable], previousIdeas: [previous] } as never)).toEqual([]);
+  expect(drawdownEntrySymbols({ signals: [stable], previousIdeas: [previous] } as never)).toEqual(["AMD"]);
+  expect(drawdownEntrySymbols({ signals: [stable], previousIdeas: [{ ...previous, signature: stable.signature }] } as never)).toEqual([]);
+});
+
+it("adjusts the detect price window before checking a split drawdown", async () => {
+  const rows = Array.from({ length: 260 }, (_, index) => {
+    const raw = index < 250 ? 400 : 100;
+    return { symbol: "CRWD", date: new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10), open: String(raw), high: String(raw), low: String(raw), close: String(raw), volume: "1000" };
+  });
+  const query = async (sql: string) => ({ rows: sql.includes("FROM corporate_actions") ? [{ ticker: "CRWD", action_date: rows[250].date, ratio: "4" }] : rows });
+  const result = await loadDrawdownBands({ query } as never, ["CRWD"], rows.at(-1)!.date);
+  expect(result.rowCount).toBe(260);
+  expect(result.bands[0].current).toBe(0);
+  expect(drawdownHit(result.bands[0])).toBe(false);
 });
 
 it("keeps filing, 52-week drawdown and P/E gate results when queries are bounded", async () => {

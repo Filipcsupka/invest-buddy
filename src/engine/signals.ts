@@ -1,6 +1,7 @@
 import type { Technicals } from "../data/technicals";
 import { CONFIRMED_FUNDAMENTAL_AGREEMENTS } from "./agreements";
 import { meetsGuidePoints, POINTS_MAX } from "./relative";
+import { DRAWDOWN_ENTRY_52W, DRAWDOWN_ENTRY_63D, SECTOR_EXCESS_MAX, STABLE_GROWTH_DIP_PP } from "./drawdown-config";
 
 /**
  * Deterministic trade signals. Code decides the action, the size tier and the three ratings; the AI judge only explains them.
@@ -9,29 +10,30 @@ import { meetsGuidePoints, POINTS_MAX } from "./relative";
  *
  * The action comes from data alone: the rule score, the three ratings and confirmed evidence. The owner's portfolio never decides
  * a buy action or a size tier, so the same symbol gives the same buy signal with or without a baseline. "Held" is optional context
- * and may only relabel a non-buy outcome (HOLD, REDUCE or THESIS_BROKEN instead of WATCH).
+ * and may only relabel a non-buy outcome (HOLD or THESIS_BROKEN instead of WATCH).
  *
  * The three ratings are derived from the rule hits of the Guide score (see SIGNAL_RULES.companyThresholds); there is no second point table.
  *
  * Rules, in order, for each symbol (thresholds live in SIGNAL_RULES):
  *  1. Rejection (revenue declining, guidance cut, or the rule engine's "Criteria broken"): THESIS_BROKEN for a held name, WATCH otherwise.
- *  2. Held, company rating Weak and a downtrend: REDUCE. A name that is not held goes on and ends as WATCH.
- *  3. Fewer than two confirmed key fields: WATCH, insufficient evidence.
- *  4. ADD conditions: rule score at least 15, company and entry at least Good, no downtrend. START_POSITION needs 18. Not met: HOLD for a held name, WATCH otherwise.
+ *  2. A qualifying drawdown with fresh positive fundamentals, confirmed key fields, a relative benchmark and stabilisation: ADD, tier ADD_THIRD.
+ *  3. A broken trend needs stabilisation and a relative benchmark before an ordinary buy; otherwise HOLD for a held name, WATCH otherwise.
+ *  4. Fewer than two confirmed key fields: WATCH, insufficient evidence.
+ *  5. Ordinary ADD conditions: rule score at least 15, company and entry at least Good. START_POSITION needs 18. Not met: HOLD for a held name, WATCH otherwise.
  *     Score thresholds are shares of the evidenced points (EN45, src/engine/relative.ts): 15 and 18 of 25 on a fully evidenced ticker.
  *     START_POSITION and conviction also need at least 20 evidenced points. Without `score.evidencedMax` all 25 points count, as before.
- *  5. Conviction (score 18 or more, company, entry and catalyst at least Strong, a fresh confirmed EPS beat or guidance raise, no carried data):
+ *  6. Conviction (score 18 or more, company, entry and catalyst at least Strong, a fresh confirmed EPS beat or guidance raise, no carried data):
  *       HIGH_CONVICTION_ADD, tier ADD_HALF (add about 1/2 of a full position).
  *     Good entry (entry at least Strong, or a pullback): ADD, tier ADD_THIRD (add about 1/3 of a full position).
  *     Otherwise START_POSITION with a tier by strength: FULL, STANDARD (about 2/3) or STARTER (about 1/3). Unconfirmed data caps it at STARTER.
- *  6. Owner amounts, for the private view only: with a portfolio baseline each tier maps to a share of available cash, capped by the
+ *  7. Owner amounts, for the private view only: with a portfolio baseline each tier maps to a share of available cash, capped by the
  *     position limit and the deploy limit. A band under the minimum becomes EUR 0. Amounts never change the action or the tier.
  *     Without a baseline they are 0.
  * CSPX_ALLOCATION is no longer produced. It depended on the owner's idle cash, so it belongs to the private owner view (task G4).
  * The value stays in ACTIONS so older stored ideas still parse.
  */
 export const SIGNAL_RULES = {
-  version: "2026-10-14.3",
+  version: "2026-12-02.1",
   actionsOrder: ["HIGH_CONVICTION_ADD", "ADD", "START_POSITION"],
   /** InvestingGuide s6 and s8: START_POSITION needs 18; a score of 15 to 17 can qualify for ADD. */
   minScoreForBuy: 18,
@@ -90,7 +92,7 @@ export const tierFits = (action: SignalAction, tier: SizeTier) => TIERS_FOR_ACTI
 const ORDER: SignalRating[] = ["Weak", "Neutral", "Good", "Strong", "Very strong"];
 const atLeast = (r: SignalRating, min: SignalRating) => ORDER.indexOf(r) >= ORDER.indexOf(min);
 
-export interface SignalRuleHit { id: string; points: number; matched: boolean; unknown?: boolean }
+export interface SignalRuleHit { id: string; points: number; matched: boolean; unknown?: boolean; detail?: string }
 export interface SignalField { value: boolean | null; agreement: string; verified: boolean; carriedFrom: string | null }
 export interface SignalSymbolInput {
   symbol: string;
@@ -103,6 +105,8 @@ export interface SignalSymbolInput {
   fields: Record<string, SignalField>;
   expiredFields: string[];
   technicals: Technicals | null;
+  revenueGrowthCurrent?: number | null;
+  revenueGrowthPrior?: number | null;
 }
 export interface SignalPortfolio { cashEur: number; investedEur: number; positions: { symbol: string; valueEur: number }[]; monthlyContributionEur?: number | null }
 export interface Signal {
@@ -119,6 +123,7 @@ export interface Signal {
   confirmedFields: string[];
   /** Why the data gave this action and tier. Sent to the judge. */
   reasons: string[];
+  ruleHits: SignalRuleHit[];
   /** Why the owner band was capped or zeroed. Private; not sent to the judge. */
   ownerNotes: string[];
   ruleConfigVersion: string;
@@ -186,22 +191,53 @@ export function signalFor(s: SignalSymbolInput, rules: SignalRules = SIGNAL_RULE
   const sig: Signal = {
     symbol: s.symbol, action: "WATCH", sizeTier: "NONE", amountMinEur: 0, amountMaxEur: 0, ratings: r.ratings, points: r.points,
     unconfirmed: keyConfirmed.length < rules.minConfirmedKeyFields || rules.keyFields.some((k) => confirmed(s, k) !== null && s.fields[k]?.carriedFrom),
-    carriedFrom: carriedDates[0] ?? null, confirmedFields: keyConfirmed, reasons: [], ownerNotes: [], ruleConfigVersion: rules.version,
+    carriedFrom: carriedDates[0] ?? null, confirmedFields: keyConfirmed, reasons: [], ruleHits: [], ownerNotes: [], ruleConfigVersion: rules.version,
   };
   const regime = s.technicals?.regime ?? null;
-  const rejected = confirmed(s, "revenueDeclining") === true || confirmed(s, "guidanceCut") === true || s.score.state === "Criteria broken";
-  if (rejected) {
-    sig.reasons.push("A rejection rule applies: revenue declining, guidance cut or criteria broken.");
+  const damage = confirmed(s, "revenueDeclining") === true || confirmed(s, "guidanceCut") === true || confirmed(s, "earningsMissAndGuidanceCut") === true || confirmed(s, "narrativeChanged") === true || r.ratings.company === "Weak" || s.score.state === "Criteria broken";
+  const t = s.technicals;
+  const trendBroken = regime === "downtrend" || (t?.vsMa200Percent != null && (t.vsMa200Percent < 0 || (t.vsMa50Percent != null && t.vsMa200Percent < t.vsMa50Percent)));
+  const deep52 = t?.belowHigh52wPercent != null && t.belowHigh52wPercent >= DRAWDOWN_ENTRY_52W * 100;
+  const deep63 = t?.belowHigh63Percent != null && t.belowHigh63Percent >= DRAWDOWN_ENTRY_63D * 100;
+  const withinRelative = (stock: number | null | undefined, benchmark: number | null | undefined) => stock != null && benchmark != null && stock - benchmark <= SECTOR_EXCESS_MAX * 100 + 1e-8;
+  const relative52 = deep52 && withinRelative(t?.belowHigh52wPercent, t?.benchmarkDrawdown52wPercent);
+  const relative63 = deep63 && withinRelative(t?.belowHigh63Percent, t?.benchmarkDrawdown63Percent);
+  const fresh = (field: string) => confirmed(s, field) === true && !s.fields[field]?.carriedFrom;
+  const revenueKnown = confirmed(s, "revenueDeclining") === false && !s.fields.revenueDeclining?.carriedFrom;
+  const positiveRevenue = revenueKnown && (fresh("revenueAccelerating") || (s.revenueGrowthCurrent != null && s.revenueGrowthPrior != null && s.revenueGrowthCurrent > 0 && s.revenueGrowthCurrent >= s.revenueGrowthPrior - STABLE_GROWTH_DIP_PP));
+  const positives = Number(positiveRevenue) + Number(fresh("epsBeat")) + Number(fresh("guidanceRaised")) + Number(fresh("insiderOrInstitutionalBuying"));
+  const stable = t?.stabilisedHigherLow === true || (t?.vsMa20Percent != null && t.vsMa20Percent > 0);
+  const deep = deep52 || deep63;
+  const drawdownEntry = !damage && revenueKnown && positives >= 2 && keyConfirmed.length >= rules.minConfirmedKeyFields && stable && (relative52 || relative63);
+  sig.ruleHits.push(
+    { id: "drawdown-size", points: 0, matched: deep, detail: `252-session ${t?.belowHigh52wPercent ?? "unknown"}% / ${DRAWDOWN_ENTRY_52W * 100}%; 63-session ${t?.belowHigh63Percent ?? "unknown"}% / ${DRAWDOWN_ENTRY_63D * 100}%` },
+    { id: "drawdown-relative", points: 0, matched: Boolean(relative52 || relative63), unknown: deep && !(relative52 || relative63) && ((deep52 && t?.benchmarkDrawdown52wPercent == null) || (deep63 && t?.benchmarkDrawdown63Percent == null)), detail: `Sector median or SPY; maximum excess ${SECTOR_EXCESS_MAX * 100} percentage points; 252-session benchmark ${t?.benchmarkDrawdown52wPercent ?? "unknown"}%; 63-session benchmark ${t?.benchmarkDrawdown63Percent ?? "unknown"}%` },
+    { id: "drawdown-fundamentals", points: 0, matched: !damage && revenueKnown && positives >= 2 && keyConfirmed.length >= rules.minConfirmedKeyFields, detail: `${positives} fresh positive fundamentals; revenue known ${revenueKnown}; ${keyConfirmed.length} confirmed key fields; damage ${damage}` },
+    { id: "drawdown-stabilised", points: 0, matched: stable, detail: `Higher low ${t?.stabilisedHigherLow ?? "unknown"}; above MA20 ${t?.vsMa20Percent ?? "unknown"}%` },
+  );
+  if (damage) {
+    sig.reasons.push(trendBroken || deep ? "Fundamental damage with a broken trend or a large drawdown breaks the thesis." : "Fundamental rejection criteria apply.");
     if (s.held) sig.action = "THESIS_BROKEN";
     return sig;
   }
-  if (s.held && r.ratings.company === "Weak" && regime === "downtrend") {
-    sig.action = "REDUCE";
-    sig.reasons.push("Company rating is Weak and the price is in a downtrend.");
+  if (drawdownEntry) {
+    sig.action = "ADD";
+    sig.sizeTier = "ADD_THIRD";
+    const use52 = Boolean(relative52);
+    sig.reasons.push(`Drawdown entry: ${use52 ? "252-session" : "63-session"} drop, ${(use52 ? t?.benchmarkKind52w : t?.benchmarkKind63d) === "sector" ? "sector-peer median" : "SPY"} comparison, ${positives} positive fundamentals and stabilisation.`);
     return sig;
   }
+  if (deep) sig.reasons.push(`Drawdown entry is incomplete: ${relative52 || relative63 ? "relative loss passes" : "relative loss fails or has no benchmark"}; ${positives} positive fundamentals; ${stable ? "stabilised" : "not stabilised"}.`);
+  if (trendBroken) {
+    sig.reasons.push("Long-term trend is broken, while the company fundamentals remain intact.");
+    if (!stable || !(withinRelative(t?.belowHigh52wPercent, t?.benchmarkDrawdown52wPercent) || withinRelative(t?.belowHigh63Percent, t?.benchmarkDrawdown63Percent))) {
+      sig.reasons.push("A broken trend needs stabilisation and a sector-relative or SPY comparison before Buy.");
+      if (s.held) sig.action = "HOLD";
+      return sig;
+    }
+  }
   if (keyConfirmed.length < rules.minConfirmedKeyFields) { sig.reasons.push(`Insufficient evidence: ${keyConfirmed.length} confirmed key fields, ${rules.minConfirmedKeyFields} needed.`); return sig; }
-  const setupOk = atLeast(r.ratings.company, "Good") && atLeast(r.ratings.entry, "Good") && regime !== "downtrend";
+  const setupOk = atLeast(r.ratings.company, "Good") && atLeast(r.ratings.entry, "Good");
   const evidenced = typeof s.score.evidencedMax === "number" && Number.isFinite(s.score.evidencedMax) ? Math.min(POINTS_MAX, Math.max(0, s.score.evidencedMax)) : POINTS_MAX;
   const partial = evidenced < POINTS_MAX;
   const meets = (guidePoints: number) => meetsGuidePoints(s.score.total, evidenced, guidePoints);

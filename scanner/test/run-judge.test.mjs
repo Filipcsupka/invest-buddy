@@ -86,6 +86,7 @@ test("only changed signals are news; no routine HOLD", () => {
   assert.equal(changedSignals([sig("NVDA", { action: "HOLD", sizeTier: "NONE" })], prev).length, 1, "ADD to HOLD is a change");
   assert.equal(changedSignals([sig("MSFT", { action: "HOLD", sizeTier: "NONE" })], prev).length, 0, "a first HOLD is noise");
   assert.equal(changedSignals([sig("MSFT")], prev).length, 1, "a first ADD is news");
+  assert.equal(changedSignals([sig("NVDA", { signature: `${nv.signature}|drawdown`, reasons: ["Drawdown entry: 252-session drop"] })], prev).length, 1, "the first qualifying drawdown is news even when the buy tier is unchanged");
 });
 
 test("the merge keeps the fixed decision, the tier and the private amount text", () => {
@@ -108,7 +109,7 @@ test("the model input is data only: no portfolio, no EUR band, no held value, th
   const text = JSON.stringify(m);
   assert.doesNotMatch(text, /amountMinEur|amountMaxEur|cashEur|valueEur|weightPercent|ownerNotes/);
   const nvda = m.items.find((i) => i.signal.symbol === "NVDA");
-  assert.deepEqual([nvda.signal.sizeTier, nvda.signal.size], ["ADD_THIRD", "add about 1/3 of a full position"]);
+  assert.deepEqual([nvda.signal.sizeTier, nvda.signal.size], ["ADD_THIRD", "about 1/3 of a full position"]);
   assert.ok(!("held" in nvda.context));
   assert.ok(!("fields" in nvda.context));
   assert.ok(!("researchFacts" in nvda.context));

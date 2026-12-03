@@ -20,8 +20,9 @@ import type { Viewer } from "@/viewer/viewer";
 import { getTierMessages } from "@/i18n/tier-messages";
 import { getTierListsMessages } from "@/i18n/tier-lists-messages";
 import { statusLabel } from "@/components/status-slider";
-import { toRow, byScore } from "@/components/view-model";
+import { toRow, byScore, heldWithoutBuy, withCurrentSignal } from "@/components/view-model";
 import { DataStatus } from "@/components/data-status";
+import { currentHeldSignals } from "@/data/held-signals";
 import { latestPortfolio, latestScores } from "@/data/store";
 import { publicHorizons } from "@/data/public-horizons";
 import { profileCopy } from "@/i18n/profile-messages";
@@ -144,14 +145,17 @@ async function Scanner({ params, searchParams }: Props) {
   // A free viewer gets no streak data, neither in the column nor in the change presets.
   const streaks = viewer.tier === "free" ? {} : streakData;
   const held = new Set(portfolio?.weights.filter((row) => row.weightPercent > 0).map((row) => row.symbol.toUpperCase()) ?? []);
+  const signals = !data.sample && held.size ? await currentHeldSignals(data.lastUpdated ?? data.rows[0]?.result.asOf ?? "", [...held]) : [];
+  const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
+  const screenRow = (row: (typeof data.rows)[number]) => withCurrentSignal(locale, toRow(locale, row), signalBySymbol.get(row.instrument.ticker));
   const sectors = [...new Set(data.rows.map((row) => row.instrument.sector))].sort((a, b) => a.localeCompare(b, locale));
   const shares = await latestShareCounts(data.rows.map((row) => row.instrument.ticker));
   const floorData = Object.fromEntries(data.rows.map((row) => [row.instrument.ticker, floorMetrics(row.result.inputs?.bars ?? [], shares[row.instrument.ticker])]));
   const fl = getScannerFloorMessages(locale);
   const million = (usd: number) => fl.millions.replace("{n}", new Intl.NumberFormat(intlTag[locale]).format(usd / 1_000_000));
-  const unfloored = filterScores(data.rows, { ...filters, floor: false }, held, locale, streaks, floorData, horizons);
+  const unfloored = filterScores(data.rows, { ...filters, floor: false, state: "" }, held, locale, streaks, floorData, horizons).map(screenRow).filter((row) => !filters.state || row.state === filters.state);
   const stateBase = filterScores(data.rows, { ...filters, state: "" }, held, locale, streaks, floorData, horizons);
-  const visible = filterScores(data.rows, filters, held, locale, streaks, floorData, horizons).map((row) => toRow(locale, row)).sort((a, b) => {
+  const visible = filterScores(data.rows, { ...filters, state: "" }, held, locale, streaks, floorData, horizons).map(screenRow).filter((row) => !filters.state || row.state === filters.state).sort((a, b) => {
     if (filters.sort === "score") return byScore(a, b);
     const field = { f: "fundamentals", t: "technical", m: "macro", ticker: "ticker", sector: "sector", state: "state" } as const;
     const key = field[filters.sort];
@@ -168,7 +172,7 @@ async function Scanner({ params, searchParams }: Props) {
   const h = getHeatmapMessages(locale);
   const bento = getScannerBentoMessages(locale);
   const stateLabels = Object.fromEntries(stateOrder.map((state) => [state, statusLabel(m, state, flags().ADVICE_OUTPUT)])) as Record<(typeof stateOrder)[number], string>;
-  const stateRows = stateBase.map((row) => toRow(locale, row));
+  const stateRows = stateBase.map(screenRow);
   const stateCounts = Object.fromEntries(stateOrder.map((state) => [state, stateRows.filter((row) => row.state === state).length])) as Record<(typeof stateOrder)[number], number>;
   const nonEmptyStates = stateOrder.filter((state) => pageRows.some((row) => row.state === state));
   const shownStates = filters.state ? [filters.state] : nonEmptyStates.length ? nonEmptyStates : [stateOrder[0]];
@@ -207,7 +211,7 @@ async function Scanner({ params, searchParams }: Props) {
           const chipState = kitState(row.state, Boolean(row.pullbackLabel));
           const stateText = row.pullbackLabel ?? row.stateLabel;
           return <tr key={row.ticker} data-state={row.state}>
-            <th scope="row" className={`col-company ${styles.company}`}><span className={styles.rank} aria-label={`${sc.rank} ${groupOffset + index + 1}`}>{groupOffset + index + 1}</span><span className={styles.who}><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link><span className="company-name">{row.name}{row.collectOnly ? <span className="tag">{m.common.extended}</span> : null}{held.has(row.ticker) ? <span className="tag">{m.portfolio.held}</span> : null}{floorState(floorData[row.ticker]) === "unknown" ? <span className="tag" title={fl.noDataNote}>{fl.noData}</span> : null}</span></span></th>
+            <th scope="row" className={`col-company ${styles.company}`}><span className={styles.rank} aria-label={`${sc.rank} ${groupOffset + index + 1}`}>{groupOffset + index + 1}</span><span className={styles.who}><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link><span className="company-name">{row.name}{row.collectOnly ? <span className="tag">{m.common.extended}</span> : null}{floorState(floorData[row.ticker]) === "unknown" ? <span className="tag" title={fl.noDataNote}>{fl.noData}</span> : null}</span></span></th>
             <td className={`col-sector muted ${styles.colSector}`}><span className={styles.mobileLabel}>{m.table.sector}</span>{row.sector}</td>
             <td className={styles.score}>
               <span className={styles.mobileLabel}>{m.table.score}</span>
@@ -215,7 +219,7 @@ async function Scanner({ params, searchParams }: Props) {
               {row.percent === null ? null : <span className={`muted ${styles.coverage}`}>{`${row.bonusLabel} · ${fill(m.status.coreData, { known: row.pointsKnown, total: row.coreTotal })}`}</span>}
             </td>
             <td className="num"><span className={styles.mobileLabel}>{s.rulesMet}</span>{rulesMetCell(locale, row.matched, streaks[row.ticker])}</td>
-            <td><span className={styles.mobileLabel}>{m.status.columns.status}</span><StateChip state={chipState} label={stateText} size="sm" describedBy="scanner-disclaimer" /></td>
+            <td><span className={styles.mobileLabel}>{m.status.columns.status}</span><StateChip state={chipState} label={stateText} size="sm" describedBy="scanner-disclaimer" />{held.has(row.ticker) && <span className="tag">{heldWithoutBuy(row.state, signalBySymbol.get(row.ticker)) ? m.portfolio.heldNoSignal : m.portfolio.held}</span>}</td>
           </tr>;
         }) : <DataTableEmpty colSpan={5}>{filters.preset && presetById(filters.preset)?.kind === "profile" && !Object.keys(horizons).length ? profileCopy[locale].notComputed : c.empty}</DataTableEmpty>}</tbody>
       </DataTable></ScannerGroup>;

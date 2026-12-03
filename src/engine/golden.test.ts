@@ -18,6 +18,7 @@ const fixtures = files.map((file) => ({ file, text: readFileSync(join(dir, file)
 describe("golden fixtures", () => {
   it("at least the hand-built edge set is present", () => {
     expect(files).toContain("golden-edges.json");
+    expect(fixtures.find((fixture) => fixture.file === "golden-drawdown.json")?.data.symbols[0].expected.action).toBe("ADD");
   });
   it("hold no private data", () => {
     for (const { file, text } of fixtures) {
@@ -87,7 +88,7 @@ const GOLDEN_UP = { total: 23, fundamentals: 10, technical: 8, macro: 5, state: 
 // EN45: earnings (3), catalyst (2), rotation (2) and macro-data (3) have no data, so 15 points are evidenced. revenue-acceleration is flagged
 // unknown but matched from the growth figures, so it counts as evidence. 13 of 15 is 86.7%, but 15 is under the 20-point guard: Watch.
 const GOLDEN_UNKNOWN = { total: 13, state: "Watch", unknown: ["revenue-acceleration", "earnings", "catalyst", "rotation", "macro-data"], evidencedMax: 15, percent: 86.7, coverage: 60, incompleteData: true };
-const GOLDEN_DOWN = { total: 17, state: "Criteria broken", rejections: ["Long-term downtrend: close below MA200", "Long-term downtrend: MA50 below MA200"] };
+const GOLDEN_DOWN = { total: 17, state: "Watch", rejections: [], trend: ["Long-term downtrend: close below MA200", "Long-term downtrend: MA50 below MA200"] };
 const GOLDEN_VOLUME_ONLY = { total: 18, state: "Setup met (>=18)" };
 
 describe("golden score", () => {
@@ -98,7 +99,7 @@ describe("golden score", () => {
     expect({ total: unknown.total, state: unknown.state, unknown: unknown.ruleHits.filter((h) => h.unknown).map((h) => h.id), evidencedMax: unknown.evidencedMax, percent: unknown.percent, coverage: unknown.coverage, incompleteData: unknown.incompleteData }).toEqual(GOLDEN_UNKNOWN);
     expect({ evidencedMax: up.evidencedMax, percent: up.percent, coverage: up.coverage, incompleteData: up.incompleteData }).toEqual({ evidencedMax: 25, percent: 92, coverage: 100, incompleteData: false });
     const down = score({ ticker: "DN", bars: bars(260, -0.3), fundamentals: allKnown, macro: macroOn });
-    expect({ total: down.total, state: down.state, rejections: down.rejectionReasons }).toEqual(GOLDEN_DOWN);
+    expect({ total: down.total, state: down.state, rejections: down.rejectionReasons, trend: down.trendReasons }).toEqual(GOLDEN_DOWN);
   });
   it("freezes the state thresholds 18, 15 and 12", () => {
     const at = (revenue: boolean | null, total: Partial<Fundamentals>) => score({ ticker: "T", bars: bars(), fundamentals: { ...allKnown, revenueAccelerating: revenue, ...total }, macro: macroOn });

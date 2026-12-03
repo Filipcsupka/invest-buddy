@@ -3,6 +3,9 @@ import type pg from "pg";
 import type { ScoreResult } from "../engine";
 import { computeSignals, SIGNAL_RULES, type Signal, type SignalSymbolInput } from "../engine/signals";
 import { computeTechnicals, type Bar, type Technicals } from "../data/technicals";
+import { DRAWDOWN_ENTRY_52W, DRAWDOWN_ENTRY_63D, STABLE_GROWTH_DIP_PP } from "../engine/drawdown-config";
+import { loadSplitActions } from "./corporate-actions";
+import { splitAdjustedBars } from "../data/split-adjust";
 import { freshnessDays } from "../data/evidence";
 import { CITABLE_AGREEMENTS, SEC_PUBLIC_URL } from "../data/sources";
 import { eventNote, loadMacroEvents, upcomingMacroEvents } from "../data/macro-calendar";
@@ -64,10 +67,45 @@ const round = (v: number, d = 2) => Number(v.toFixed(d));
 interface ConsensusRow { symbol: string; field: string; value: boolean | null; agreement: string; verified: boolean; reason: string; carried_from: string | null; evidence_refs: { url?: string; claim?: string; publishedAt?: string; fiscalPeriod?: string; quote?: string }[] }
 interface ScoreRow { ticker: string; name: string; sector: string; tier: number | null; audit: ScoreResult }
 
-/** Which symbols go to the judge: held names, names with an earlier idea, and names in the Setup or Watch state. Everything else is noise. Capped at `max`. */
-export function pickSymbols(rows: ScoreRow[], held: Set<string>, previous: Set<string>, max = DEFAULT_MAX_SYMBOLS, requested: Set<string> = new Set()): ScoreRow[] {
-  const wanted = (r: ScoreRow) => requested.has(r.ticker) || held.has(r.ticker) || previous.has(r.ticker) || r.audit.state === "Setup met (>=18)" || r.audit.state === "Watch";
-  return rows.filter(wanted).sort((a, b) => Number(requested.has(b.ticker)) - Number(requested.has(a.ticker)) || Number(held.has(b.ticker)) - Number(held.has(a.ticker)) || b.audit.total - a.audit.total || a.ticker.localeCompare(b.ticker)).slice(0, max);
+type SectorBenchmark = Pick<Technicals, "benchmarkDrawdown52wPercent" | "benchmarkDrawdown63Percent" | "benchmarkKind52w" | "benchmarkKind63d">;
+const sectorBenchmarks = new WeakMap<object, Map<string, Promise<Map<string, SectorBenchmark>>>>();
+const knownSector = (sector: string | null) => Boolean(sector?.trim()) && !["unknown", "unclassified"].includes(sector!.trim().toLowerCase());
+
+async function adjustedBars(pool: Pick<pg.Pool, "query">, tickers: string[], asOf: string): Promise<Map<string, Bar[]>> {
+  const rows = tickers.length ? await pool.query<{ ticker: string; bar_date: string; open: string; high: string; low: string; close: string; volume: string }>(
+    `SELECT ticker, bar_date::text, open, high, low, close, volume FROM daily_bars WHERE ticker = ANY($1) AND bar_date <= $2 AND bar_date >= ($2::date - 420) ORDER BY ticker, bar_date`, [[...new Set(tickers)], asOf]) : { rows: [] };
+  const bars = new Map<string, Bar[]>();
+  for (const b of rows.rows) (bars.get(b.ticker) ?? bars.set(b.ticker, []).get(b.ticker)!).push({ date: b.bar_date, open: Number(b.open), high: Number(b.high), low: Number(b.low), close: Number(b.close), volume: Number(b.volume) });
+  const actions = await loadSplitActions(pool, [...bars.keys()], asOf);
+  for (const [ticker, series] of bars) bars.set(ticker, splitAdjustedBars(series, actions.get(ticker) ?? []));
+  return bars;
+}
+
+async function cachedSectorBenchmarks(pool: Pick<pg.Pool, "query">, asOf: string, sector: string, peers: ScoreRow[]): Promise<Map<string, SectorBenchmark>> {
+  const cache = sectorBenchmarks.get(pool) ?? new Map<string, Promise<Map<string, SectorBenchmark>>>();
+  sectorBenchmarks.set(pool, cache);
+  const key = JSON.stringify([asOf, sector]);
+  const existing = cache.get(key);
+  if (existing) return existing;
+  const pending = (async () => {
+    const bars = await adjustedBars(pool, peers.map((peer) => peer.ticker), asOf);
+    const result = new Map<string, SectorBenchmark>();
+    for (const peer of peers) {
+      const technicals = computeTechnicals(bars.get(peer.ticker) ?? [], null, peers.filter((other) => other.ticker !== peer.ticker).map((other) => bars.get(other.ticker) ?? []));
+      if (technicals) result.set(peer.ticker, { benchmarkDrawdown52wPercent: technicals.benchmarkDrawdown52wPercent, benchmarkDrawdown63Percent: technicals.benchmarkDrawdown63Percent, benchmarkKind52w: technicals.benchmarkKind52w, benchmarkKind63d: technicals.benchmarkKind63d });
+    }
+    return result;
+  })();
+  cache.set(key, pending);
+  if (cache.size > 32) cache.delete(cache.keys().next().value!);
+  try { return await pending; }
+  catch (error) { cache.delete(key); throw error; }
+}
+
+/** Which symbols go to the judge: held names, names with an earlier idea, and names in the Setup or Watch state. Capped at `max`. */
+export function pickSymbols(rows: ScoreRow[], held: Set<string>, previous: Set<string>, max = DEFAULT_MAX_SYMBOLS, requested: Set<string> = new Set(), drawdown: Set<string> = new Set()): ScoreRow[] {
+  const wanted = (r: ScoreRow) => requested.has(r.ticker) || held.has(r.ticker) || previous.has(r.ticker) || drawdown.has(r.ticker) || r.audit.state === "Setup met (>=18)" || r.audit.state === "Watch";
+  return rows.filter(wanted).sort((a, b) => Number(requested.has(b.ticker)) - Number(requested.has(a.ticker)) || Number(held.has(b.ticker)) - Number(held.has(a.ticker)) || Number(drawdown.has(b.ticker)) - Number(drawdown.has(a.ticker)) || b.audit.total - a.audit.total || a.ticker.localeCompare(b.ticker)).slice(0, max);
 }
 
 const refLabel = (ref: { url?: string; fiscalPeriod?: string }): string | null =>
@@ -113,15 +151,17 @@ export function shapeSymbol(row: ScoreRow, consensus: ConsensusRow[], baseline: 
   };
 }
 
+export const signalInputFor = (s: JudgeSymbol): SignalSymbolInput => ({ symbol: s.symbol, held: null, score: { total: s.score.total, state: s.score.state }, ruleHits: s.ruleHits, fields: Object.fromEntries(Object.entries(s.fields).map(([k, f]) => [k, { value: f.value, agreement: f.agreement, verified: f.verified, carriedFrom: f.carriedFrom }])), expiredFields: s.expiredFields, technicals: s.technicals, revenueGrowthCurrent: s.ruleInputs?.revenueGrowthCurrent ?? null, revenueGrowthPrior: s.ruleInputs?.revenueGrowthPrior ?? null });
+
 /** Deterministic public signals. The owner's baseline is not an action or amount input; the private allocation page handles amounts. */
 export function signalsFor(symbols: JudgeSymbol[], portfolio: JudgeInput["portfolio"], eventNote: string | null = null): JudgeSignal[] {
   void portfolio;
-  const inputs: SignalSymbolInput[] = symbols.map((s) => ({ symbol: s.symbol, held: null, score: { total: s.score.total, state: s.score.state }, ruleHits: s.ruleHits, fields: Object.fromEntries(Object.entries(s.fields).map(([k, f]) => [k, { value: f.value, agreement: f.agreement, verified: f.verified, carriedFrom: f.carriedFrom }])), expiredFields: s.expiredFields, technicals: s.technicals }));
+  const inputs = symbols.map(signalInputFor);
   const sigs = computeSignals(inputs, null, undefined, eventNote);
-  return sigs.map((s) => ({ ...s, signature: ideaSignature({ action: s.action, setup: s.ratings, sizeTier: s.sizeTier }) }));
+  return sigs.map((s) => ({ ...s, signature: ideaSignature({ action: s.action, setup: s.ratings, sizeTier: s.sizeTier, drawdownEntry: s.reasons.some((reason) => reason.startsWith("Drawdown entry:")) }) }));
 }
 
-export async function buildJudgeInput(pool: Pick<pg.Pool, "query">, asOf: string, now = new Date(), maxSymbols = DEFAULT_MAX_SYMBOLS, requested: string[] = []): Promise<JudgeInput> {
+export async function buildJudgeInput(pool: Pick<pg.Pool, "query">, asOf: string, now = new Date(), maxSymbols = DEFAULT_MAX_SYMBOLS, requested: string[] = [], requestedOnly = false): Promise<JudgeInput> {
   const baseline = await latestBaseline(pool, asOf);
   const previous = await latestIdeaPerSymbol(pool);
   const scores = await pool.query<ScoreRow>(`SELECT DISTINCT ON (s.ticker) s.ticker, i.name, i.sector, m.tier, ${trimmedAudit("s.audit", 0)} AS audit FROM score_results s
@@ -129,8 +169,25 @@ export async function buildJudgeInput(pool: Pick<pg.Pool, "query">, asOf: string
     WHERE s.as_of <= $1 AND s.as_of >= ($1::date - 10) AND s.as_of >= m.valid_from AND ${scoredMember()}
       AND m.valid_from <= $1::date AND (m.valid_to IS NULL OR m.valid_to > $1::date)
     ORDER BY s.ticker, s.as_of DESC`, [asOf]);
+  const targets = new Set(requested.map((symbol) => symbol.toUpperCase()));
+  const targetSectors = new Set(scores.rows.filter((row) => targets.has(row.ticker) && knownSector(row.sector)).map((row) => row.sector));
+  const barTickers = (requestedOnly ? scores.rows.filter((row) => targets.has(row.ticker)) : scores.rows).map((row) => row.ticker);
+  const bars = await adjustedBars(pool, scores.rows.length ? [...barTickers, BENCH_SPY] : [], asOf);
+  const benchmarks = new Map<string, SectorBenchmark>();
+  if (requestedOnly) for (const sector of targetSectors) {
+    const cached = await cachedSectorBenchmarks(pool, asOf, sector, scores.rows.filter((row) => row.sector === sector));
+    for (const [ticker, benchmark] of cached) benchmarks.set(ticker, benchmark);
+  }
+  const drawdown = new Set((requestedOnly ? [] : scores.rows).filter((row) => {
+    const t = computeTechnicals(bars.get(row.ticker) ?? [], bars.get(BENCH_SPY) ?? null);
+    const f = row.audit.inputs?.fundamentals;
+    if (!f) return false;
+    const growth = f.revenueAccelerating === true || (f.revenueDeclining === false && f.revenueGrowthCurrent !== null && f.revenueGrowthPrior !== null && f.revenueGrowthCurrent > 0 && f.revenueGrowthCurrent >= f.revenueGrowthPrior - STABLE_GROWTH_DIP_PP);
+    const positives = Number(growth) + Number(f.epsBeat === true) + Number(f.guidanceRaised === true) + Number(f.insiderOrInstitutionalAccumulation === true);
+    return t && ((t.belowHigh52wPercent ?? 0) >= DRAWDOWN_ENTRY_52W * 100 || (t.belowHigh63Percent ?? 0) >= DRAWDOWN_ENTRY_63D * 100) && (t.stabilisedHigherLow || (t.vsMa20Percent ?? 0) > 0) && positives >= 2 && f.revenueDeclining !== true && f.earningsMissAndGuidanceCut !== true && f.narrativeChanged !== true;
+  }).map((row) => row.ticker));
   const held = new Set((baseline?.positions ?? []).map((p) => p.symbol));
-  const picked = pickSymbols(scores.rows, held, new Set(previous.map((p) => p.symbol)), maxSymbols, new Set(requested));
+  const picked = pickSymbols(requestedOnly ? scores.rows.filter((row) => targets.has(row.ticker)) : scores.rows, held, new Set(previous.map((p) => p.symbol)), maxSymbols, targets, drawdown);
   const tickers = picked.map((r) => r.ticker);
   // Only point-in-time vendor rows already stored by collectors reach the private judge.
   const structured = new Map<string, JudgeStructuredFact[]>();
@@ -167,14 +224,18 @@ export async function buildJudgeInput(pool: Pick<pg.Pool, "query">, asOf: string
     const release = docs.find((d) => d.docType === "8-K EX-99.1") ?? docs.find((d) => d.docType === "8-K EX-99.2");
     return [release, docs.find((d) => d.docType === "10-Q")].filter((d): d is PrimaryDoc => !!d);
   };
-  const barRows = picked.length ? await pool.query<{ ticker: string; bar_date: string; open: string; high: string; low: string; close: string; volume: string }>(
-    `SELECT ticker, bar_date::text, open, high, low, close, volume FROM daily_bars WHERE ticker = ANY($1) AND bar_date <= $2 AND bar_date >= ($2::date - 420) ORDER BY ticker, bar_date`, [[...tickers, BENCH_SPY], asOf]) : { rows: [] };
-  const bars = new Map<string, Bar[]>();
-  for (const b of barRows.rows) (bars.get(b.ticker) ?? bars.set(b.ticker, []).get(b.ticker)!).push({ date: b.bar_date, open: Number(b.open), high: Number(b.high), low: Number(b.low), close: Number(b.close), volume: Number(b.volume) });
   const invested = (baseline?.positions ?? []).reduce((sum, p) => sum + p.valueEur, 0);
   const portfolio: JudgeInput["portfolio"] = baseline ? { asOf: baseline.asOf, source: baseline.source, currency: "EUR", cashEur: baseline.cashEur, monthlyContributionEur: baseline.monthlyContributionEur ?? null, investedEur: round(invested), positions: baseline.positions.map((p) => ({ symbol: p.symbol, valueEur: p.valueEur })) } : null;
   const macroEvents = await loadMacroEvents(pool, asOf);
-  const symbols = picked.map((r) => shapeSymbol(r, consensus.rows.filter((c) => c.symbol === r.ticker), baseline, invested, computeTechnicals(bars.get(r.ticker) ?? [], bars.get(BENCH_SPY) ?? null), displayUrls, primaryFor(r.ticker), [], structured.get(r.ticker) ?? []));
+  const symbols = picked.map((r) => {
+    const technicals = computeTechnicals(bars.get(r.ticker) ?? [], bars.get(BENCH_SPY) ?? null, !requestedOnly && knownSector(r.sector) ? scores.rows.filter((peer) => peer.ticker !== r.ticker && peer.sector === r.sector).map((peer) => bars.get(peer.ticker) ?? []) : []);
+    const benchmark = benchmarks.get(r.ticker);
+    if (technicals && benchmark) {
+      if (benchmark.benchmarkKind52w === "sector") { technicals.benchmarkDrawdown52wPercent = benchmark.benchmarkDrawdown52wPercent; technicals.benchmarkKind52w = "sector"; }
+      if (benchmark.benchmarkKind63d === "sector") { technicals.benchmarkDrawdown63Percent = benchmark.benchmarkDrawdown63Percent; technicals.benchmarkKind63d = "sector"; }
+    }
+    return shapeSymbol(r, consensus.rows.filter((c) => c.symbol === r.ticker), baseline, invested, technicals, displayUrls, primaryFor(r.ticker), [], structured.get(r.ticker) ?? []);
+  });
   return {
     asOf, generatedAt: now.toISOString(), ruleConfigVersion: SIGNAL_RULES.version, benchmark: BENCHMARK, portfolio, symbols,
     signals: signalsFor(symbols, portfolio, eventNote(upcomingMacroEvents(asOf, undefined, [], macroEvents))),

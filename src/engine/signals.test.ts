@@ -107,6 +107,77 @@ describe("ratings (EN5: derived from the Guide score rule hits)", () => {
 });
 
 describe("actions from data only, no portfolio", () => {
+  it("buys a qualifying drawdown at both threshold windows and records each condition", () => {
+    const base = sym("DROP", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkDrawdown63Percent: 5, benchmarkKind52w: "sector", stabilisedHigherLow: true }) });
+    const at52 = one(base);
+    expect(at52).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
+    expect(at52.ruleHits.map((hit) => hit.matched)).toEqual([true, true, true, true]);
+    expect(at52.reasons.join(" ")).toContain("sector-peer median");
+    const at63 = one({ ...base, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 19.99, belowHigh63Percent: 15, benchmarkDrawdown52wPercent: 0, benchmarkDrawdown63Percent: 5, benchmarkKind63d: "sector", stabilisedHigherLow: true }) });
+    expect(at63.action).toBe("ADD");
+    expect(at63.reasons.join(" ")).toContain("63-session");
+    expect(one({ ...base, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 19.99, belowHigh63Percent: 14.99, benchmarkDrawdown52wPercent: 0, benchmarkDrawdown63Percent: 5, benchmarkKind63d: "sector", stabilisedHigherLow: true }) }).action).toBe("WATCH");
+  });
+  it("rejects drawdown size, relative loss, unknown fundamentals and missing stabilisation at their boundaries", () => {
+    const base = sym("DROP", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkDrawdown63Percent: 0, benchmarkKind52w: "sector", stabilisedHigherLow: true }) });
+    expect(one({ ...base, technicals: { ...base.technicals!, belowHigh52wPercent: 19.99 } }).action).toBe("WATCH");
+    expect(one({ ...base, technicals: { ...base.technicals!, benchmarkDrawdown52wPercent: 9.99 } }).action).toBe("WATCH");
+    expect(one({ ...base, fields: { ...base.fields, epsBeat: f(null), guidanceRaised: f(null) } }).action).toBe("WATCH");
+    expect(one({ ...base, technicals: { ...base.technicals!, stabilisedHigherLow: false } }).action).toBe("WATCH");
+    expect(one({ ...base, technicals: { ...base.technicals!, stabilisedHigherLow: false, vsMa20Percent: 0.01 } }).action).toBe("ADD");
+  });
+  it("uses SPY when no sector peer has a complete window", () => {
+    const s = sym("DROP", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 0, benchmarkDrawdown52wPercent: 11, benchmarkDrawdown63Percent: 0, benchmarkKind52w: "SPY", stabilisedHigherLow: true }) });
+    expect(one(s).reasons.join(" ")).toContain("SPY comparison");
+    const unknown = one({ ...s, technicals: { ...s.technicals!, benchmarkDrawdown52wPercent: null, benchmarkKind52w: null } });
+    expect(unknown.action).toBe("WATCH");
+    expect(unknown.ruleHits.find((hit) => hit.id === "drawdown-relative")?.unknown).toBe(true);
+  });
+  it("needs fresh positive facts, known non-declining revenue and two confirmed key fields", () => {
+    const base = sym("QUALITY", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, benchmarkDrawdown52wPercent: 10, stabilisedHigherLow: true }) });
+    expect(one(base).action).toBe("ADD");
+    expect(one({ ...base, held: { valueEur: 100 } }).action).toBe("ADD");
+    expect(one({ ...base, fields: { ...base.fields, revenueDeclining: f(null) } }).action).toBe("WATCH");
+    expect(one({ ...base, fields: { ...base.fields, revenueDeclining: f(false, { carriedFrom: "2026-09-01" }) } }).action).toBe("WATCH");
+    expect(one({ ...base, revenueGrowthCurrent: 10, revenueGrowthPrior: 8, fields: { revenueDeclining: f(false), insiderOrInstitutionalBuying: f(true) } }).action).toBe("WATCH");
+    expect(one({ ...base, fields: { ...base.fields, epsBeat: f(true, { carriedFrom: "2026-09-01" }), guidanceRaised: f(true, { carriedFrom: "2026-09-01" }), revenueAccelerating: f(null) } }).action).toBe("WATCH");
+    expect(one({ ...base, fields: { ...base.fields, guidanceCut: f(null), earningsMissAndGuidanceCut: f(null) } }).action).toBe("ADD");
+  });
+  it("counts stable positive growth within five points and accepts an exact relative boundary", () => {
+    const base = sym("QUALITY", { score: { total: 5, state: "Ignore" }, revenueGrowthCurrent: 25, revenueGrowthPrior: 30, fields: { ...sym("QUALITY").fields, revenueAccelerating: f(false), guidanceRaised: f(null) }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 16.51, belowHigh63Percent: 15, benchmarkDrawdown63Percent: 5, stabilisedHigherLow: true }) });
+    expect(one(base).action).toBe("ADD");
+    expect(one({ ...base, revenueGrowthCurrent: 24.99 }).action).toBe("WATCH");
+    expect(one({ ...base, revenueGrowthCurrent: 1, revenueGrowthPrior: -1 }).action).toBe("ADD");
+    expect(one({ ...base, revenueGrowthCurrent: 0, revenueGrowthPrior: 1 }).action).toBe("WATCH");
+    const edge = one({ ...base, technicals: { ...base.technicals!, belowHigh63Percent: 16.51, benchmarkDrawdown63Percent: 6.51 } });
+    expect(edge.action).toBe("ADD");
+  });
+  it("blocks ordinary downtrend buys without both a relative comparison and stabilisation", () => {
+    const base = sym("TREND", { ruleHits: hitsFor(sym("TREND").fields, tech()), technicals: tech({ regime: "downtrend", belowHigh52wPercent: 9, benchmarkDrawdown52wPercent: 0, stabilisedHigherLow: false, vsMa20Percent: -1 }) });
+    expect(one(base).action).toBe("WATCH");
+    expect(one({ ...base, held: { valueEur: 100 } }).action).toBe("HOLD");
+    expect(one({ ...base, technicals: { ...base.technicals!, stabilisedHigherLow: true, benchmarkDrawdown52wPercent: -2 } }).action).toBe("WATCH");
+    expect(one({ ...base, technicals: { ...base.technicals!, stabilisedHigherLow: true } }).action).toBe("HIGH_CONVICTION_ADD");
+  });
+  it("breaks a held thesis on fundamental damage with a large drop even without a downtrend", () => {
+    const s = sym("DROP", { score: { total: 5, state: "Ignore" }, fields: { ...sym("DROP").fields, guidanceCut: f(true) }, technicals: tech({ regime: "range", belowHigh52wPercent: 20 }) });
+    expect(one({ ...s, held: { valueEur: 100 } }).action).toBe("THESIS_BROKEN");
+    expect(one(s).action).toBe("WATCH");
+  });
+  it.each([
+    { vsMa200Percent: -1, vsMa50Percent: 4 },
+    { vsMa200Percent: 5, vsMa50Percent: 10 },
+  ])("requires stabilisation for a broken trend even with a range label (%j)", (averages) => {
+    const base = sym("RECOVER", { ruleHits: hitsFor(sym("RECOVER").fields, tech()), technicals: tech({ regime: "range", ...averages, belowHigh52wPercent: 9, benchmarkDrawdown52wPercent: 0, stabilisedHigherLow: false, vsMa20Percent: -1 }) });
+    expect(one(base).action).toBe("WATCH");
+    expect(one({ ...base, held: { valueEur: 100 } }).action).toBe("HOLD");
+    expect(one({ ...base, technicals: { ...base.technicals!, stabilisedHigherLow: true } }).action).toBe("HIGH_CONVICTION_ADD");
+  });
+  it("breaks a held thesis on confirmed fundamental damage with an intact trend", () => {
+    const base = sym("DAMAGE", { held: { valueEur: 100 }, fields: { ...sym("DAMAGE").fields, guidanceCut: f(true) }, technicals: tech({ regime: "uptrend", belowHigh52wPercent: 12, belowHigh63Percent: 8 }) });
+    expect(one(base).action).toBe("THESIS_BROKEN");
+    expect(one({ ...base, held: null }).action).toBe("WATCH");
+  });
   it("HIGH_CONVICTION_ADD with tier ADD_HALF when every conviction condition holds", () => {
     expect(one(sym("C"))).toMatchObject({ action: "HIGH_CONVICTION_ADD", sizeTier: "ADD_HALF", amountMinEur: 0, amountMaxEur: 0, ruleConfigVersion: SIGNAL_RULES.version });
     expect(one(sym("C", { fields: { ...sym("C").fields, productCatalyst: f(true, { carriedFrom: "2026-09-01" }) } })).action).not.toBe("HIGH_CONVICTION_ADD");
@@ -167,17 +238,17 @@ describe("actions from data only, no portfolio", () => {
     expect(s.reasons[0]).toMatch(/Insufficient evidence/);
   });
   it("a rejection breaks the thesis of a held name and only watches a name that is not held", () => {
-    const bad = { fields: { ...sym("X").fields, revenueDeclining: f(true) } };
+    const bad = { fields: { ...sym("X").fields, revenueDeclining: f(true) }, technicals: tech({ regime: "downtrend" }) };
     expect(one(sym("X", { ...bad, held: { valueEur: 400 } }))).toMatchObject({ action: "THESIS_BROKEN", sizeTier: "NONE" });
     expect(one(sym("X", bad))).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
     expect(one(sym("X", { score: { total: 0, state: "Criteria broken" }, held: { valueEur: 400 } })).action).toBe("THESIS_BROKEN");
   });
-  it("REDUCE for a held name with a Weak company rating in a downtrend, WATCH when not held", () => {
+  it("breaks the thesis for a held name with weak fundamentals and a downtrend", () => {
     const weak = { fields: { narrativeChanged: f(true), revenueAccelerating: f(null), epsBeat: f(false), guidanceRaised: f(null), productCatalyst: f(false), insiderOrInstitutionalBuying: f(null) }, technicals: tech({ regime: "downtrend" }), score: { total: 6, state: "Ignore" } };
-    expect(one(sym("R", { ...weak, held: { valueEur: 400 } }))).toMatchObject({ action: "REDUCE", sizeTier: "NONE", amountMaxEur: 0 });
+    expect(one(sym("R", { ...weak, held: { valueEur: 400 } }))).toMatchObject({ action: "THESIS_BROKEN", sizeTier: "NONE", amountMaxEur: 0 });
     expect(one(sym("R", weak))).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
   });
-  it("never buys in a downtrend, whatever the position is worth against its cost", () => {
+  it("holds a trend-only held name and watches an unheld name without a sufficient entry", () => {
     expect(one(sym("D", { held: { valueEur: 100 }, technicals: tech({ regime: "downtrend" }) }))).toMatchObject({ action: "HOLD", sizeTier: "NONE" });
     expect(one(sym("D", { technicals: tech({ regime: "downtrend" }) }))).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
   });
@@ -209,7 +280,7 @@ describe("the portfolio is private context only", () => {
   it("with a baseline the owner band follows the tier as a share of cash", () => {
     expect(one(sym("C"), portfolio())).toMatchObject({ action: "HIGH_CONVICTION_ADD", amountMinEur: 150, amountMaxEur: 300 });
     expect(one(sym("S", { technicals: flatEntry, fields: starterFields, score: { total: 18, state: "Setup met (>=18)" } }), portfolio())).toMatchObject({ sizeTier: "STARTER", amountMinEur: 50, amountMaxEur: 100 });
-    expect(one(sym("R", { held: { valueEur: 400 }, fields: { narrativeChanged: f(true), epsBeat: f(false), productCatalyst: f(false) }, technicals: tech({ regime: "downtrend" }), score: { total: 6, state: "Ignore" } }), portfolio())).toMatchObject({ action: "REDUCE", amountMinEur: 100, amountMaxEur: 200 });
+    expect(one(sym("R", { held: { valueEur: 400 }, fields: { narrativeChanged: f(true), epsBeat: f(false), productCatalyst: f(false) }, technicals: tech({ regime: "downtrend" }), score: { total: 6, state: "Ignore" } }), portfolio())).toMatchObject({ action: "THESIS_BROKEN", amountMinEur: 0, amountMaxEur: 0 });
   });
   it("a band under the minimum is EUR 0 but keeps the action and tier", () => {
     expect(one(sym("A", { fields: noExec, score: { total: 18, state: "Setup met (>=18)" } }), portfolio({ cashEur: 100 }))).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD", amountMaxEur: 0 });

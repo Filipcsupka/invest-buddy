@@ -8,7 +8,7 @@ import { getKitMessages } from "@/i18n/kit-messages";
 import { AreaTitle } from "./area-title";
 import styles from "./overview-block.module.css";
 
-export function StocksOverview({ locale, rows, moved, session }: { locale: Locale; rows: ScreenRow[]; moved: StateChangeRow[]; session: string }) {
+export function StocksOverview({ locale, rows, moved, session, held }: { locale: Locale; rows: ScreenRow[]; moved: StateChangeRow[]; session: string; held?: ReadonlySet<string> }) {
   const m = getMessages(locale);
   const k = getKitMessages(locale);
   const changes: StateChange[] = moved.map(({ ticker, from, to }) => {
@@ -20,7 +20,7 @@ export function StocksOverview({ locale, rows, moved, session }: { locale: Local
     <section className={styles.block} aria-labelledby="stocks-block-title" data-stocks-block="">
       <div className={styles.head}><AreaTitle id="stocks-block-title" locale={locale} area="stocks" /></div>
       <StateStrip label={label} changes={changes} empty={k.strip.empty} pauseLabel={k.strip.pause} playLabel={k.strip.play} />
-      <ScoreStrip locale={locale} rows={rows} describedBy="stocks-disclaimer" />
+      <ScoreStrip locale={locale} rows={rows} describedBy="stocks-disclaimer" held={held} />
       <AdrLine id="stocks-disclaimer" text={m.common.disclaimer} />
     </section>
   );

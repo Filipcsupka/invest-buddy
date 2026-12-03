@@ -9,6 +9,16 @@ const originalMode = process.env.DATA_MODE;
 afterEach(() => { process.env.DATA_MODE = originalMode; });
 
 describe("methodology page", () => {
+  it.each(["en", "sk"] as const)("explains drawdown Buy, broken thesis, benchmark holdings and sources (%s)", async (locale) => {
+    const html = renderToStaticMarkup(await Methodology(props(locale)));
+    expect(html).toContain('id="drawdown"');
+    expect(html).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
+    expect(html).toContain(locale === "en" ? "Thesis broken" : "Investičná téza neplatí");
+    expect(html).toContain("252");
+    expect(html).toContain("63");
+    expect(html).toContain("SPY");
+    expect(html).toContain("bauer.uh.edu/tgeorge");
+  });
   it.each([["en", "ETF rating", "Sources for the criteria"], ["sk", "Hodnotenie ETF", "Neúplné údaje"]])("documents stored ETF rules in %s", async (locale, title, phrase) => {
     const html = renderToStaticMarkup(await Methodology(props(locale)));
     expect(html).toContain('id="etf-rating"');

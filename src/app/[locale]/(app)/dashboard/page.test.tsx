@@ -13,12 +13,14 @@ const viewer = vi.fn();
 const changes = vi.fn();
 const etfChanges = vi.fn();
 const etfTop = vi.fn();
+const heldSignals = vi.fn();
 vi.mock("@/data/store", () => ({ latestScoreSummaries: () => scores(), latestScores: () => scores(), latestPortfolio: () => portfolio(), portfolioIndexedSeries: () => indexed(), stale: () => false }));
 vi.mock("@/viewer/get-viewer", () => ({ getViewer: () => viewer() }));
 vi.mock("@/data/state-changes", () => ({ latestStateChanges: () => changes() }));
 vi.mock("@/data/etf-state-changes", () => ({ latestEtfBandChanges: () => etfChanges() }));
 vi.mock("@/data/macro-calendar-store", () => ({ storedMacroEvents: async () => [] }));
 vi.mock("@/db/etf-catalog", async (importOriginal) => ({ ...await importOriginal<typeof import("@/db/etf-catalog")>(), etfTopRated: () => etfTop() }));
+vi.mock("@/data/held-signals", () => ({ currentHeldSignals: () => heldSignals() }));
 import Dashboard, * as page from "./page";
 
 const props = (locale = "sk") => ({ params: Promise.resolve({ locale }) });
@@ -37,10 +39,28 @@ beforeEach(() => {
   changes.mockResolvedValue([]);
   etfChanges.mockResolvedValue({ asOf: null, comparable: false, changes: [] });
   etfTop.mockResolvedValue({ groups: [], sample: false });
+  heldSignals.mockResolvedValue([]);
 });
 afterEach(() => { process.env = { ...env }; vi.clearAllMocks(); });
 
 describe("dashboard overview", () => {
+  it.each(["en", "sk"])("shows current held Buy and Thesis broken ideas only behind the action flag (%s)", async (locale) => {
+    const [row] = await scoredUniverse();
+    scores.mockResolvedValue({ rows: [row], sample: false, lastUpdated: row.result.asOf, stale: false });
+    portfolio.mockResolvedValue({ asOf: row.result.asOf, publishOn: row.result.asOf, sample: false, series: [], weights: [{ symbol: row.instrument.ticker, weightPercent: 100 }] });
+    heldSignals.mockResolvedValue([{ symbol: row.instrument.ticker, action: "ADD" }]);
+    process.env.ADVICE_OUTPUT = "on";
+    const buy = renderToStaticMarkup(await Dashboard(props(locale)));
+    expect(buy).toContain("data-held-signals");
+    expect(buy).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
+    expect(buy).toContain(locale === "en" ? "Buy" : "Kúpiť");
+    heldSignals.mockResolvedValue([{ symbol: row.instrument.ticker, action: "THESIS_BROKEN" }]);
+    const broken = renderToStaticMarkup(await Dashboard(props(locale)));
+    expect(broken).toContain(locale === "en" ? "Thesis broken" : "Investičná téza neplatí");
+    expect(broken).toContain(row.instrument.ticker);
+    process.env.ADVICE_OUTPUT = "off";
+    expect(renderToStaticMarkup(await Dashboard(props(locale)))).not.toContain("data-held-signals");
+  });
   it.each(["en", "sk"])("shows empty and stale live data in %s", async (locale) => {
     const empty = renderToStaticMarkup(await Dashboard(props(locale)));
     expect(empty).toContain(locale === "en" ? "No data yet" : "Zatiaľ tu nie sú údaje");

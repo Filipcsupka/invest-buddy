@@ -3,6 +3,7 @@ import { DEFAULT_INSIDER_MIN_NET_BUY_USD } from "../data/insider";
 import { ABSOLUTE_THRESHOLDS, RELATIVE_RULES } from "../engine/relative";
 import { DIP_DRAWDOWN, SCORE_RULES_VERSION, SCORE_WEIGHTS } from "../engine/score";
 import { SIGNAL_RULES } from "../engine/signals";
+import { DRAWDOWN_ENTRY_52W, DRAWDOWN_ENTRY_63D, SECTOR_EXCESS_MAX, STABILISE_SESSIONS, STABLE_GROWTH_DIP_PP } from "../engine/drawdown-config";
 import { GATE } from "../jobs/gate-config";
 
 /**
@@ -40,6 +41,7 @@ export const RULES_SNAPSHOT = {
   dipDrawdown: DIP_DRAWDOWN,
   relativeRules: RELATIVE_RULES,
   signalRules: SIGNAL_RULES,
+  drawdownEntry: { DRAWDOWN_ENTRY_52W, DRAWDOWN_ENTRY_63D, SECTOR_EXCESS_MAX, STABILISE_SESSIONS, STABLE_GROWTH_DIP_PP },
   gate: GATE,
   epsBeatMinSurprisePct: EPS_BEAT_MIN_SURPRISE_PCT,
   insiderMinNetBuyUsd: INSIDER_MIN_NET_BUY_USD,

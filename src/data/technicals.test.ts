@@ -28,6 +28,34 @@ describe("technicals", () => {
     expect(t.relativeStrength20).toBe(Number((ret(stock.map((b) => b.close), 20)! - ret(spy.map((b) => b.close), 20)!).toFixed(2)));
     expect(t.relativeStrength60).toBeGreaterThan(0);
   });
+  it("uses the sector median for each complete window and SPY otherwise", () => {
+    const stock = bars(Array(260).fill(100));
+    stock[259] = { ...stock[259], close: 80, open: 80, high: 100, low: 79 };
+    const peer = bars(Array(260).fill(100));
+    peer[259] = { ...peer[259], close: 90, open: 90, high: 100, low: 89 };
+    const spy = bars(Array(260).fill(100));
+    spy[259] = { ...spy[259], close: 85, open: 85, high: 100, low: 84 };
+    const sector = computeTechnicals(stock, spy, [peer])!;
+    expect(sector.benchmarkKind52w).toBe("sector");
+    expect(sector.benchmarkDrawdown52wPercent).toBeCloseTo(10.89);
+    const secondPeer = bars(Array(260).fill(100));
+    secondPeer[259] = { ...secondPeer[259], close: 80, open: 80, high: 100, low: 79 };
+    expect(computeTechnicals(stock, spy, [peer, secondPeer])?.benchmarkDrawdown52wPercent).toBeCloseTo((10.89 + 20.79) / 2);
+    const fallback = computeTechnicals(stock, spy, [])!;
+    expect(fallback.benchmarkKind52w).toBe("SPY");
+    expect(fallback.benchmarkDrawdown52wPercent).toBeCloseTo(15.84);
+    const shortPeer = computeTechnicals(stock, spy, [peer.slice(-63)])!;
+    expect(shortPeer.benchmarkKind52w).toBe("SPY");
+    expect(shortPeer.benchmarkKind63d).toBe("sector");
+    expect(computeTechnicals(stock.slice(0, 251), spy.slice(0, 251))?.belowHigh52wPercent).toBeNull();
+    expect(computeTechnicals(stock, spy)?.belowHigh52wPercent).not.toBeNull();
+  });
+  it("needs a strict higher low to stabilise", () => {
+    const flat = bars(Array(260).fill(100));
+    expect(computeTechnicals(flat)?.stabilisedHigherLow).toBe(false);
+    const rising = flat.map((bar, index) => index >= 255 ? { ...bar, low: 99.1 } : bar);
+    expect(computeTechnicals(rising)?.stabilisedHigherLow).toBe(true);
+  });
   it("labels a 7 percent dip in an uptrend as pullback and a break under the MA200 as downtrend", () => {
     const dip = [...up(250), ...[0.99, 0.97, 0.95, 0.94, 0.93, 0.92, 0.925, 0.93, 0.93, 0.93].map((k) => k * 175)];
     expect(computeTechnicals(bars(dip))!.regime).toBe("pullback");
@@ -35,6 +63,7 @@ describe("technicals", () => {
     expect(computeTechnicals(bars(down))!.regime).toBe("downtrend");
     expect(regimeOf(100, 90, 80, 12)).toBe("deep_pullback");
     expect(regimeOf(100, null, null, 0)).toBe("range");
+    expect(regimeOf(110, 90, 100, 0)).toBe("range");
   });
   it("RSI is 50 on a flat series, 0 on a straight fall and ATR is a percent of the close", () => {
     expect(rsi(Array(30).fill(10))).toBe(50);

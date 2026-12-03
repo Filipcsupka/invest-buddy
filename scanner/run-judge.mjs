@@ -200,7 +200,7 @@ export const amountText = (action, min, max) => (action === "WATCH" || max === 0
 /** Public size wording for the model and the log: a share of a full position, never money. */
 export const TIER_TEXT = {
   NONE: "no new money", STARTER: "starter, about 1/3 of a full position", STANDARD: "standard, about 2/3 of a full position", FULL: "full position",
-  ADD_THIRD: "add about 1/3 of a full position", ADD_HALF: "add about 1/2 of a full position",
+  ADD_THIRD: "about 1/3 of a full position", ADD_HALF: "about 1/2 of a full position",
 };
 
 /** The signals that are news: a different signature than the last stored idea, or a new symbol with an action other than HOLD. */

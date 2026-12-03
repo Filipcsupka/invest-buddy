@@ -13,6 +13,8 @@ One Slovak term per concept. Public text, alerts and the digest use these terms.
 | Criteria broken | Kritériá porušené | Never "Porušené kritériá". |
 | Not enough data | Nedostatok údajov | Gray, off the scale. |
 | Pullback in uptrend | Pokles v rastovom trende | |
+| Buy | Kúpiť | One public stock action for the internal start and add tiers. |
+| In portfolio | V portfóliu | The benchmark portfolio holds the stock; the badge does not change the signal. |
 
 ## Score and rules
 
@@ -62,4 +64,4 @@ InvestBuddy, SPY, SEC, Form 4, FRED, VIX, MA50, MA200, EPS, TWR, XBRL, SaaS, Fin
 
 ## Wording gate
 
-Action wording (Prikúpiť, Znížiť, Otvoriť pozíciu and the size tiers) shows only with `ADVICE_OUTPUT` on. See `docs/wording-gate.md`.
+Public stock action wording (Buy / Kúpiť and the size tiers) shows only with `ADVICE_OUTPUT` on. See `docs/wording-gate.md`.

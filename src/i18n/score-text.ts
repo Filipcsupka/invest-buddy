@@ -55,8 +55,8 @@ export function reasonText(locale: Locale, reason: string): string {
   return reason;
 }
 
-export function reasonsFor(locale: Locale, result: Pick<ScoreResult, "invalidReasons" | "rejectionReasons">): string[] {
-  const list = result.invalidReasons.length ? result.invalidReasons : result.rejectionReasons;
+export function reasonsFor(locale: Locale, result: Pick<ScoreResult, "invalidReasons" | "rejectionReasons" | "trendReasons">): string[] {
+  const list = result.invalidReasons.length ? result.invalidReasons : [...result.rejectionReasons, ...(result.trendReasons ?? []).filter((reason) => !result.rejectionReasons.includes(reason))];
   return list.map((reason) => reasonText(locale, reason));
 }
 

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { fill, type Locale } from "@/i18n";
+import { fill, getMessages, type Locale } from "@/i18n";
 import { getScoreStripMessages } from "@/i18n/score-strip-messages";
 import { StateChip } from "./kit/state-chip";
 import { kitState } from "./kit/types";
-import type { ScreenRow } from "./view-model";
+import { heldWithoutBuy, type ScreenRow } from "./view-model";
 import styles from "./score-strip.module.css";
 
 /** How many names the strip shows. Twelve links keep the dashboard payload small however large the universe is. */
@@ -33,12 +33,12 @@ export function ScoreTiles({ id, title, note, tiles, describedBy }: { id: string
   );
 }
 
-export function ScoreStrip({ locale, rows, describedBy }: { locale: Locale; rows: ScreenRow[]; describedBy?: string }) {
+export function ScoreStrip({ locale, rows, describedBy, held = new Set<string>() }: { locale: Locale; rows: ScreenRow[]; describedBy?: string; held?: ReadonlySet<string> }) {
   const t = getScoreStripMessages(locale);
   const ranked = rows.filter((row) => row.percent !== null && row.percentLabel !== null).slice(0, SCORE_STRIP_LIMIT);
   if (ranked.length === 0) return null;
   return <ScoreTiles id="score-strip-title" title={t.title} describedBy={describedBy} note={fill(t.note, { n: ranked.length, total: rows.length })}
     tiles={ranked.map((row) => ({ key: row.ticker, href: `/${locale}/company/${row.ticker}`, name: row.ticker, percentLabel: row.percentLabel!,
       label: fill(t.ariaItem, { ticker: row.ticker, state: row.pullbackLabel ?? row.stateLabel, score: row.percentLabel! }),
-      mark: <StateChip state={kitState(row.state, Boolean(row.pullbackLabel))} label={row.pullbackLabel ?? row.stateLabel} size="sm" /> }))} />;
+      mark: <><StateChip state={kitState(row.state, Boolean(row.pullbackLabel))} label={row.pullbackLabel ?? row.stateLabel} size="sm" />{held.has(row.ticker) && <span className="tag">{heldWithoutBuy(row.state) ? getMessages(locale).portfolio.heldNoSignal : getMessages(locale).portfolio.held}</span>}</> }))} />;
 }

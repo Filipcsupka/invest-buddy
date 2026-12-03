@@ -2,6 +2,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 // Admin is the owner only (a session user id in OWNER_USER_IDS); AUTH off no longer makes every visitor admin.
 const owner = vi.hoisted(() => ({ on: true, as: null as null | Record<string, unknown> }));
+const current = vi.hoisted(() => ({ live: false, action: "ADD" }));
+vi.mock("@/data/held-signals", () => ({ currentHeldSignals: async () => [{ symbol: "NVDA", action: current.action, reasons: ["Drawdown entry: 252-session drop"] }] }));
+vi.mock("@/data/store", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/data/store")>();
+  return { ...real, latestScores: async () => {
+    const data = await real.latestScores();
+    return current.live ? { ...data, sample: false, rows: data.rows.map((row) => row.instrument.ticker === "NVDA" ? { ...row, result: { ...row.result, state: "Ignore", total: 5, ruleHits: row.result.ruleHits.map((hit) => ({ ...hit, matched: false })) } } : row) } : data;
+  } };
+});
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/viewer/get-viewer", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/viewer/get-viewer")>();
@@ -9,7 +18,7 @@ vi.mock("@/viewer/get-viewer", async (importOriginal) => {
 });
 import Scanner, { generateMetadata } from "./page";
 
-afterEach(() => { owner.on = true; owner.as = null; });
+afterEach(() => { owner.on = true; owner.as = null; current.live = false; current.action = "ADD"; });
 
 it.each(["en", "sk"])("shows the restored state tally above stock filters (%s)", async (locale) => {
   const oldMode = process.env.DATA_MODE;
@@ -25,6 +34,40 @@ it.each(["en", "sk"])("shows the restored state tally above stock filters (%s)",
 });
 
 describe("scanner route", () => {
+  it.each(["on", "off"])("shows a current held Buy in the setup group with advice %s", async (advice) => {
+    const savedMode = process.env.DATA_MODE;
+    const savedAdvice = process.env.ADVICE_OUTPUT;
+    process.env.DATA_MODE = "fixture";
+    process.env.ADVICE_OUTPUT = advice;
+    current.live = true;
+    try {
+      const html = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({ q: "NVDA", floor: "off", state: "setup" }) }));
+      const ticker = html.indexOf('class="ticker" href="/en/company/NVDA"');
+      const row = html.slice(html.lastIndexOf("<tr", ticker), html.indexOf("</tr>", ticker) + 5);
+      expect(ticker).toBeGreaterThan(0);
+      expect(row).toContain('data-state="setup"');
+      expect(row).toContain("Conditions met");
+      expect(row).toContain('class="tag">In portfolio</span>');
+      expect(row).not.toContain("no signal for another purchase");
+      current.action = "HOLD";
+      const withoutBuy = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({ q: "NVDA", floor: "off" }) }));
+      expect(withoutBuy).toContain("In portfolio, no signal for another purchase");
+    } finally {
+      if (savedMode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = savedMode;
+      if (savedAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = savedAdvice;
+    }
+  });
+  it.each(["en", "sk"])("places the benchmark holding badge beside the stock state (%s)", async (locale) => {
+    const saved = process.env.DATA_MODE;
+    process.env.DATA_MODE = "fixture";
+    try {
+      const html = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({ q: "NVDA", floor: "off" }) }));
+      const ticker = html.indexOf(`class="ticker" href="/${locale}/company/NVDA"`);
+      const row = ticker < 0 ? "" : html.slice(html.lastIndexOf("<tr", ticker), html.indexOf("</tr>", ticker) + 5);
+      expect(row).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
+      expect(row).toMatch(/data-state="[^"]+"[^>]*>[^]*?<span class="tag">/);
+    } finally { if (saved === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = saved; }
+  });
   it.each(["en", "sk"])("paginates sorted rows and keeps URL filters and full-set counts (%s)", async (locale) => {
     const saved = process.env.DATA_MODE;
     process.env.DATA_MODE = "fixture";

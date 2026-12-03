@@ -6,10 +6,12 @@ The score rules version (`SCORE_RULES_VERSION` in `src/engine/score.ts`), the si
 
 ## Current
 
+- `2026-12-02.1+2026-12-02.1`: Trend-only breaks remain visible without vetoing a score. A qualifying stock drawdown checks sector peers or SPY, fresh confirmed fundamentals and stabilisation before Buy. Held stocks with confirmed fundamental damage show Thesis broken.
 - `2026-10-11.2+2026-10-14.3`: first combined version. No rule change; it names the two versions that were already live (EN11).
 
 ## Score rules
 
+- `2026-12-02.1`: MA200 and MA50 trend facts reject only with fundamental damage.
 - `2026-10-11.2`: partial and planned data count as no data (#142, EN45).
 - `2026-10-11.1`: relative scoring against evidenced points (#140, EN45).
 - `2026-10-10.1`: accumulation volume point fixed (#115).
@@ -17,6 +19,7 @@ The score rules version (`SCORE_RULES_VERSION` in `src/engine/score.ts`), the si
 
 ## Signal rules
 
+- `2026-12-02.1`: Drawdown entry, trend-only HOLD and fundamental-damage THESIS_BROKEN use the published thresholds.
 - `2026-10-14.3`: `data_rule` and `verified_single` count as confirmed; ratings come from the Guide score rule hits (EN4, EN5, #177).
 - `2026-10-11.1`: relative scoring against evidenced points (#140, EN45).
 - `2026-10-10.1`: start and add thresholds clarified (#107, EN3).

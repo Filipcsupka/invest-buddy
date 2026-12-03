@@ -1,6 +1,16 @@
 import type pg from "pg";
 import type { CorporateAction } from "../data/corporate-actions";
 import type { RevisedBar } from "../data/corporate-actions";
+import type { SplitAction } from "../data/split-adjust";
+
+export async function loadSplitActions(db: Pick<pg.Pool, "query">, tickers: string[], asOf: string): Promise<Map<string, SplitAction[]>> {
+  const actions = new Map<string, SplitAction[]>();
+  if (!tickers.length) return actions;
+  const result = await db.query<{ ticker: string; action_date: string; ratio: string }>(
+    "SELECT ticker,action_date::text AS action_date,ratio FROM corporate_actions WHERE ticker = ANY($1::text[]) AND action_date <= $2::date AND detected_by='vendor' AND kind IN ('split','reverse_split') AND ratio IS NOT NULL ORDER BY ticker,action_date", [tickers, asOf]);
+  for (const row of result.rows) (actions.get(row.ticker) ?? actions.set(row.ticker, []).get(row.ticker)!).push({ actionDate: row.action_date, ratio: Number(row.ratio) });
+  return actions;
+}
 
 /** Inserts actions and lets a vendor-confirmed split replace an earlier heuristic for the same event. */
 export async function insertCorporateActions(db: Pick<pg.Pool, "query">, rows: CorporateAction[]): Promise<number> {

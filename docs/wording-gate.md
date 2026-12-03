@@ -6,12 +6,12 @@
 
 | Surface | English strings | Slovak strings | When off |
 | --- | --- | --- | --- |
-| Company and idea cards, `ideas.actions` | “Start position”, “Add”, “High-conviction add”, “Reduce” | “Otvoriť pozíciu”, “Prikúpiť”, “Výrazne prikúpiť”, “Znížiť” | The card shows the ticker, rule state on the company page, and evidence sources. |
-| Card size tiers, `ideas.tiers` and `ideas.tiersShort` | “Add about 1/3 of a full position”, “Add about 1/2 of a full position”, “Add 1/3”, “Add 1/2” | “Prikúpiť asi 1/3 plnej pozície”, “Prikúpiť asi 1/2 plnej pozície”, “Prikúpiť 1/3”, “Prikúpiť 1/2” | All tiers are absent. |
+| Company and idea cards, `ideas.actions` | “Buy”, “Reduce” | “Kúpiť”, “Znížiť” | The card shows the ticker, rule state on the company page, and evidence sources. |
+| Card size tiers, `ideas.tiers` and `ideas.tiersShort` | “About 1/3 of a full position”, “About 1/2 of a full position”, “1/3”, “1/2” | “Asi 1/3 plnej pozície”, “Asi 1/2 plnej pozície”, “1/3”, “1/2” | All tiers are absent. |
 | Card plan, `ideas.trigger` and stored plan text | “Add or upgrade trigger”, plus stored trigger, invalidation and opportunity cost | Translated plan text, with English fallback | The plan, verdict, ratings and model text are absent. |
 | Ideas list | The same card strings | The same card strings | `/ideas` returns 404, including when `IDEAS_PAGE` is on or fixture data is selected. |
-| Sizing metadata and page, `meta.sizingDescription` and `sizing.*` | “add rules”, “Add rows”, “Add one third of full”, “Add one half of full”, “Before an add”, “At most one add per month”, “ADD signal”, “Never add past the cap”, “REDUCE signal” | “Riadky prikúpenia”, “Prikúpenie tretiny plnej”, “Prikúpenie polovice plnej”, “Pred prikúpením”, “Najviac jedno prikúpenie za mesiac”, “Prikúpiť”, “Nikdy neprikupujte nad limit”, “Signál na zníženie pozície”, “Prikúpenie tretiny plnej pozície” | `/sizing` returns 404. Navigation and sitemap omit it. |
-| Track record tiers, `trackRecord.signalTiers` | “Add 1/3”, “Add 1/2” | “Prikúpiť 1/3”, “Prikúpiť 1/2” | Score rows show the rule state. Judge rows say “Recorded rule event” or “Zaznamenaná udalosť pravidiel”. |
+| Sizing metadata and page, `meta.sizingDescription` and `sizing.*` | “add rules”, “Add rows”, “Add one third of full”, “Add one half of full”, “Before an add”, “At most one add per month”, “a Buy signal is shown for a stock already held”, “Never add past the cap”, “REDUCE signal” | “Riadky prikúpenia”, “Prikúpenie tretiny plnej”, “Prikúpenie polovice plnej”, “Pred prikúpením”, “Najviac jedno prikúpenie za mesiac”, “pri držanej akcii zobrazuje signál Kúpiť”, “Nikdy neprikupujte nad limit”, “Signál na zníženie pozície”, “Prikúpenie tretiny plnej pozície” | `/sizing` returns 404. Navigation and sitemap omit it. |
+| Track record tiers, `trackRecord.signalTiers` | “Buy · 1/3”, “Buy · 1/2” | “Kúpiť · 1/3”, “Kúpiť · 1/2” | Score rows show the rule state. Judge rows say “Recorded rule event” or “Zaznamenaná udalosť pravidiel”. |
 
 Public cards never show the stored EUR amount, even when `ADVICE_OUTPUT` is on. The amount belongs to the owner's private workflow under ADR-001.
 
@@ -39,8 +39,8 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | `en.trackRecord.hitRate` | Visible | 20-trading-day SPY beat rate: {rate} across {n} measured buy signals. |
 | `en.trackRecord.smallSample` | Visible | {n} buy signals, too few to conclude. |
 | `en.trackRecord.signalTiers.STARTER` | Hidden | Starter |
-| `en.trackRecord.signalTiers.ADD_THIRD` | Hidden | Add 1/3 |
-| `en.trackRecord.signalTiers.ADD_HALF` | Hidden | Add 1/2 |
+| `en.trackRecord.signalTiers.ADD_THIRD` | Hidden | Buy · 1/3 |
+| `en.trackRecord.signalTiers.ADD_HALF` | Hidden | Buy · 1/2 |
 | `en.portfolio.liveChartNote` | Visible | Both lines start at zero on the first date. The portfolio line chains daily returns net of deposits (time-weighted return). SPY uses the last close on or before each date. |
 | `en.portfolio.twrSince` | Visible | Time-weighted return since start |
 | `en.portfolio.kpiCurrent` | Visible | Return since start |
@@ -50,14 +50,14 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | `en.errors.notFoundBody` | Visible | The address may be mistyped, or the ticker is not in the sample universe. |
 | `en.errors.notFoundBodyLive` | Visible | The address may be mistyped, or the ticker is not in the screening universe. |
 | `en.ideas.tiers.STARTER` | Hidden | Starter, about 1/3 of a full position |
-| `en.ideas.tiers.ADD_THIRD` | Hidden | Add about 1/3 of a full position |
-| `en.ideas.tiers.ADD_HALF` | Hidden | Add about 1/2 of a full position |
+| `en.ideas.tiers.ADD_THIRD` | Hidden | About 1/3 of a full position |
+| `en.ideas.tiers.ADD_HALF` | Hidden | About 1/2 of a full position |
 | `en.ideas.tiersShort.STARTER` | Hidden | Starter |
-| `en.ideas.tiersShort.ADD_THIRD` | Hidden | Add 1/3 |
-| `en.ideas.tiersShort.ADD_HALF` | Hidden | Add 1/2 |
-| `en.ideas.actions.START_POSITION` | Hidden | Start position |
-| `en.ideas.actions.ADD` | Hidden | Add |
-| `en.ideas.actions.HIGH_CONVICTION_ADD` | Hidden | High-conviction add |
+| `en.ideas.tiersShort.ADD_THIRD` | Hidden | 1/3 |
+| `en.ideas.tiersShort.ADD_HALF` | Hidden | 1/2 |
+| `en.ideas.actions.START_POSITION` | Hidden | Buy |
+| `en.ideas.actions.ADD` | Hidden | Buy |
+| `en.ideas.actions.HIGH_CONVICTION_ADD` | Hidden | Buy |
 | `en.ideas.actions.REDUCE` | Hidden | Reduce |
 | `en.ideas.trigger` | Hidden | Add or upgrade trigger |
 | `en.sizing.matrixNote` | Hidden | The table uses 10% to 30% cash. Percentages refer to the total portfolio, not the cash balance. Add rows show an increase to an existing position. |
@@ -65,7 +65,7 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | `en.sizing.addThird` | Hidden | Add one third of full |
 | `en.sizing.addHalf` | Hidden | Add one half of full |
 | `en.sizing.addTitle` | Hidden | Before an add |
-| `en.sizing.addRule` | Hidden | At most one add per month, and only on an ADD signal. Leave room below the cap; if price drift has already put the name at or above it, wait. Never add past the cap. |
+| `en.sizing.addRule` | Hidden | At most one add per month, and only when a Buy signal is shown for a stock already held. Leave room below the cap; if price drift has already put the name at or above it, wait. Never add past the cap. |
 | `en.sizing.reduceRule` | Hidden | A REDUCE signal points back toward the standard size or the cap. It does not set a transaction amount. |
 | `en.sizing.example` | Hidden | For an illustrative EUR 20,000 portfolio with 20% cash, a STARTER tier is 2% of the total portfolio, or EUR 400. The per-name cap is 8%, or EUR 1,600. An ADD_THIRD tier is another 2 percentage points before checking the current holding against that cap. |
 | `en.ownerAllocation.reserve` | Owner | Held for adds |
@@ -89,24 +89,25 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | `sk.company.inputs.insiderOrInstitutionalAccumulation` | Visible | Nákupy insiderov alebo inštitúcií |
 | `sk.trackRecord.hitRate` | Visible | Podiel nákupných signálov, ktoré za 20 obchodných dní prekonali SPY: {rate} z {n} vyhodnotených. |
 | `sk.trackRecord.smallSample` | Visible | Počet nákupných signálov: {n}. Vzorka je príliš malá na záver. |
-| `sk.trackRecord.signalTiers.ADD_THIRD` | Hidden | Prikúpiť 1/3 |
-| `sk.trackRecord.signalTiers.ADD_HALF` | Hidden | Prikúpiť 1/2 |
+| `sk.trackRecord.signalTiers.ADD_THIRD` | Hidden | Kúpiť · 1/3 |
+| `sk.trackRecord.signalTiers.ADD_HALF` | Hidden | Kúpiť · 1/2 |
 | `sk.portfolio.heldNoSignal` | Visible | V portfóliu, bez signálu na ďalší nákup |
 | `sk.methodology.scoreBody` | Visible | Deväť hlavných pravidiel používa údaje zbierané aspoň štvrťročne. Percento je podiel splnených bodov z bodov hlavných pravidiel s údajmi. Hlavné pravidlo bez údajov sa vynechá a stránka uvádza, koľko hlavných pravidiel má údaje. Príležitostné zistenia o katalyzátoroch sa zobrazujú osobitne ako bonus a nemenia percento ani zobrazený stupeň. |
-| `sk.methodology.rejectionBody` | Visible | Tieto pravidlá majú prednosť pred súčtom a presunú ticker do stavu Kritériá porušené: klesajúce tržby, zisk pod odhadom spolu so zníženým výhľadom, cena pod MA200, MA50 pod MA200 a príznak firmy bez tržieb alebo meme pumpy. |
-| `sk.ideas.tiers.ADD_THIRD` | Hidden | Prikúpiť asi 1/3 plnej pozície |
-| `sk.ideas.tiers.ADD_HALF` | Hidden | Prikúpiť asi 1/2 plnej pozície |
-| `sk.ideas.tiersShort.ADD_THIRD` | Hidden | Prikúpiť 1/3 |
-| `sk.ideas.tiersShort.ADD_HALF` | Hidden | Prikúpiť 1/2 |
-| `sk.ideas.actions.ADD` | Hidden | Prikúpiť |
-| `sk.ideas.actions.HIGH_CONVICTION_ADD` | Hidden | Výrazne prikúpiť |
+| `sk.methodology.rejectionBody` | Visible | Klesajúce tržby, zisk pod odhadom spolu so zníženým výhľadom a príznak firmy bez tržieb alebo meme pumpy majú prednosť pred súčtom. Cena pod MA200 alebo MA50 pod MA200 vylučuje iba spolu s poškodenými fundamentmi vrátane zmeny príbehu firmy. |
+| `sk.ideas.tiers.ADD_THIRD` | Hidden | Asi 1/3 plnej pozície |
+| `sk.ideas.tiers.ADD_HALF` | Hidden | Asi 1/2 plnej pozície |
+| `sk.ideas.tiersShort.ADD_THIRD` | Hidden | 1/3 |
+| `sk.ideas.tiersShort.ADD_HALF` | Hidden | 1/2 |
+| `sk.ideas.actions.START_POSITION` | Hidden | Kúpiť |
+| `sk.ideas.actions.ADD` | Hidden | Kúpiť |
+| `sk.ideas.actions.HIGH_CONVICTION_ADD` | Hidden | Kúpiť |
 | `sk.ideas.actions.REDUCE` | Hidden | Znížiť |
 | `sk.ideas.downgraded` | Hidden | Znížené z {action} |
 | `sk.sizing.matrixNote` | Hidden | Tabuľka počíta s 10 až 30 % hotovosti. Percentá sa vzťahujú na celé portfólio, nie na hotovosť. Riadky prikúpenia znamenajú zvýšenie existujúcej pozície. |
 | `sk.sizing.addThird` | Hidden | Prikúpenie tretiny plnej |
 | `sk.sizing.addHalf` | Hidden | Prikúpenie polovice plnej |
 | `sk.sizing.addTitle` | Hidden | Pred prikúpením |
-| `sk.sizing.addRule` | Hidden | Najviac jedno prikúpenie za mesiac a len pri signáli Prikúpiť. Nechajte rezervu pod limitom. Ak rast ceny už dostal pozíciu na limit alebo nad neho, počkajte. Nikdy neprikupujte nad limit. |
+| `sk.sizing.addRule` | Hidden | Najviac jedno prikúpenie za mesiac a len vtedy, keď sa pri držanej akcii zobrazuje signál Kúpiť. Nechajte rezervu pod limitom. Ak rast ceny už dostal pozíciu na limit alebo nad neho, počkajte. Nikdy neprikupujte nad limit. |
 | `sk.sizing.reduceRule` | Hidden | Signál na zníženie pozície ukazuje späť k štandardnej veľkosti alebo k limitu. Neurčuje sumu transakcie. |
 | `sk.sizing.example` | Hidden | Pri ilustračnom portfóliu 20 000 EUR s 20 % hotovosti tvorí úvodná pozícia 2 % celého portfólia, teda 400 EUR. Limit na jednu firmu je 8 %, teda 1 600 EUR. Prikúpenie tretiny plnej pozície pridáva ďalšie 2 percentuálne body, až po kontrole existujúcej pozície voči limitu. |
 | `sk.ownerAllocation.reserve` | Owner | Rezerva na prikúpenie |

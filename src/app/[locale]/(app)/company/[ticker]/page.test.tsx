@@ -6,6 +6,8 @@ const scores = vi.fn();
 const idea = vi.fn();
 const review = vi.fn();
 const portfolio = vi.fn();
+const heldSignals = vi.fn(async () => [] as { symbol: string; action: string; reasons: string[] }[]);
+vi.mock("@/data/held-signals", () => ({ currentHeldSignals: () => heldSignals() }));
 const history = vi.fn();
 const viewHeader = vi.fn<() => string | null>(() => null);
 // Admin is the owner only, so these tests render as the owner; viewHeader feeds the ?view=free preview header.
@@ -26,7 +28,7 @@ import { instruments } from "@/data/fixtures";
 import { scoredUniverse } from "@/data/scored";
 import { sampleIdeas } from "@/ideas/fixtures";
 
-afterEach(() => { viewHeader.mockReset(); viewHeader.mockReturnValue(null); shares.mockReset(); shares.mockResolvedValue([]); history.mockReset(); history.mockResolvedValue([]); universe.mockReset(); scores.mockReset(); idea.mockReset(); review.mockReset(); review.mockResolvedValue(null); portfolio.mockReset(); portfolio.mockResolvedValue(null); if (originalAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = originalAdvice; });
+afterEach(() => { heldSignals.mockReset(); heldSignals.mockResolvedValue([]); viewHeader.mockReset(); viewHeader.mockReturnValue(null); shares.mockReset(); shares.mockResolvedValue([]); history.mockReset(); history.mockResolvedValue([]); universe.mockReset(); scores.mockReset(); idea.mockReset(); review.mockReset(); review.mockResolvedValue(null); portfolio.mockReset(); portfolio.mockResolvedValue(null); if (originalAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = originalAdvice; });
 const props = (ticker: string, locale = "en") => ({ params: Promise.resolve({ locale, ticker }) });
 const dbInstrument = { ticker: "ZZZZ", name: "Zed Corp", sector: "Cloud & SaaS", tier: null, source: "guide" as const };
 
@@ -198,10 +200,37 @@ describe("company page", () => {
     idea.mockResolvedValue(null);
     portfolio.mockResolvedValue({ weights: [{ symbol: row.instrument.ticker, weightPercent: 12 }] });
     const html = renderToStaticMarkup(await Company(props(row.instrument.ticker, "sk")));
-    expect(html).toContain("V portfóliu, bez signálu na ďalší nákup");
+    expect(html).toContain("V portfóliu");
+    expect(html).toContain("bez signálu na ďalší nákup");
     expect(html).not.toContain("12 %");
     portfolio.mockResolvedValue(null);
     expect(renderToStaticMarkup(await Company(props(row.instrument.ticker, "sk")))).not.toContain("V portfóliu");
+  });
+
+  it.each(["Setup met (>=18)", "Watch"] as const)("keeps the plain held badge in %s without a stored idea", async (state) => {
+    const [row] = await scoredUniverse();
+    universe.mockResolvedValue([row.instrument]);
+    scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state } }], sample: false, lastUpdated: row.result.asOf, stale: false });
+    idea.mockResolvedValue(null);
+    portfolio.mockResolvedValue({ weights: [{ symbol: row.instrument.ticker, weightPercent: 12 }] });
+    const html = renderToStaticMarkup(await Company(props(row.instrument.ticker)));
+    expect(html).toContain('class="tag">In portfolio</span>');
+    expect(html).not.toContain("no signal for another purchase");
+  });
+
+  it.each(["on", "off"])("uses the current held drawdown Buy without a stored idea with advice %s", async (advice) => {
+    process.env.ADVICE_OUTPUT = advice;
+    const [row] = await scoredUniverse();
+    universe.mockResolvedValue([row.instrument]);
+    scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state: "Ignore", total: 5 } }], sample: false, lastUpdated: row.result.asOf, stale: false });
+    idea.mockResolvedValue(null);
+    heldSignals.mockResolvedValue([{ symbol: row.instrument.ticker, action: "ADD", reasons: ["Drawdown entry: 252-session drop"] }]);
+    portfolio.mockResolvedValue({ weights: [{ symbol: row.instrument.ticker, weightPercent: 12 }] });
+    const html = renderToStaticMarkup(await Company(props(row.instrument.ticker)));
+    expect(html).toContain('class="tag">In portfolio</span>');
+    expect(html).toContain("Conditions met");
+    expect(html).not.toContain("no signal for another purchase");
+    expect(html).toContain('data-state="setup" aria-labelledby="status-title"');
   });
 
   describe("status header", () => {
@@ -324,6 +353,29 @@ describe("company page", () => {
   describe("latest idea card", () => {
     const [add, watch] = sampleIdeas;
     const withIdea = (i: typeof add, extra = {}) => ({ idea: { ...i, ...extra }, sample: false });
+    it("shows conditions met by a drawdown Buy even when the point score is Ignore", async () => {
+      process.env.ADVICE_OUTPUT = "on";
+      const [row] = await scoredUniverse();
+      universe.mockResolvedValue([row.instrument]);
+      scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state: "Ignore", total: 5 } }], sample: false, lastUpdated: row.result.asOf, stale: false });
+      idea.mockResolvedValue({ ...withIdea(add), drawdownEntry: true });
+      const html = renderToStaticMarkup(await Company(props(row.instrument.ticker)));
+      expect(html).toContain("Conditions met");
+      expect(html).not.toContain('>Ignore</');
+      expect(html).toContain('data-state="setup" aria-labelledby="status-title"');
+      expect(html).toContain("Drawdown entry:");
+    });
+    it.each(["en", "sk"])("shows the holding badge beside a Buy signal (%s)", async (locale) => {
+      process.env.ADVICE_OUTPUT = "on";
+      const [row] = await scoredUniverse();
+      universe.mockResolvedValue([row.instrument]);
+      scores.mockResolvedValue({ rows: [row], sample: false, lastUpdated: row.result.asOf, stale: false });
+      idea.mockResolvedValue(withIdea(add));
+      portfolio.mockResolvedValue({ weights: [{ symbol: row.instrument.ticker, weightPercent: 10 }] });
+      const html = renderToStaticMarkup(await Company(props(row.instrument.ticker, locale)));
+      expect(html).toContain(locale === "en" ? "Buy" : "Kúpiť");
+      expect(html).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
+    });
     it.each(["en", "sk"])("shows only rule state and evidence when advice is off in %s", async (locale) => {
       const html = await render({ sample: false, locale, idea: withIdea(add), advice: false });
       expect(html).toContain(locale === "en" ? "Evidence" : "Dôkazy");
@@ -344,7 +396,7 @@ describe("company page", () => {
     });
     it("shows START_POSITION with only the evidence links stored in the idea", async () => {
       const html = await render({ sample: false, idea: withIdea(add, { action: "START_POSITION" }) });
-      expect(html).toContain("Start position");
+      expect(html).toContain("Buy");
       expect(html).toContain('href="https://example.com/nvda-release"');
       expect(html.match(/href="https:\/\/example\.com/g)).toHaveLength(2);
     });
@@ -355,7 +407,7 @@ describe("company page", () => {
     });
     it("shows no EUR amount in public action output", async () => {
       const html = await render({ sample: false, idea: withIdea(add) });
-      expect(html).toContain("NVDA - Add 1/3");
+      expect(html).toContain("NVDA - Buy - 1/3");
       expect(html).not.toMatch(/EUR|€|Amount now/);
     });
     it("renders in Slovak", async () => {

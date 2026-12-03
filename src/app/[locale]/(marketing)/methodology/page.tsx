@@ -51,6 +51,7 @@ async function Methodology({ params }: LocaleParams) {
     { id: "states", label: m.status.legendTitle },
     { id: "profiles", label: profileCopy[locale].methodTitle },
     { id: "rejection", label: m.methodology.rejectionTitle },
+    { id: "drawdown", label: m.methodology.drawdownTitle },
     { id: "worked", label: m.methodology.workedTitle },
     { id: "source-labels", label: m.sources.legendTitle },
     { id: "limits", label: m.methodology.limitsTitle },
@@ -146,6 +147,16 @@ async function Methodology({ params }: LocaleParams) {
         <RecordCard id="rejection" title={m.methodology.rejectionTitle}>
           <p className="prose">{m.methodology.rejectionBody}</p>
           <p className="prose">{m.methodology.historyBody}</p>
+        </RecordCard>
+        <RecordCard id="drawdown" title={m.methodology.drawdownTitle}>
+          <p className="prose">{m.methodology.drawdownBody}</p>
+          <p className="prose">{m.methodology.drawdownSources}</p>
+          <ul className="prose">
+            <li><a href="https://www.bauer.uh.edu/tgeorge/papers/gh4-paper.pdf">George and Hwang, The 52-Week High and Momentum Investing</a></li>
+            <li><a href="https://kentdaniel.net/papers/published/jfe_16.pdf">Daniel and Moskowitz, Momentum Crashes</a></li>
+            <li><a href="https://conference.nber.org/confer/2013/APf13/Frazzini_Pedersen_Asness.pdf">Asness, Frazzini and Pedersen, Quality Minus Junk</a></li>
+            <li><a href="https://www.philadelphiafed.org/-/media/frbp/assets/working-papers/2021/wp21-07.pdf">Meursault and colleagues, PEAD.txt</a></li>
+          </ul>
         </RecordCard>
 
         <RecordCard id="worked" title={m.methodology.workedTitle} lede={m.methodology.workedBody}>

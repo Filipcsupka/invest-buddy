@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AppPageHead, HeadDisclosure, appPageClass } from "@/components/app-page-head";
 import { getHeatmapMessages } from "@/i18n/heatmap-messages";
 import { SCORE_STRIP_LIMIT } from "@/components/score-strip";
-import { byScore, toRow } from "@/components/view-model";
+import { byScore, toRow, withCurrentSignal } from "@/components/view-model";
 import { latestPortfolio, latestScoreSummaries, portfolioIndexedSeries } from "@/data/store";
 import { latestStateChanges } from "@/data/state-changes";
 import { latestEtfBandChanges } from "@/data/etf-state-changes";
@@ -20,6 +20,8 @@ import { PortfolioOverview, fixtureSeries } from "@/components/dashboard/portfol
 import { StocksOverview } from "@/components/dashboard/stocks-overview";
 import { EtfOverview } from "@/components/dashboard/etf-overview";
 import { PATH_HREF, pathCards } from "@/config/investor-paths";
+import { flags } from "@/config/flags";
+import { currentHeldSignals } from "@/data/held-signals";
 import { fill, formatDate, getMessages, plural, type Locale } from "@/i18n";
 import { pageMetadata } from "@/i18n/metadata";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
@@ -73,6 +75,10 @@ async function Dashboard({ params }: LocaleParams) {
   const [data, { snapshot, indexed }, moved, etf] = await Promise.all([latestScoreSummaries(), portfolio, latestStateChanges(), etfData(viewer)]);
   const rows = data.rows.map((row) => toRow(locale, row)).sort(byScore);
   const session = rows.find((row) => row.date)?.date ?? "";
+  const held = new Set(snapshot?.weights.filter((position) => position.weightPercent > 0).map((position) => position.symbol.toUpperCase()) ?? []);
+  const heldSignals = snapshot && !snapshot.sample && held.size ? await currentHeldSignals(data.lastUpdated ?? session, [...held]) : [];
+  const buy = heldSignals.filter((signal) => ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(signal.action));
+  const broken = heldSignals.filter((signal) => signal.action === "THESIS_BROKEN");
   const h = getHeatmapMessages(locale);
   return <div className={appPageClass}>
     <AppPageHead title={m.dashboard.title} sample={data.sample} sampleText={m.common.sample}
@@ -81,7 +87,12 @@ async function Dashboard({ params }: LocaleParams) {
       actions={<><Link className="button secondary" href={`/${locale}/heatmap`}>{h.navLabel}</Link><Link className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</Link></>} />
     <div className={styles.board}>
       <PortfolioOverview locale={locale} snapshot={snapshot} indexed={indexed} viewer={viewer} />
-      <StocksOverview locale={locale} rows={rows} moved={moved} session={session} />
+      <StocksOverview locale={locale} rows={rows.map((row) => withCurrentSignal(locale, row, heldSignals.find((signal) => signal.symbol === row.ticker)))} moved={moved} session={session} held={held} />
+      {flags().ADVICE_OUTPUT && snapshot && !snapshot.sample && <section className={styles.board} aria-label={m.dashboard.heldSignalsTitle} data-held-signals="">
+        <h2>{m.dashboard.heldSignalsTitle}</h2>
+        <p>{m.dashboard.heldBuy}: {buy.length ? buy.map((signal) => <span key={signal.symbol}><Link href={`/${locale}/company/${signal.symbol}`}>{signal.symbol}</Link> <span className="tag">{m.portfolio.held}</span> </span>) : m.dashboard.heldNone}</p>
+        <p>{m.dashboard.heldBroken}: {broken.length ? broken.map((signal) => <span key={signal.symbol}><Link href={`/${locale}/company/${signal.symbol}`}>{signal.symbol}</Link> </span>) : m.dashboard.heldNone}</p>
+      </section>}
       {etf && <EtfOverview locale={locale} bands={etf.bands} top={etf.top} />}
     </div>
     <HeadDisclosure text={m.common.operatorDisclosure} />

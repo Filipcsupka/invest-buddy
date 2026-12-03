@@ -158,8 +158,6 @@ describe("engine", () => {
       ["Declining revenue", (candidate) => { candidate.fundamentals.revenueDeclining = true; }],
       ["Declining revenue", (candidate) => { candidate.fundamentals.revenueGrowthCurrent = -1; }],
       ["Earnings miss and guidance cut", (candidate) => { candidate.fundamentals.earningsMissAndGuidanceCut = true; }],
-      ["Long-term downtrend: close below MA200", (candidate) => { candidate.bars = candidate.bars.map((bar, i) => { const close = i < 170 ? 200 : 100; return { ...bar, open: close, high: close + 1, low: close - 1, close }; }); }],
-      ["Long-term downtrend: MA50 below MA200", (candidate) => { candidate.bars = candidate.bars.map((bar, i) => { const close = i === 219 ? 220 : i < 170 ? 200 : 100; return { ...bar, open: close, high: close + 1, low: close - 1, close }; }); }],
       ["No revenue or meme-pump flag", (candidate) => { candidate.fundamentals.noRevenue = true; }],
       ["No revenue or meme-pump flag", (candidate) => { candidate.fundamentals.memePump = true; }],
     ];
@@ -171,7 +169,7 @@ describe("engine", () => {
       expect(result.rejectionReasons).toContain(reason);
     }
   });
-  it("never reports a setup when MA50 is below MA200, even with 18+ points", () => {
+  it("keeps a high score with trend damage alone and rejects it with fundamental damage", () => {
     const base = input();
     const bars = base.bars.map((bar, i) => {
       const close = i === 219 ? 220 : i < 170 ? 200 : 100;
@@ -180,8 +178,21 @@ describe("engine", () => {
     });
     const result = score({ ...base, bars, fundamentals: { ...base.fundamentals, revenueGrowthCurrent: 40, revenueGrowthPrior: 20, revenueDeclining: false, epsBeat: true, guidanceRaised: false, earningsMissAndGuidanceCut: false, productCatalyst: true, insiderOrInstitutionalAccumulation: true, noRevenue: false, memePump: false }, macro: { growthSectorRotation: true, dataTailwind: true } });
     expect(result.total).toBeGreaterThanOrEqual(18);
-    expect(result.rejectionReasons).toContain("Long-term downtrend: MA50 below MA200");
-    expect(result.state).toBe("Criteria broken");
+    expect(result.rejectionReasons).not.toContain("Long-term downtrend: MA50 below MA200");
+    expect(result.trendReasons).toContain("Long-term downtrend: MA50 below MA200");
+    expect(result.state).toBe("Setup met (>=18)");
+    const damaged = score({ ...base, bars, fundamentals: { ...base.fundamentals, revenueDeclining: true } });
+    expect(damaged.rejectionReasons).toContain("Long-term downtrend: MA50 below MA200");
+    expect(damaged.state).toBe("Criteria broken");
+  });
+  it("keeps a close below MA200 in the audit without rejecting intact fundamentals", () => {
+    const base = input();
+    const bars = base.bars.map((bar, i) => { const close = i < 170 ? 200 : 100; return { ...bar, open: close, high: close + 1, low: close - 1, close }; });
+    const intact = score({ ...base, bars, fundamentals: { ...base.fundamentals, revenueDeclining: false, revenueGrowthCurrent: 20, earningsMissAndGuidanceCut: false } });
+    expect(intact.trendReasons).toContain("Long-term downtrend: close below MA200");
+    expect(intact.rejectionReasons).not.toContain("Long-term downtrend: close below MA200");
+    const damaged = score({ ...base, bars, fundamentals: { ...base.fundamentals, narrativeChanged: true } });
+    expect(damaged.rejectionReasons).toContain("Long-term downtrend: close below MA200");
   });
   it("does not score short or invalid inputs", () => {
     const base = input();
@@ -228,7 +239,7 @@ describe("engine", () => {
       {
         "fundamentals": 7,
         "macro": 3,
-        "state": "Criteria broken",
+        "state": "Wait",
         "technical": 2,
         "total": 12,
       }

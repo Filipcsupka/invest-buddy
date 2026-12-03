@@ -7,7 +7,7 @@ import type { AlertState, Fundamentals, Macro, OHLCV, RuleHit, ScoreInputs, Scor
  * 2026-10-11.1 (EN45): states use the share of evidenced points and the coverage guard (src/engine/relative.ts).
  * 2026-10-11.2 (EN45): a rule built from two inputs is unknown when no input is true and one has no data; planned fields count as no data.
  */
-export const SCORE_RULES_VERSION = "2026-10-11.2";
+export const SCORE_RULES_VERSION = "2026-12-02.1";
 
 /** Points per rule (Guide section 6, 25 in total). Listed so the rules config hash covers them. */
 export const SCORE_WEIGHTS = {
@@ -76,6 +76,7 @@ function validate(bars: OHLCV[], fundamentals: Fundamentals, macro: Macro): stri
     fundamentals.earningsMissAndGuidanceCut, fundamentals.productCatalyst,
     fundamentals.insiderOrInstitutionalAccumulation, fundamentals.noRevenue, fundamentals.memePump,
   ].every(boolean)) reasons.push("Invalid fundamentals");
+  if (fundamentals && fundamentals.narrativeChanged !== undefined && !boolean(fundamentals.narrativeChanged)) reasons.push("Invalid fundamentals");
   if (!macro || ![macro.growthSectorRotation, macro.dataTailwind].every(boolean)) reasons.push("Invalid macro inputs");
   return reasons;
 }
@@ -125,15 +126,19 @@ export function score(input: ScoreInputs, options: ScoreOptions = {}): ScoreResu
   const rejectionReasons = [
     ...(f.revenueDeclining || (f.revenueGrowthCurrent !== null && f.revenueGrowthCurrent < 0) ? ["Declining revenue"] : []),
     ...(f.earningsMissAndGuidanceCut ? ["Earnings miss and guidance cut"] : []),
+    ...((f.revenueDeclining === true || (f.revenueGrowthCurrent !== null && f.revenueGrowthCurrent < 0) || f.earningsMissAndGuidanceCut === true || f.narrativeChanged === true) && indicator.ma200 !== null && indicator.close !== null && indicator.close < indicator.ma200 ? ["Long-term downtrend: close below MA200"] : []),
+    ...((f.revenueDeclining === true || (f.revenueGrowthCurrent !== null && f.revenueGrowthCurrent < 0) || f.earningsMissAndGuidanceCut === true || f.narrativeChanged === true) && indicator.ma50 !== null && indicator.ma200 !== null && indicator.ma50 < indicator.ma200 ? ["Long-term downtrend: MA50 below MA200"] : []),
+    ...(f.noRevenue || f.memePump ? ["No revenue or meme-pump flag"] : []),
+  ];
+  const trendReasons = [
     ...(indicator.ma200 !== null && indicator.close !== null && indicator.close < indicator.ma200 ? ["Long-term downtrend: close below MA200"] : []),
     ...(indicator.ma50 !== null && indicator.ma200 !== null && indicator.ma50 < indicator.ma200 ? ["Long-term downtrend: MA50 below MA200"] : []),
-    ...(f.noRevenue || f.memePump ? ["No revenue or meme-pump flag"] : []),
   ];
   // Relative rule: total against the points with evidence; under 20 evidenced points the best state is Watch.
   const relative = relativeScore(total, evidencedMaxOf(hits));
   const state: AlertState = rejectionReasons.length ? "Criteria broken" : STATE_FOR_BAND[relative.band];
   return {
-    ticker: input.ticker, asOf: bars.at(-1)?.date ?? "", technical, fundamentals, macro, total, state, pullbackInUptrend, invalidReasons, inputs: normalized, ruleHits: hits, rejectionReasons,
+    ticker: input.ticker, asOf: bars.at(-1)?.date ?? "", technical, fundamentals, macro, total, state, pullbackInUptrend, invalidReasons, inputs: normalized, ruleHits: hits, rejectionReasons, trendReasons,
     evidencedMax: relative.evidencedMax, percent: relative.percent, coverage: relative.coverage, incompleteData: relative.incompleteData, ...plannedAudit,
   };
 }

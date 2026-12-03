@@ -1,8 +1,8 @@
 {
  "description": "Built by hand: six names at score 15 to 17 and one at 18 for threshold edges.",
  "asOf": "2026-10-08",
- "signalRulesVersion": "2026-10-14.3",
- "scoreRulesVersion": "2026-10-11.2",
+ "signalRulesVersion": "2026-12-02.1",
+ "scoreRulesVersion": "2026-12-02.1",
  "symbols": [
   {
    "symbol": "EDGE15A",
@@ -580,7 +580,7 @@
      "productCatalyst"
     ],
     "reasons": [
-     "A rejection rule applies: revenue declining, guidance cut or criteria broken."
+     "Fundamental rejection criteria apply."
     ]
    },
    "ruleHits": [
@@ -735,7 +735,8 @@
      "productCatalyst"
     ],
     "reasons": [
-     "Buy conditions are not met."
+     "Long-term trend is broken, while the company fundamentals remain intact.",
+     "A broken trend needs stabilisation and a sector-relative or SPY comparison before Buy."
     ]
    },
    "ruleHits": [
