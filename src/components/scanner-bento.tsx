@@ -3,7 +3,6 @@ import { IconArrowRight } from "@/components/icons";
 import { CountUp } from "@/components/kit/count-up";
 import { StateChip } from "@/components/kit/state-chip";
 import { fill, type Locale } from "@/i18n";
-import { stateOrder } from "@/i18n/rules";
 import type { ScannerState } from "@/app/[locale]/(app)/scanner/filters";
 import { getScannerBentoMessages } from "@/i18n/scanner-bento-messages";
 import styles from "./scanner-bento.module.css";
@@ -16,7 +15,7 @@ export function ScannerBento({ locale, counts, total, labels, href }: {
   href: (state: ScannerState) => string;
 }) {
   const copy = getScannerBentoMessages(locale);
-  const states: ScannerState[] = [stateOrder[0], "drawdown", ...stateOrder.slice(1)];
+  const states: ScannerState[] = ["setup", "drawdown", "watch", "wait", "broken", "insufficient"];
   return <nav className={styles.grid} aria-label={copy.summary}>
     {states.map((state) => {
       const count = counts[state];

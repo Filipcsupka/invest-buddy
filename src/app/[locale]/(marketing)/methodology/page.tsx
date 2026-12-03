@@ -47,6 +47,7 @@ async function Methodology({ params }: LocaleParams) {
   const rp = getRecordPagesMessages(locale).method;
   const cols = getKitMessages(locale).rule.columns;
   const toc = [
+    { id: "decision", label: locale === "sk" ? "Aktuálne rozhodnutie" : "Current verdict" },
     { id: "score", label: m.methodology.scoreTitle },
     { id: "states", label: m.status.legendTitle },
     { id: "profiles", label: profileCopy[locale].methodTitle },
@@ -79,6 +80,11 @@ async function Methodology({ params }: LocaleParams) {
       </KpiRow>
 
       <ReadingLayout locale={locale} toc={toc}>
+        <RecordCard id="decision" title={locale === "sk" ? "Aktuálne rozhodnutie" : "Current verdict"}>
+          <p className="prose">{locale === "sk" ? "Každý ticker má jeden aktuálny záver z deterministického signálu: Kúpiť, Sledovať, Držať, Téza porušená alebo Nedostatok údajov. Kúpiť uvádza cestu Trendové nastavenie alebo Vstup po poklese. Chýbajúce alebo nezhodné údaje skóre a signálu znamenajú Nedostatok údajov. Držať a Téza porušená sa vzťahujú len na držané akcie v porovnávacom portfóliu." : "Each ticker has one current verdict from its deterministic signal: Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names either Trend setup or Drawdown entry. Missing or mismatched score and signal data produce Insufficient data. Hold and Thesis broken apply only to benchmark portfolio holdings."}</p>
+          <p className="prose">{locale === "sk" ? "Trendové nastavenie overuje hodnotenie fundamentov a vstupu, potvrdené polia, podiel 15/25 pre prikúpenie alebo 18/25 a pokrytie 20/25 pre začiatok a trend. Vstup po poklese overuje veľkosť poklesu, porovnanie so sektorom alebo SPY, potvrdené neklesajúce tržby, dve čerstvé pozitívne zistenia a stabilizáciu. Vylučovacie pravidlo má prednosť. Chýbajúca kontrola je Bez údajov, nie Nesplnené." : "Trend setup checks company and entry ratings, confirmed fields, the 15/25 share for an add or the 18/25 share and 20/25 coverage for a start, and trend. Drawdown entry checks drop size, a sector or SPY comparison, confirmed non-declining revenue, two fresh positive findings and stabilisation. A rejection rule takes precedence. A missing check reads No data, not Not met."}</p>
+          <p className="prose">{locale === "sk" ? "Skóre hlavných pravidiel delí získané body doloženými bodmi z deviatich vážených pravidiel. Katalyzátor je samostatný bonus. História ukazuje skóre príručky z 25 a uložený stav skóre. Uložené nápady sú datované udalosti; aktuálny záver pochádza zo súčasného signálu." : "The core rule score divides earned by evidenced points across nine weighted rules. Catalyst is a separate bonus. History shows the Guide score out of 25 and its stored score state. Stored ideas are dated events; the current verdict comes from the current signal."}</p>
+        </RecordCard>
         <RecordCard id="profiles" title={profileCopy[locale].methodTitle}><p>{profileCopy[locale].methodBody}</p></RecordCard>
         <RecordCard id="score" title={m.methodology.scoreTitle} lede={m.methodology.scoreBody} flush>
           <DataTable label={m.methodology.scoreTitle} bounded={false}>

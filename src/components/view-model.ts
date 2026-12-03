@@ -8,6 +8,8 @@ import { fill, formatDate, formatScorePercent, getMessages, type Locale } from "
 import { reasonsFor, sectorLabel, stateKey } from "@/i18n/score-text";
 import { type StateKey } from "@/i18n/rules";
 import type { Signal } from "@/engine/signals";
+import { tickerDecision, type TickerDecision } from "@/engine/ticker-decision";
+import { decisionSentence, verdictLabel, pathLabel } from "@/i18n/ticker-decision";
 
 const BUY_ACTIONS: readonly Signal["action"][] = ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"];
 
@@ -20,6 +22,8 @@ export function withCurrentSignal(locale: Locale, row: ScreenRow, signal?: Signa
 
 /** Everything a table row needs, already localized and serializable for client components. */
 export type ScreenRow = {
+  decision?: TickerDecision;
+  decisionSentence?: string;
   ticker: string;
   name: string;
   sector: string;
@@ -62,7 +66,7 @@ export type ScreenRow = {
  */
 export const displayedState = (result: Pick<ScoreResult, "state" | "ruleHits">): StateKey => displayScore(stateKey(result.state), result.ruleHits ?? []).state;
 
-export function toRow(locale: Locale, { instrument, result }: { instrument: Instrument; result: ScoreResult }): ScreenRow {
+export function toRow(locale: Locale, { instrument, result }: { instrument: Instrument; result: ScoreResult }, signal?: Signal | null, held?: boolean): ScreenRow {
   const m = getMessages(locale);
   const state = stateKey(result.state);
   const scored = state !== "insufficient";
@@ -71,7 +75,13 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
   const display = view.display;
   const label = m.status.labels[display.state];
   const aria = display.state === "insufficient" ? m.status.summaryAriaNone : display.state === "broken" ? m.status.summaryAriaBroken : m.status.summaryAria;
+  const decision = held === undefined ? undefined : tickerDecision(result, signal, held);
+  const verdict = decision ? verdictLabel(locale, decision.verdict, adviceOutput) : label;
+  const verdictPath = decision?.path ? `${verdict} · ${pathLabel(locale, decision.path)}` : verdict;
+  const decisionState = decision?.verdict === "buy" ? "setup" : decision?.verdict === "thesis-broken" ? "broken" : decision?.verdict === "hold" ? "wait" : decision?.verdict === "watch" ? "watch" : decision?.verdict === "insufficient" ? "insufficient" : display.state;
   return {
+    decision,
+    decisionSentence: decision ? decisionSentence(locale, decision) : undefined,
     ticker: instrument.ticker,
     name: instrument.name,
     sector: sectorLabel(locale, instrument.sector),
@@ -87,10 +97,10 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
     fundamentals: result.fundamentals,
     technical: result.technical,
     macro: result.macro,
-    state: display.state,
-    stateLabel: label,
-    drawdownEntry: false,
-    pullbackLabel: display.state === "watch" && result.pullbackInUptrend ? m.states.pullback : null,
+    state: decisionState,
+    stateLabel: verdictPath,
+    drawdownEntry: decision?.path === "drawdown",
+    pullbackLabel: decision ? null : display.state === "watch" && result.pullbackInUptrend ? m.states.pullback : null,
     matched: scored ? result.ruleHits.filter((hit) => hit.matched).map((hit) => hit.id) : null,
     markLabel: scored ? formatScorePercent(locale, display.percent ?? 0) : m.mark.none,
     reasons: reasonsFor(locale, result),

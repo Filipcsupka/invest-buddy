@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // Admin is the owner only (a session user id in OWNER_USER_IDS); AUTH off no longer makes every visitor admin.
 const owner = vi.hoisted(() => ({ on: true, as: null as null | Record<string, unknown> }));
 const current = vi.hoisted(() => ({ live: false, action: "ADD", reason: "Drawdown entry: 252-session drop", ordinarySetup: false }));
-vi.mock("@/data/held-signals", () => ({ currentHeldSignals: async () => [{ symbol: "NVDA", action: current.action, reasons: [current.reason] }] }));
+vi.mock("@/data/held-signals", () => ({ currentSignals: async (_asOf: string, tickers: string[]) => { const rows = await (await import("@/data/scored")).scoredUniverse(); return tickers.map((symbol) => ({ symbol, asOf: rows.find((row) => row.instrument.ticker === symbol)?.result.asOf, action: symbol === "NVDA" && current.live ? current.action : "WATCH", ratings: { company: "Good", entry: "Good", catalyst: "Neutral" }, confirmedFields: ["epsBeat", "revenueDeclining"], ruleHits: symbol === "NVDA" && current.live && current.reason.startsWith("Drawdown entry:") ? ["drawdown-size", "drawdown-relative", "drawdown-fundamentals", "drawdown-stabilised"].map((id) => ({ id, points: 0, matched: true })) : [], reasons: [] })); } }));
 vi.mock("@/data/store", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/data/store")>();
   return { ...real, latestScores: async () => {
@@ -20,14 +20,14 @@ import Scanner, { generateMetadata } from "./page";
 
 afterEach(() => { owner.on = true; owner.as = null; current.live = false; current.action = "ADD"; current.reason = "Drawdown entry: 252-session drop"; current.ordinarySetup = false; });
 
-it.each(["en", "sk"])("shows the restored state tally above stock filters (%s)", async (locale) => {
+it.each(["en", "sk"])("shows the current verdict tally above stock filters (%s)", async (locale) => {
   const oldMode = process.env.DATA_MODE;
   process.env.DATA_MODE = "fixture";
   try {
     const html = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({}) }));
-    expect(html).toContain(locale === "en" ? "Tickers by rule state" : "Tickery podľa stavu pravidiel");
-    expect(html.match(/data-state="(setup|watch|wait|ignore|broken|insufficient)"/g)?.length).toBeGreaterThanOrEqual(6);
-    expect(html.indexOf('aria-label="' + (locale === "en" ? "Tickers by rule state" : "Tickery podľa stavu pravidiel") + '"')).toBeLessThan(html.indexOf('name="state"'));
+    expect(html).toContain(locale === "en" ? "Tickers by current verdict" : "Tickery podľa aktuálneho záveru");
+    expect(html.match(/data-state="(setup|drawdown|watch|wait|broken|insufficient)"/g)?.length).toBeGreaterThanOrEqual(6);
+    expect(html.indexOf('aria-label="' + (locale === "en" ? "Tickers by current verdict" : "Tickery podľa aktuálneho záveru") + '"')).toBeLessThan(html.indexOf('name="state"'));
   } finally {
     if (oldMode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = oldMode;
   }
@@ -48,15 +48,14 @@ describe("scanner route", () => {
       expect(row).toContain('data-state="drawdown"');
       expect(html).toContain('id="scanner-group-drawdown"');
       expect(html).not.toContain('id="scanner-group-setup"');
-      expect(row).toContain("Buy on drawdown");
-      expect(row).not.toContain("Conditions met");
+      expect(row).toContain(advice === "on" ? "Buy · Drawdown entry" : "Conditions met · Drawdown entry");
       expect(row).toContain('class="tag">In portfolio</span>');
       expect(row).not.toContain("no signal for another purchase");
       const setupOnly = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({ q: "NVDA", floor: "off", state: "setup" }) }));
       expect(setupOnly).not.toContain('class="ticker" href="/en/company/NVDA"');
       current.action = "HOLD";
       const withoutBuy = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({ q: "NVDA", floor: "off" }) }));
-      expect(withoutBuy).toContain("In portfolio, no signal for another purchase");
+      expect(withoutBuy).toContain('class="tag">In portfolio</span>');
     } finally {
       if (savedMode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = savedMode;
       if (savedAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = savedAdvice;
@@ -72,10 +71,10 @@ describe("scanner route", () => {
         const ticker = html.indexOf(`class="ticker" href="/${locale}/company/NVDA"`);
         return html.slice(html.lastIndexOf("<tr", ticker), html.indexOf("</tr>", ticker) + 5);
       };
-      expect(await renderRow()).toContain(locale === "en" ? "Buy on drawdown" : "Nákup pri prepade");
+      expect(await renderRow()).toContain(locale === "en" ? "Drawdown entry" : "Vstup po poklese");
       current.reason = "Ordinary score threshold";
       current.ordinarySetup = true;
-      expect(await renderRow()).toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
+      expect(await renderRow()).toContain(locale === "en" ? "Trend setup" : "Trendové nastavenie");
     } finally { if (savedMode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = savedMode; }
   });
   it.each(["en", "sk"])("places the benchmark holding badge beside the stock state (%s)", async (locale) => {
@@ -111,7 +110,7 @@ describe("scanner route", () => {
       const presets = (html: string) => html.match(/<nav class="[^"]*presets[^"]*"[^>]*>[\s\S]*?<\/nav>/)?.[0];
       expect(presets(first)).toBeDefined();
       expect(presets(first)).toBe(presets(second));
-      for (const state of ["setup", "watch", "wait", "ignore", "broken"]) {
+      for (const state of ["setup", "drawdown", "watch", "wait", "broken", "insufficient"]) {
         const count = (html: string) => html.match(new RegExp(`data-state="${state}"[^>]*>.*?kit-count-final">(\\d+)`))?.[1];
         expect(count(first)).toMatch(/^\d+$/);
         expect(count(first)).toBe(count(second));
@@ -212,20 +211,20 @@ describe("scanner route", () => {
     try {
       const markup = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({ q: "NVDA", floor: "off", state: "watch" }) }));
       expect(markup).toContain('href="/en/stocks?q=NVDA&amp;state=watch&amp;floor=off#scanner-group-watch"');
-      expect(markup).toMatch(/aria-label="Show \d+ tickers in Watching"/);
+      expect(markup).toMatch(/aria-label="Show \d+ tickers? in Watch"/);
       expect(markup).toContain('id="scanner-group-watch"');
     } finally {
       if (saved === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = saved;
     }
   });
 
-  it("uses the displayed rule state for summary counts", async () => {
+  it("uses the current verdict for summary counts", async () => {
     const saved = process.env.DATA_MODE;
     process.env.DATA_MODE = "fixture";
     try {
       const markup = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({}) }));
       let groups = 0;
-      for (const state of ["setup", "watch", "wait", "ignore", "broken"]) {
+      for (const state of ["setup", "drawdown", "watch", "wait", "broken", "insufficient"]) {
         const tile = markup.match(new RegExp(`<a[^>]+data-state="${state}"[^>]*>(.*?)</a>`))?.[1];
         const group = markup.match(new RegExp(`id="scanner-group-${state}".*?</summary>`))?.[0];
         expect(tile).toBeDefined();
@@ -240,7 +239,7 @@ describe("scanner route", () => {
     }
   });
 
-  it("shows the streak column and presets with rule counts, and keeps a status on every row, EN and SK", async () => {
+  it("shows the streak column and presets with core coverage, and keeps a verdict on every row, EN and SK", async () => {
     const paywall = process.env.PAYWALL;
     const mode = process.env.DATA_MODE;
     process.env.PAYWALL = "on";
@@ -252,18 +251,16 @@ describe("scanner route", () => {
         expect(out[locale]).toContain(`href="/${locale}/stocks?preset=growth-earnings"`);
         expect(out[locale]).toContain('name="preset" value="trend-volume"');
         expect(out[locale]).toContain('aria-current="true"');
-        expect(out[locale]).toMatch(/\d+ (of|z) 10/);
+        expect(out[locale]).toMatch(/\d+\/9 · \d+\/9/);
         const rowsShown = [...out[locale].matchAll(/<tbody>(.*?)<\/tbody>/g)]
           .flatMap((match) => match[1].split("</tr>").filter((r) => r.includes("data-state=")));
         expect(rowsShown.length).toBeGreaterThan(0);
-        for (const r of rowsShown) expect(r).toMatch(/\d+ (of|z) 10/);
+        for (const r of rowsShown) expect(r).toMatch(/\d+\/9 · \d+\/9/);
       }
-      expect(out.en).toContain("Rules met");
+      expect(out.en).toContain("Core rules · data");
       expect(out.en).toContain("3 rules");
-      expect(out.sk).toContain("Splnené pravidlá");
+      expect(out.sk).toContain("Hlavné pravidlá · údaje");
       expect(out.sk).toContain("3 pravidlá");
-      expect(out.en).toContain("Rules lost this week");
-      expect(out.sk).toContain("Pravidlá stratené za týždeň");
     } finally {
       if (paywall === undefined) delete process.env.PAYWALL; else process.env.PAYWALL = paywall;
       if (mode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = mode;

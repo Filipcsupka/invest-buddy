@@ -58,8 +58,8 @@ it.each(["en", "sk"] as const)("keeps Conditions met for an ordinary Setup and l
   expect(html).toContain(locale === "en" ? "Buy on drawdown" : "Nákup pri prepade");
 });
 
-it.each(["ignore", "broken", "insufficient"] as const)("marks held %s rows without a Buy as having no purchase signal", (state) => {
+it.each(["ignore", "broken", "insufficient"] as const)("keeps held %s as portfolio context", (state) => {
   const html = renderToStaticMarkup(<ScoreStrip locale="en" rows={[{ ...row(1, 20), state }]} held={new Set(["T1"])} />);
-  expect(html).toContain("In portfolio, no signal for another purchase");
+  expect(html).toContain("In portfolio");
   expect(heldWithoutBuy(state, { action: "HOLD" })).toBe(true);
 });

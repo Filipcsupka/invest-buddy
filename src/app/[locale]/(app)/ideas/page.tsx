@@ -14,7 +14,9 @@ import { flags } from "@/config/flags";
 import { ideasCountText } from "@/i18n/tier-lists-messages";
 import { getViewer } from "@/viewer/get-viewer";
 import { getMessages } from "@/i18n";
-import { latestPortfolio } from "@/data/store";
+import { latestPortfolio, latestScores } from "@/data/store";
+import { currentSignals } from "@/data/held-signals";
+import { tickerDecision } from "@/engine/ticker-decision";
 import { pageMetadata } from "@/i18n/metadata";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 
@@ -31,8 +33,11 @@ async function Ideas({ params }: LocaleParams) {
   if (!ideasEnabled() || !flags().ADVICE_OUTPUT) notFound();
   const m = getMessages(locale);
   const viewer = await getViewer();
-  const [data, portfolio] = await Promise.all([latestIdeas(), latestPortfolio()]);
+  const [data, portfolio, scores] = await Promise.all([latestIdeas(), latestPortfolio(), latestScores()]);
   const held = new Set(portfolio?.weights.filter((position) => position.weightPercent > 0).map((position) => position.symbol.toUpperCase()) ?? []);
+  const signals = await currentSignals(scores.lastUpdated ?? scores.rows[0]?.result.asOf ?? "", data.rows.map((idea) => idea.symbol), [...held]);
+  const scoreByTicker = new Map(scores.rows.map((row) => [row.instrument.ticker, row.result]));
+  const signalByTicker = new Map(signals.map((signal) => [signal.symbol, signal]));
   const macroSchedule = await storedMacroEvents(new Date().toISOString().slice(0, 10));
   return (
     <div className="frame page">
@@ -47,7 +52,10 @@ async function Ideas({ params }: LocaleParams) {
         <RecordCard id="ideas-feed" title={m.ideas.listLabel} meta={data.rows.length ? ideasCountText(locale, data.rows.length) : undefined} className="rp-bare">
           {data.rows.length ? (
             <div role="list" aria-label={m.ideas.listLabel} className="rp-ideas">
-              {data.rows.map((idea) => <div role="listitem" key={idea.id}><IdeaCard idea={idea} locale={locale} showAmounts={false} held={held.has(idea.symbol) && ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(idea.action)} /></div>)}
+              {data.rows.map((idea) => {
+                const decision = tickerDecision(scoreByTicker.get(idea.symbol) ?? null, signalByTicker.get(idea.symbol), held.has(idea.symbol));
+                return <div role="listitem" key={idea.id}><IdeaCard idea={idea} locale={locale} showAmounts={false} held={held.has(idea.symbol)} decision={{ ...decision, ticker: idea.symbol }} /></div>;
+              })}
             </div>
           ) : (
             <p className="rp-empty">{m.ideas.empty}</p>

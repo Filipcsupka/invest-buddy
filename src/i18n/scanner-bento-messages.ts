@@ -1,33 +1,33 @@
 import type { Locale } from "./index";
 
 const en = {
-  summary: "Tickers by rule state",
+  summary: "Tickers by current verdict",
   jump: "Show {count} {unit} in {state}",
   tickerOne: "ticker",
   tickerFew: "tickers",
   tickerMany: "tickers",
-  setup: "72% or more; coverage at least 80%",
+  setup: "Trend setup passes",
   drawdown: "Qualified drop with fresh fundamentals and stabilisation",
-  watch: "60–71.9%; or higher with limited coverage",
-  wait: "48–59.9% of covered core points",
-  ignore: "Below 48% of covered core points",
-  broken: "A rejection rule applies",
-  insufficient: "Not enough inputs to score",
+  watch: "No entry path passes",
+  wait: "Held with no new entry path",
+  ignore: "No entry path passes",
+  broken: "A held thesis is broken",
+  insufficient: "No current verdict is available",
 };
 
 const sk: typeof en = {
-  summary: "Tickery podľa stavu pravidiel",
+  summary: "Tickery podľa aktuálneho záveru",
   jump: "Zobraziť {count} {unit} v stave {state}",
   tickerOne: "ticker",
   tickerFew: "tickery",
   tickerMany: "tickerov",
-  setup: "Aspoň 72 %; pokrytie aspoň 80 %",
+  setup: "Trendové nastavenie prešlo",
   drawdown: "Dostatočný pokles, čerstvé fundamenty a stabilizácia",
-  watch: "60 až 71,9 %, alebo viac pri neúplnom pokrytí",
-  wait: "48 až 59,9 % hlavných bodov s údajmi",
-  ignore: "Menej ako 48 % hlavných bodov s údajmi",
-  broken: "Platí vylučovacie pravidlo",
-  insufficient: "Nedostatok vstupných údajov na hodnotenie",
+  watch: "Žiadna vstupná cesta neprešla",
+  wait: "Držaná pozícia bez nového vstupu",
+  ignore: "Žiadna vstupná cesta neprešla",
+  broken: "Téza držanej pozície je porušená",
+  insufficient: "Aktuálny záver nie je dostupný",
 };
 
 export const getScannerBentoMessages = (locale: Locale) => locale === "sk" ? sk : en;

@@ -103,7 +103,7 @@ describe("shortlist visibility", () => {
     for (const locale of ["en", "sk"]) {
       const markup = await scanner(locale);
       const start = markup.indexOf(locale === "en" ? "Highest ranked by the rules" : "Najvyššie podľa pravidiel");
-      const end = markup.indexOf(`aria-label="${locale === "en" ? "Tickers by rule state" : "Tickery podľa stavu pravidiel"}"`, start);
+      const end = markup.indexOf(`aria-label="${locale === "en" ? "Tickers by current verdict" : "Tickery podľa aktuálneho záveru"}"`, start);
       const block = markup.slice(start, end).replace(/<[^>]+>/g, " ");
       expect(block).not.toMatch(/\b(buy|sell|hold|you should|recommend\w*|kúpiť|predať|odporúč\w*)\b/i);
       expect(block).not.toMatch(/EUR|€/);

@@ -2,13 +2,13 @@ import { fill, type Locale } from "./index";
 
 /** Copy for the scanner, insiders and ideas tier segments. Kept apart from messages.ts and tier-messages.ts so parallel branches do not collide. */
 const en = {
-  streakNote: "The rules-met column also shows how many days each ticker has met its rules, and how many rules were gained or lost this week.",
+  streakNote: "The change presets show rules gained or lost this week.",
   changePresetLock: "In the paid tier",
   ideasCount: "{n} ideas are listed.",
 };
 
 const sk: typeof en = {
-  streakNote: "Stĺpec splnených pravidiel ukazuje aj, koľko dní každý ticker spĺňa svoje pravidlá a koľko pravidiel tento týždeň získal alebo stratil.",
+  streakNote: "Filtre zmien ukazujú pravidlá získané alebo stratené tento týždeň.",
   changePresetLock: "V platenej úrovni",
   ideasCount: "Počet nápadov v zozname: {n}.",
 };
