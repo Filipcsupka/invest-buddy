@@ -7,6 +7,12 @@ import { sampleIdeas } from "../ideas/fixtures";
 const alert: AlertChange = { ticker: "NVDA", asOf: "2025-08-09", previousState: "Watch", currentState: "Setup met (>=18)", previousScore: 16, currentScore: 19 };
 
 describe("digest", () => {
+  it("includes the resolved identity in email text", () => {
+    const identity = { ticker: "NVDA", eodhdCode: "NVDA", name: "NVIDIA Corporation", country: "USA", exchange: "US", currency: "USD", isin: "US67066G1040" };
+    const message = buildDigest("reader@example.com", alert.asOf, [alert], "en", { NVDA: identity });
+    expect(message.text).toContain("NVDA · NVIDIA Corporation · US · USD · ISIN US67066G1040");
+    expect(message.text).toContain("Search your broker by ISIN");
+  });
   it("uses rule states and informational wording in English and Slovak", () => {
     const en = buildDigest("reader@example.com", alert.asOf, [alert], "en");
     const sk = buildDigest("reader@example.com", alert.asOf, [alert], "sk");

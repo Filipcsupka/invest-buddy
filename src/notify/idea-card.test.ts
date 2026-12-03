@@ -17,6 +17,12 @@ const skIdea: StoredIdea = { ...nvda, translations: { sk: {
 } } };
 
 describe("formatIdeaCard", () => {
+  it("includes the resolved identity in a Telegram idea card", () => {
+    const identity = { ticker: "NVDA", eodhdCode: "NVDA", name: "NVIDIA Corporation", country: "USA", exchange: "US", currency: "USD", isin: "US67066G1040" };
+    const text = formatIdeaCard({ ...base, identity });
+    expect(text).toContain("NVDA · NVIDIA Corporation · US · USD · ISIN US67066G1040");
+    expect(text).toContain("Search your broker by ISIN");
+  });
   it("renders every section, relative score line and links", () => {
     const text = formatIdeaCard(base);
     expect(text).toContain("🟢 <b>NVDA</b> · Conditions met");

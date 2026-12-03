@@ -24,13 +24,13 @@ describe("webCached", () => {
   it("reads the pool once across separate requests", async () => {
     await instrumentUniverse();
     await instrumentUniverse();
-    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(2);
   });
   it("reads again after a purge", async () => {
     await instrumentUniverse();
     purgeWebCache(["scores"]);
     await instrumentUniverse();
-    expect(query).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(4);
   });
   it("skips the cache in fixture mode", async () => {
     process.env.DATA_MODE = "fixture";

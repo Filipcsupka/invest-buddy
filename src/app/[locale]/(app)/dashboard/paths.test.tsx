@@ -8,7 +8,7 @@ const viewer = vi.fn();
 const changes = vi.fn();
 const etfTop = vi.fn();
 const etfChanges = vi.fn();
-vi.mock("@/data/store", () => ({ latestScoreSummaries: () => scores(), latestScores: () => scores(), latestPortfolio: () => portfolio() }));
+vi.mock("@/data/store", () => ({ latestScoreSummaries: () => scores(), latestScores: () => scores(), latestPortfolio: () => portfolio(), brokerSymbolsForOwner: async () => ({}) }));
 vi.mock("@/data/state-changes", () => ({ latestStateChanges: () => changes() }));
 vi.mock("@/viewer/get-viewer", () => ({ getViewer: () => viewer() }));
 vi.mock("@/data/macro-calendar-store", () => ({ storedMacroEvents: async () => [] }));

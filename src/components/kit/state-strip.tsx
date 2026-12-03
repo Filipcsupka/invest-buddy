@@ -6,9 +6,14 @@ import { IconArrowRight } from "../icons";
 import { IconPause, IconPlay } from "./kit-icons";
 import { StateChip } from "./state-chip";
 import type { KitState } from "./types";
+import type { InstrumentIdentity } from "@/db/instrument-identities";
+import type { Locale } from "@/i18n";
+import { InstrumentIdentityLine } from "../instrument-identity";
 
 export interface StateChange {
   ticker: string;
+  identity?: InstrumentIdentity;
+  locale?: Locale;
   from: KitState | EtfBand;
   to: KitState | EtfBand;
   fromLabel: string;
@@ -69,6 +74,7 @@ export function StateStrip({ label, changes, empty, pauseLabel, playLabel, secon
         <>
           <span className="kit-strip-visual" aria-hidden="true">
             <span className="kit-strip-ticker">{change.ticker}</span>
+            {change.identity && change.locale ? <InstrumentIdentityLine identity={change.identity} locale={change.locale} compact copy={false} /> : null}
             <StripMark value={change.from} label={change.fromLabel} />
             <IconArrowRight className="icon kit-strip-arrow" />
             <StripMark value={change.to} label={change.toLabel} />

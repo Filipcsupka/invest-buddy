@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireStockData } from "@/app/[locale]/(app)/owner/data/access";
 import type { Metadata } from "next";
 import { withPageLog } from "@/app/page-log";
+import { InstrumentIdentityLine } from "@/components/instrument-identity";
 import { flags } from "@/config/flags";
 import { AppPageHead, HeadDisclosure, appPageClass } from "@/components/app-page-head";
 import { AreaChip } from "@/components/kit";
@@ -22,7 +23,7 @@ import { getTierListsMessages } from "@/i18n/tier-lists-messages";
 import { toRow, byScore, type ScreenRow } from "@/components/view-model";
 import { DataStatus } from "@/components/data-status";
 import { currentSignals } from "@/data/held-signals";
-import { latestPortfolio, latestScores } from "@/data/store";
+import { brokerSymbolsForOwner, latestPortfolio, latestScores } from "@/data/store";
 import { publicHorizons } from "@/data/public-horizons";
 import { profileCopy } from "@/i18n/profile-messages";
 import { ruleStreaks, type RuleStreak } from "@/db/rules-streak";
@@ -147,9 +148,14 @@ async function Scanner({ params, searchParams }: Props) {
   // A free viewer gets no streak data, neither in the column nor in the change presets.
   const streaks = viewer.tier === "free" ? {} : streakData;
   const held = new Set(portfolio?.weights.filter((row) => row.weightPercent > 0).map((row) => row.symbol.toUpperCase()) ?? []);
+  const brokerSymbols = viewer.owner ? await brokerSymbolsForOwner() : {};
   const signals = await currentSignals(data.lastUpdated ?? data.rows[0]?.result.asOf ?? "", data.rows.map((row) => row.instrument.ticker), [...held]);
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
-  const screenRow = (row: (typeof data.rows)[number]) => toRow(locale, row, signalBySymbol.get(row.instrument.ticker), held.has(row.instrument.ticker));
+  const screenRow = (row: (typeof data.rows)[number]) => {
+    const brokerSymbol = held.has(row.instrument.ticker) ? brokerSymbols[row.instrument.ticker] : undefined;
+    const instrument = brokerSymbol && row.instrument.identity ? { ...row.instrument, identity: { ...row.instrument.identity, brokerSymbol } } : row.instrument;
+    return toRow(locale, { ...row, instrument }, signalBySymbol.get(row.instrument.ticker), held.has(row.instrument.ticker));
+  };
   const sectors = [...new Set(data.rows.map((row) => row.instrument.sector))].sort((a, b) => a.localeCompare(b, locale));
   const shares = await latestShareCounts(data.rows.map((row) => row.instrument.ticker));
   const floorData = Object.fromEntries(data.rows.map((row) => [row.instrument.ticker, floorMetrics(row.result.inputs?.bars ?? [], shares[row.instrument.ticker])]));
@@ -184,7 +190,7 @@ async function Scanner({ params, searchParams }: Props) {
       meta={<DataStatus locale={locale} lastUpdated={data.lastUpdated} stale={data.stale} />}
       actions={<><Link className="button secondary" href={`/${locale}/heatmap`}>{h.navLabel}</Link><Link className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</Link></>} />
     <HeadDisclosure text={m.common.operatorDisclosure} />
-    {access === "locked" ? <ShortlistLock locale={locale} /> : shortlist ? <ShortlistTopPicks locale={locale} data={shortlist} limit={shortlistTopN()} variant="scanner" /> : null}
+    {access === "locked" ? <ShortlistLock locale={locale} /> : shortlist ? <ShortlistTopPicks locale={locale} data={{ ...shortlist, identities: Object.fromEntries(Object.entries(shortlist.identities ?? {}).map(([ticker, identity]) => [ticker, held.has(ticker) && brokerSymbols[ticker] ? { ...identity, brokerSymbol: brokerSymbols[ticker] } : identity])) }} limit={shortlistTopN()} variant="scanner" /> : null}
     <ScannerBento locale={locale} counts={stateCounts} total={stateBase.length} labels={stateLabels}
       href={(state) => `${filtersHref(locale, { ...filters, state }, filters.floor)}#scanner-group-${state}`} />
     <PresetBar locale={locale} filters={filters} counts={presetCounts} total={data.rows.length} viewer={viewer} />
@@ -214,7 +220,7 @@ async function Scanner({ params, searchParams }: Props) {
           const scoreState = kitState(row.decision?.score.state ?? row.state);
           const stateText = row.pullbackLabel ?? row.stateLabel;
           return <tr key={row.ticker} data-state={groupState(row)}>
-            <th scope="row" className={`col-company ${styles.company}`}><span className={styles.rank} aria-label={`${sc.rank} ${groupOffset + index + 1}`}>{groupOffset + index + 1}</span><span className={styles.who}><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link><span className="company-name">{row.name}{row.collectOnly ? <span className="tag">{m.common.extended}</span> : null}{floorState(floorData[row.ticker]) === "unknown" ? <span className="tag" title={fl.noDataNote}>{fl.noData}</span> : null}</span></span></th>
+            <th scope="row" className={`col-company ${styles.company}`}><span className={styles.rank} aria-label={`${sc.rank} ${groupOffset + index + 1}`}>{groupOffset + index + 1}</span><span className={styles.who}><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link><span className="company-name">{row.name}{row.collectOnly ? <span className="tag">{m.common.extended}</span> : null}{floorState(floorData[row.ticker]) === "unknown" ? <span className="tag" title={fl.noDataNote}>{fl.noData}</span> : null}</span><InstrumentIdentityLine identity={row.identity} locale={locale} compact /></span></th>
             <td className={`col-sector muted ${styles.colSector}`}><span className={styles.mobileLabel}>{m.table.sector}</span>{row.sector}</td>
             <td className={styles.score}>
               <span className={styles.mobileLabel}>{m.table.score}</span>

@@ -71,6 +71,7 @@ async function Methodology({ params }: LocaleParams) {
         meta={<><span className="rp-pill">{m.methodology.versionLine.replace("{version}", RULESET_VERSION).replace("{date}", RULESET_DATE)}</span><Disclaimer text={m.common.disclaimer} /></>}
         actions={<Link className="button secondary" href={`/${locale}/track-record`}>{rp.record}</Link>}
       />
+      <p className="small muted">{locale === "sk" ? "V brokeri hľadaj podľa ISIN uvedeného pri spoločnosti; symbol brokera sa môže líšiť." : "Search your broker by the ISIN shown with each company; broker symbols can differ."}</p>
 
       <KpiRow count={4}>
         <KpiCard featured label={rp.rulesLabel}>{formatNumber(locale, ruleCount)}</KpiCard>

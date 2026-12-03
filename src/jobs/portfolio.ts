@@ -7,6 +7,7 @@ import { flexServiceFromEnv } from "../portfolio/flex";
 import { navPointsFromXml } from "../portfolio/history";
 import { PostgresNavHistoryRepository, type NavHistoryRepository } from "../db/portfolio-history";
 import { normalizeFlex, parseFlexPortfolio } from "../portfolio/model";
+import { matchBrokerPosition } from "../db/instrument-identities";
 
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 export interface BaselineTarget { baseUrl: string; token: string; fetcher?: Fetcher }
@@ -41,6 +42,7 @@ export async function postBaseline(xml: string, target: BaselineTarget, today?: 
     asOf: eur.asOf, source: "flex", currency: "EUR", cashEur: eur.cashEur,
     monthlyContributionEur: stored?.monthlyContributionEur ?? null,
     positions: eur.positions,
+    brokerIdentities: eur.brokerIdentities,
     trades: eur.trades,
     tradeFromDate: eur.fromDate,
   });
@@ -48,12 +50,18 @@ export async function postBaseline(xml: string, target: BaselineTarget, today?: 
   return { status: response.ok ? "posted" : "rejected", positions: eur.positions.length, skipped: eur.warnings.skippedPositions };
 }
 
-export async function runPortfolio(repository: PortfolioRepository, delayTradingDays = 1, target?: BaselineTarget, log: (line: string) => void = (line) => process.stdout.write(`${line}\n`), history?: NavHistoryRepository) {
+export async function runPortfolio(repository: PortfolioRepository, delayTradingDays = 1, target?: BaselineTarget, log: (line: string) => void = (line) => process.stdout.write(`${line}\n`), history?: NavHistoryRepository, identityPool?: Pick<pg.Pool, "query">) {
   const xml = await flexServiceFromEnv().statement();
   let failed = false;
   let positions = 0, navPoints = 0, skippedPositions = 0;
   try {
     const snapshot = await normalizeFlex(xml, fixtureProvider, delayTradingDays);
+    if (identityPool) {
+      const brokerIdentities = parseFlexPortfolio(xml).brokerIdentities;
+      const mapped = new Map<string, string>();
+      for (const identity of brokerIdentities) mapped.set(identity.symbol, await matchBrokerPosition(identityPool, identity.isin ?? null, identity.symbol));
+      snapshot.weights = snapshot.weights.map((weight) => ({ ...weight, symbol: mapped.get(weight.symbol) ?? weight.symbol }));
+    }
     await repository.save(snapshot);
     positions = snapshot.weights.length;
     log(`snapshot stored positions=${snapshot.weights.length}`);
@@ -86,7 +94,7 @@ async function main() {
   const baseUrl = process.env.INGEST_BASE_URL;
   const pool = new pg.Pool({ connectionString: url });
   try {
-    return await runPortfolio(new PostgresPortfolioRepository(pool), delay, token && baseUrl ? { baseUrl, token } : undefined, undefined, new PostgresNavHistoryRepository(pool));
+    return await runPortfolio(new PostgresPortfolioRepository(pool), delay, token && baseUrl ? { baseUrl, token } : undefined, undefined, new PostgresNavHistoryRepository(pool), pool);
   } finally { await pool.end(); }
 }
 

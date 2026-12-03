@@ -14,7 +14,7 @@ import { flags } from "@/config/flags";
 import { ideasCountText } from "@/i18n/tier-lists-messages";
 import { getViewer } from "@/viewer/get-viewer";
 import { getMessages } from "@/i18n";
-import { latestPortfolio, latestScores } from "@/data/store";
+import { brokerSymbolsForOwner, latestPortfolio, latestScores } from "@/data/store";
 import { currentSignals } from "@/data/held-signals";
 import { tickerDecision } from "@/engine/ticker-decision";
 import { pageMetadata } from "@/i18n/metadata";
@@ -35,8 +35,10 @@ async function Ideas({ params }: LocaleParams) {
   const viewer = await getViewer();
   const [data, portfolio, scores] = await Promise.all([latestIdeas(), latestPortfolio(), latestScores()]);
   const held = new Set(portfolio?.weights.filter((position) => position.weightPercent > 0).map((position) => position.symbol.toUpperCase()) ?? []);
+  const brokerSymbols = viewer.owner ? await brokerSymbolsForOwner() : {};
   const signals = await currentSignals(scores.lastUpdated ?? scores.rows[0]?.result.asOf ?? "", data.rows.map((idea) => idea.symbol), [...held]);
   const scoreByTicker = new Map(scores.rows.map((row) => [row.instrument.ticker, row.result]));
+  const identityByTicker = new Map(scores.rows.map((row) => [row.instrument.ticker, row.instrument.identity]));
   const signalByTicker = new Map(signals.map((signal) => [signal.symbol, signal]));
   const macroSchedule = await storedMacroEvents(new Date().toISOString().slice(0, 10));
   return (
@@ -54,7 +56,9 @@ async function Ideas({ params }: LocaleParams) {
             <div role="list" aria-label={m.ideas.listLabel} className="rp-ideas">
               {data.rows.map((idea) => {
                 const decision = tickerDecision(scoreByTicker.get(idea.symbol) ?? null, signalByTicker.get(idea.symbol), held.has(idea.symbol));
-                return <div role="listitem" key={idea.id}><IdeaCard idea={idea} locale={locale} showAmounts={false} held={held.has(idea.symbol)} decision={{ ...decision, ticker: idea.symbol }} /></div>;
+                const identity = identityByTicker.get(idea.symbol);
+                const brokerSymbol = held.has(idea.symbol) ? brokerSymbols[idea.symbol] : undefined;
+                return <div role="listitem" key={idea.id}><IdeaCard idea={idea} locale={locale} showAmounts={false} held={held.has(idea.symbol)} decision={{ ...decision, ticker: idea.symbol }} identity={identity && brokerSymbol ? { ...identity, brokerSymbol } : identity} /></div>;
               })}
             </div>
           ) : (

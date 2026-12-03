@@ -5,7 +5,7 @@ import { AppPageHead, HeadDisclosure, appPageClass } from "@/components/app-page
 import { getHeatmapMessages } from "@/i18n/heatmap-messages";
 import { SCORE_STRIP_LIMIT } from "@/components/score-strip";
 import { byScore, toRow } from "@/components/view-model";
-import { latestPortfolio, latestScoreSummaries, portfolioIndexedSeries } from "@/data/store";
+import { brokerSymbolsForOwner, latestPortfolio, latestScoreSummaries, portfolioIndexedSeries } from "@/data/store";
 import { latestStateChanges } from "@/data/state-changes";
 import { latestEtfBandChanges } from "@/data/etf-state-changes";
 import { etfTopRated } from "@/db/etf-catalog";
@@ -75,8 +75,13 @@ async function Dashboard({ params }: LocaleParams) {
   const [data, { snapshot, indexed }, moved, etf] = await Promise.all([latestScoreSummaries(), portfolio, latestStateChanges(), etfData(viewer)]);
   const session = data.lastUpdated ?? data.rows[0]?.result.asOf ?? "";
   const held = new Set(snapshot?.weights.filter((position) => position.weightPercent > 0).map((position) => position.symbol.toUpperCase()) ?? []);
+  const brokerSymbols = viewer.owner ? await brokerSymbolsForOwner() : {};
   const signals = await currentSignals(session, data.rows.map((row) => row.instrument.ticker), [...held]);
-  const rows = data.rows.map((row) => toRow(locale, row, signals.find((signal) => signal.symbol === row.instrument.ticker), held.has(row.instrument.ticker))).sort(byScore);
+  const rows = data.rows.map((row) => {
+    const brokerSymbol = held.has(row.instrument.ticker) ? brokerSymbols[row.instrument.ticker] : undefined;
+    const instrument = brokerSymbol && row.instrument.identity ? { ...row.instrument, identity: { ...row.instrument.identity, brokerSymbol } } : row.instrument;
+    return toRow(locale, { ...row, instrument }, signals.find((signal) => signal.symbol === row.instrument.ticker), held.has(row.instrument.ticker));
+  }).sort(byScore);
   const heldSignals = signals.filter((signal) => held.has(signal.symbol));
   const buy = heldSignals.filter((signal) => ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(signal.action));
   const broken = heldSignals.filter((signal) => signal.action === "THESIS_BROKEN");

@@ -1,8 +1,10 @@
 /** Telegram HTML weekly summary: counts per band, green and blue tickers, movers since last week. EN and SK. */
 import { ALERT_TEXT, BAND_EMOJI, bandLabel, bandOf, escapeHtml, sliderPosition, type AlertLocale, type Band, type StateName } from "./format";
+import { identityText, type InstrumentIdentity } from "../db/instrument-identities";
 
 export interface WeeklyRow {
   ticker: string;
+  identity?: InstrumentIdentity;
   state: StateName;
   points: number | null;
   /** State and points one week earlier. Null when the ticker had no rating then. */
@@ -112,15 +114,16 @@ export function formatWeekly(input: WeeklyInput): string {
       const tickers = rows.filter((row) => bandOf(row.state) === band);
       lines.push("", `${BAND_EMOJI[band]} <b>${escapeHtml(bandLabel(locale, band, adviceOutput))}</b>`);
       if (!tickers.length) lines.push(escapeHtml(text.none));
-      for (const group of chunk(tickers, PER_LINE)) lines.push(group.map((row) => `${companyLink(site, locale, row.ticker)} (${row.points ?? escapeHtml(ALERT_TEXT[locale].noData)})`).join(" · "));
+      for (const group of chunk(tickers, PER_LINE)) lines.push(group.map((row) => `${companyLink(site, locale, row.ticker)} (${row.points ?? escapeHtml(ALERT_TEXT[locale].noData)})${row.identity ? ` · ${escapeHtml(identityText(row.identity, locale))}` : ""}`).join(" · "));
     }
     const { up, down } = weeklyMovers(rows);
     for (const [title, list, arrow] of [[text.up, up, "⬆️"], [text.down, down, "⬇️"]] as const) {
       lines.push("", `${arrow} <b>${escapeHtml(title)}</b>`);
       if (!list.length) lines.push(escapeHtml(text.none));
-      for (const row of list) lines.push(`${companyLink(site, locale, row.ticker)} ${BAND_EMOJI[bandOf(row.previous!.state)]} → ${BAND_EMOJI[bandOf(row.state)]}`);
+      for (const row of list) lines.push(`${companyLink(site, locale, row.ticker)} ${BAND_EMOJI[bandOf(row.previous!.state)]} → ${BAND_EMOJI[bandOf(row.state)]}${row.identity ? ` · ${escapeHtml(identityText(row.identity, locale))}` : ""}`);
     }
   }
+  if (rows.some((row) => row.identity?.isin)) lines.push(locale === "sk" ? "V brokeri hľadaj podľa ISIN" : "Search your broker by ISIN");
   lines.push("", `<a href="${escapeHtml(`${site}/${locale}/dashboard`)}">${escapeHtml(text.dashboard)}</a> · <a href="${escapeHtml(`${site}/${locale}/methodology`)}">${escapeHtml(ALERT_TEXT[locale].methodology)}</a>`);
   lines.push(escapeHtml(ALERT_TEXT[locale].disclaimer));
   return lines.join("\n");

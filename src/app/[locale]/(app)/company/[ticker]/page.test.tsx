@@ -29,7 +29,7 @@ vi.mock("@/viewer/get-viewer", async (importOriginal) => {
 const shares = vi.fn(async () => [] as { periodEnd: string; value: number }[]);
 vi.mock("@/data/flag-facts", () => ({ storedShareCounts: () => shares(), storedInterestFacts: async () => ({ operatingIncome: null, interestExpense: null }) }));
 const originalAdvice = process.env.ADVICE_OUTPUT;
-vi.mock("@/data/store", () => ({ instrumentUniverse: () => universe(), instrumentForTicker: async (ticker: string) => (await universe()).find((item: { ticker: string }) => item.ticker === ticker.toUpperCase()) ?? null, scoreForTicker: async (ticker: string) => { const data = await scores(); return { ...data, rows: data.rows.find((item: { instrument: { ticker: string } }) => item.instrument.ticker === ticker) ?? null }; }, latestPortfolio: () => portfolio() }));
+vi.mock("@/data/store", () => ({ instrumentUniverse: () => universe(), instrumentForTicker: async (ticker: string) => (await universe()).find((item: { ticker: string }) => item.ticker === ticker.toUpperCase()) ?? null, scoreForTicker: async (ticker: string) => { const data = await scores(); return { ...data, rows: data.rows.find((item: { instrument: { ticker: string } }) => item.instrument.ticker === ticker) ?? null }; }, latestPortfolio: () => portfolio(), brokerSymbolsForOwner: async () => ({}) }));
 vi.mock("@/data/score-history", () => ({ companyScoreHistory: (...args: unknown[]) => history(...args) }));
 vi.mock("@/data/ideas-store", () => ({ companyIdea: () => idea(), companyReview: () => review() }));
 
@@ -61,6 +61,15 @@ describe("company page", () => {
     expect(html).toContain("ZZZZ");
     expect(html).toContain("No data yet");
     expect(html).not.toContain("SAMPLE DATA");
+  });
+
+  it("shows the ISIN search key in the company heading", async () => {
+    const identity = { ticker: "ZZZZ", eodhdCode: "ZZZZ", name: "Zed Corp", country: "USA", exchange: "US", currency: "USD", isin: "US0000000001" };
+    universe.mockResolvedValue([{ ...dbInstrument, identity }]);
+    scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
+    const html = renderToStaticMarkup(await Company(props("ZZZZ")));
+    expect(html).toContain("ZZZZ · Zed Corp · US · USD · ISIN US0000000001");
+    expect(html).toContain("Copy ISIN");
   });
 
   it("says so when a stock has no idea yet, and does not repeat the ticker as the name", async () => {

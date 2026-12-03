@@ -1,5 +1,6 @@
 import type { ScoreResult } from "@/engine";
 import type { Instrument } from "@/data/providers";
+import type { InstrumentIdentity } from "@/db/instrument-identities";
 import { flags } from "@/config/flags";
 import { statusView } from "@/engine/status";
 import { displayScore } from "@/engine/display-score";
@@ -25,6 +26,7 @@ export type ScreenRow = {
   decision?: TickerDecision;
   decisionSentence?: string;
   ticker: string;
+  identity?: InstrumentIdentity;
   name: string;
   sector: string;
   extension: boolean;
@@ -83,6 +85,7 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
     decision,
     decisionSentence: decision ? decisionSentence(locale, decision) : undefined,
     ticker: instrument.ticker,
+    identity: instrument.identity,
     name: instrument.name,
     sector: sectorLabel(locale, instrument.sector),
     extension: instrument.source === "sample extension" && process.env.DATA_MODE === "fixture",

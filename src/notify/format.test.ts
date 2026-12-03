@@ -7,6 +7,13 @@ const base: EventAlertInput = {
 };
 
 describe("formatEventAlert", () => {
+  it("includes the resolved identity and search hint", () => {
+    const identity = { ticker: "SAN.PA", eodhdCode: "SAN", name: "Sanofi SA", country: "France", exchange: "Euronext Paris", currency: "EUR", isin: "FR0000120578" };
+    const text = formatEventAlert({ ...base, ticker: "SAN.PA", identity });
+    expect(text).toContain("SAN.PA · Sanofi SA · Euronext Paris · EUR · ISIN FR0000120578");
+    expect(text).toContain("V brokeri hľadaj podľa ISIN");
+    expect(text).not.toContain("IBKR:");
+  });
   it("renders the full Slovak alert", () => {
     const text = formatEventAlert({ ...base, confirmations: ["revenue", "eps", "insider"], coverage: { known: 23, total: 25 } });
     expect(text.split("\n")).toEqual([

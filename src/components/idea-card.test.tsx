@@ -10,6 +10,12 @@ beforeEach(() => { process.env.ADVICE_OUTPUT = "on"; });
 afterEach(() => { if (originalAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = originalAdvice; });
 const html = (idea = add, locale: "en" | "sk" = "en") => renderToStaticMarkup(<IdeaCard idea={idea} locale={locale} showAmounts />);
 
+it("shows the broker search identity on an idea", () => {
+  const identity = { ticker: "NVDA", eodhdCode: "NVDA", name: "NVIDIA Corporation", country: "USA", exchange: "US", currency: "USD", isin: "US67066G1040" };
+  const output = renderToStaticMarkup(<IdeaCard idea={add} locale="en" identity={identity} />);
+  expect(output).toContain("NVDA · NVIDIA Corporation · US · USD · ISIN US67066G1040");
+});
+
 it.each(["en", "sk"] as const)("hides actions, size tiers, plans and amounts when ADVICE_OUTPUT is off (%s)", (locale) => {
   process.env.ADVICE_OUTPUT = "off";
   const out = renderToStaticMarkup(<IdeaCard idea={add} locale={locale} stateLabel={locale === "en" ? "Conditions met" : "Podmienky splnené"} />);

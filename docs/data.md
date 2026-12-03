@@ -1,5 +1,9 @@
 # Data and reconciliation
 
+Each stock identity includes the app ticker, EODHD code, company name, country, exchange name, quote currency and ISIN. Company routes use the app ticker. The EODHD code identifies a vendor listing; it is not a broker symbol. Exchange names come from the EODHD exchange fixture. US listings show a specific exchange only when `instrument_ids.exchange` contains one. A missing ISIN appears as unavailable.
+
+The private portfolio baseline stores Flex broker symbols and any supplied conid, listing exchange and ISIN in nullable `broker_identities` JSON. Held positions match app tickers by ISIN first, then by exact ticker. The Flex query needs the `OpenPosition` fields `symbol`, `conid`, `listingExchange` and `isin` to fill all identifiers. With `symbol` alone, the broker symbol is still stored.
+
 Set `DATABASE_URL` and run `npm run migrate`. Numbered SQL migrations run once under an advisory lock. Migration 003 seeds the instrument list; migration 004 adds consensus and reconciliation status. Set `DATA_MODE=db` for the scan pipeline. The runner posts to `/api/ingest/scan` with `INGEST_TOKEN` and never receives database credentials. Repeated run IDs are idempotent. A newer run supersedes only the same agent, symbol and date while retaining history.
 
 A scan is a proposed finding. Claude and Codex runs are stored separately for each symbol and date. The reconcile job writes one consensus row per field. A disputed field has no score value, and a field supplied by one agent has none unless it passes the single-extractor rule below. The score audit contains each field's agreement, both available run IDs and cited URLs.

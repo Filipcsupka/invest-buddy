@@ -7,6 +7,7 @@ import { fill, formatDate, formatScorePercent, getMessages, intlTag, type Locale
 import { getShortlistTopMessages, themeLabel } from "@/i18n/shortlist-top-messages";
 import { rowMarkers, sectorGroupLabel, ShortlistView, tieBreakValue } from "./shortlist-view";
 import styles from "./shortlist-view.module.css";
+import { InstrumentIdentityLine } from "./instrument-identity";
 
 /** Model weight as text: whole percent for customers, one decimal for the owner. */
 export function weightText(locale: Locale, value: number, exact: boolean): string {
@@ -77,6 +78,7 @@ export function ShortlistTopPicks({ locale, data, limit, variant }: { locale: Lo
         {row.percent === null ? null : <span className={styles.pickScore}>{formatScorePercent(locale, row.percent)}</span>}
       </div>
       <p className={styles.pickMeta}>{t.theme}: {themeLabel(locale, row.theme)} · {sectorGroupLabel(locale, row.sector)}</p>
+      <InstrumentIdentityLine identity={data.identities?.[row.ticker]} locale={locale} compact />
       <p className={styles.pickReason}>{rankReason(locale, row)}</p>
       {lensLines(locale, row, exact).map((line) => <p key={line} className={styles.pickMeta}>{line}</p>)}
       {rowMarkers(locale, row).length ? <span className={styles.markers}>{rowMarkers(locale, row).map((text) => <span key={text} className="tag">{text}</span>)}</span> : null}
@@ -95,13 +97,14 @@ export function ShortlistTopPicks({ locale, data, limit, variant }: { locale: Lo
         : <ol className={styles.compact}>{rows.map((row) => <li key={row.ticker}>
           <span className={styles.rank}>{row.rank}.</span>
           <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link>
+          <InstrumentIdentityLine identity={data.identities?.[row.ticker]} locale={locale} compact />
           <span className="muted">{themeLabel(locale, row.theme)}</span>
           {row.percent === null ? null : <span>{formatScorePercent(locale, row.percent)}</span>}
         </li>)}</ol>}
     </details> : null}
     {candidates.length ? <details className={styles.dropped} data-collapsed="setup">
       <summary>{fill(t.allSetup, { state, count: candidates.length })}</summary>
-      <p className={styles.tickers}>{candidates.map((ticker, index) => <span key={ticker}>{index ? ", " : ""}<Link className="ticker" href={`/${locale}/company/${ticker}`}>{ticker}</Link></span>)}</p>
+      <p className={styles.tickers}>{candidates.map((ticker, index) => <span key={ticker}>{index ? ", " : ""}<Link className="ticker" href={`/${locale}/company/${ticker}`}>{ticker}</Link><InstrumentIdentityLine identity={data.identities?.[ticker]} locale={locale} compact /></span>)}</p>
     </details> : null}
     {variant === "dashboard" ? <p className={styles.note}><Link href={`/${locale}/stocks#shortlist`}>{t.more}</Link></p> : null}
   </section>;

@@ -2,6 +2,7 @@
 import type { StoredIdea } from "../db/ideas";
 import { stripEur } from "../ideas/public";
 import { getMessages } from "../i18n";
+import { identityText, type InstrumentIdentity } from "../db/instrument-identities";
 
 export type AlertLocale = "en" | "sk";
 export type Band = "red" | "orange" | "yellow" | "blue" | "green" | "gray";
@@ -19,6 +20,7 @@ export const MAX_RULE_LINES = 3;
 
 export interface EventAlertInput {
   ticker: string;
+  identity?: InstrumentIdentity;
   locale: AlertLocale;
   /** Null for a first rating. */
   previous: StatusPoint | null;
@@ -147,7 +149,7 @@ export function formatEventAlert(input: EventAlertInput): string {
   const text = ALERT_TEXT[locale];
   const ticker = escapeHtml(input.ticker);
   const band = bandOf(input.current.state);
-  const lines: string[] = [`${BAND_EMOJI[band]} <b>${ticker}</b> · ${escapeHtml(bandLabel(locale, band, adviceOutput))}`, ...sliderLines(band)];
+  const lines: string[] = [`${BAND_EMOJI[band]} <b>${ticker}</b> · ${escapeHtml(bandLabel(locale, band, adviceOutput))}`, ...(input.identity ? [escapeHtml(identityText(input.identity, locale)), ...(input.identity.isin ? [locale === "sk" ? "V brokeri hľadaj podľa ISIN" : "Search your broker by ISIN"] : [])] : []), ...sliderLines(band)];
 
   const points = pointsText(input.current);
   const nowText = points === null ? `${BAND_EMOJI[band]} (${escapeHtml(text.noData)})` : `${BAND_EMOJI[band]} (${points} / ${MAX_POINTS})`;
@@ -182,6 +184,7 @@ export interface CardAudit { evidencedMax?: number; percent?: number; coverage?:
 
 export interface IdeaCardInput {
   ticker: string;
+  identity?: InstrumentIdentity;
   locale: AlertLocale;
   previous: StatusPoint | null;
   current: StatusPoint;
@@ -258,6 +261,7 @@ export function formatIdeaCard(input: IdeaCardInput): string {
   // The card always uses the neutral band label; the action word is separate and owner-only.
   const label = (b: Band) => escapeHtml(bandLabel(locale, b, false));
   const head = [`${BAND_EMOJI[band]} <b>${ticker}</b> · ${label(band)}`];
+  if (input.identity) head.push(escapeHtml(identityText(input.identity, locale)), ...(input.identity.isin ? [locale === "sk" ? "V brokeri hľadaj podľa ISIN" : "Search your broker by ISIN"] : []));
   if (owner) {
     const action = getMessages(locale).ideas.actions[input.idea.action];
     const eur = input.idea.amountMaxEur > 0 ? ` · EUR ${input.idea.amountMinEur}-${input.idea.amountMaxEur}` : "";

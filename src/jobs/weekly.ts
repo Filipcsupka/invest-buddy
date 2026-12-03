@@ -6,6 +6,7 @@ import { telegramFromEnv, type Notifier } from "../notify/telegram";
 import { formatWeekly, isoWeekMonday, type WeeklyRow } from "../notify/weekly";
 import type { AlertLocale, StateName } from "../notify/format";
 import { flags } from "../config/flags";
+import { resolveInstrumentIdentities } from "../db/instrument-identities";
 
 const siteUrl = process.env.SITE_URL ?? "https://invest.filipcsupka.online";
 
@@ -18,7 +19,8 @@ export async function loadWeeklyRows(pool: Pick<pg.Pool, "query">, asOf: string)
        FROM (SELECT DISTINCT ON (ticker) ticker, state, total FROM score_results WHERE as_of <= $1::date ORDER BY ticker, as_of DESC) cur
        LEFT JOIN (SELECT DISTINCT ON (ticker) ticker, state, total FROM score_results WHERE as_of <= $1::date - 7 ORDER BY ticker, as_of DESC) prev USING (ticker)
       ORDER BY cur.ticker`, [asOf]);
-  return result.rows.map((row) => ({ ticker: row.ticker, state: row.state, points: row.total, previous: row.prev_state ? { state: row.prev_state, points: row.prev_total } : null }));
+  const identities = await resolveInstrumentIdentities(pool, result.rows.map((row) => row.ticker));
+  return result.rows.map((row) => ({ ticker: row.ticker, ...(identities[row.ticker] ? { identity: identities[row.ticker] } : {}), state: row.state, points: row.total, previous: row.prev_state ? { state: row.prev_state, points: row.prev_total } : null }));
 }
 
 /**

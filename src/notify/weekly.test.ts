@@ -13,6 +13,12 @@ const rows: WeeklyRow[] = [
 const base: WeeklyInput = { rows, locale: "en", asOf: "2026-10-09", adviceOutput: false, site: "https://invest.test/" };
 
 describe("formatWeekly", () => {
+  it("includes identity details for a listed ticker", () => {
+    const identity = { ticker: "NVDA", eodhdCode: "NVDA", name: "NVIDIA Corporation", country: "USA", exchange: "US", currency: "USD", isin: "US67066G1040" };
+    const text = formatWeekly({ ...base, rows: [{ ...rows[0], identity }] });
+    expect(text).toContain("NVDA · NVIDIA Corporation · US · USD · ISIN US67066G1040");
+    expect(text).toContain("Search your broker by ISIN");
+  });
   it("renders the English summary", () => {
     const lines = formatWeekly(base).split("\n");
     expect(lines[0]).toBe("📊 <b>Weekly summary · week 2026-W41 (scores of 2026-10-09)</b>");

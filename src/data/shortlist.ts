@@ -33,7 +33,7 @@ export function shortlistAccess(viewer: Viewer, env: Record<string, string | und
 
 export interface EarningsFact { reportDate: string | null; stale: boolean }
 export interface ShortlistData {
-  shortlist: Shortlist; concentration: SectorConcentration; names: Record<string, string>; sample: boolean;
+  shortlist: Shortlist; concentration: SectorConcentration; names: Record<string, string>; identities?: Record<string, import("@/db/instrument-identities").InstrumentIdentity>; sample: boolean;
   /** Model portfolio lens for this viewer (S1). Null when no portfolio snapshot is stored; absent before withModelLens runs. */
   lens?: ModelLens | null;
   /** The owner sees exact model weights; everyone else sees whole percents. */
@@ -119,7 +119,8 @@ async function latestShortlistUncached(): Promise<ShortlistData | null> {
   const shortlist = buildShortlist(asOf, shortlistInputs(data.rows, asOf, facts, earnings), SHORTLIST_CONFIG);
   const listed = new Set([...shortlist.kept, ...shortlist.dropped].map((row) => row.ticker));
   const names = Object.fromEntries(data.rows.filter((row) => listed.has(row.instrument.ticker)).map((row) => [row.instrument.ticker, row.instrument.name]));
-  return { shortlist, concentration: sectorConcentration(shortlist.kept, SHORTLIST_CONFIG), names, sample: data.sample };
+  const identities = Object.fromEntries(data.rows.filter((row) => listed.has(row.instrument.ticker) && row.instrument.identity).map((row) => [row.instrument.ticker, row.instrument.identity!]));
+  return { shortlist, concentration: sectorConcentration(shortlist.kept, SHORTLIST_CONFIG), names, identities, sample: data.sample };
 }
 
 export const latestShortlist = cache(webCached(latestShortlistUncached, "latest-shortlist", [CACHE_TAGS.scores], { bypass: () => !getPool() }));
