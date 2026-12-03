@@ -2,6 +2,10 @@
 
 Date: 2026-10-11. Score rules version `2026-10-11.2`, signal rules version `2026-10-11.1`. The point table and the Guide thresholds (InvestingGuide s6 and s8) stay. ADR-001 still applies: the result is informational screening.
 
+## Public decision
+
+The current verdict comes from the current deterministic signal. The 25-point Guide share remains an entry-path input. A qualifying drawdown can produce Buy even when the nine-rule core percentage is low. The Guide score and stored score state stay in history.
+
 ## Context
 
 On 2026-10-09 the best of the 36 live tickers had 17 points, so nobody could reach the 18-point step. Part of the gap was missing data. Catalyst had no data for 34 tickers and revenue acceleration had none for 13. The old rule treated a rule without data like a rule that failed.

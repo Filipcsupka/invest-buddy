@@ -37,11 +37,11 @@ export function ScoreHistory({ ticker, rows, locale }: { ticker: string; rows: S
           <thead>
             <tr>
               <th scope="col">{h.date}</th>
-              <th scope="col" className="num">{h.total}</th>
+              <th scope="col" className="num">{locale === "sk" ? "Skóre príručky /25" : "Guide score /25"}</th>
               <th scope="col" className="num">{h.fundamentals}</th>
               <th scope="col" className="num">{h.technical}</th>
               <th scope="col" className="num">{h.macro}</th>
-              <th scope="col">{h.state}</th>
+              <th scope="col">{locale === "sk" ? "Uložený stav skóre" : "Stored score state"}</th>
             </tr>
           </thead>
           <tbody>

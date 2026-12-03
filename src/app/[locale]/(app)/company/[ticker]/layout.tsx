@@ -3,6 +3,9 @@ import { instrumentForTicker, scoreForTicker } from "@/data/store";
 import { fill, getMessages, isLocale } from "@/i18n";
 import { companyJsonLd } from "@/i18n/metadata";
 import { tickerSeoText } from "@/seo/ticker-text";
+import { currentSignals } from "@/data/held-signals";
+import { latestPortfolio } from "@/data/store";
+import { tickerDecision } from "@/engine/ticker-decision";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +22,10 @@ export default async function CompanyLayout({ children, params }: { children: Re
         const result = score.rows?.result;
         const asOf = result?.asOf ?? score.lastUpdated;
         const m = getMessages(locale);
-        const seo = tickerSeoText(locale, symbol, instrument.name, result ?? null);
+        const portfolio = await latestPortfolio();
+        const held = portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === symbol) ?? false;
+        const signal = result ? (await currentSignals(result.asOf, [symbol], held ? [symbol] : []))[0] : undefined;
+        const seo = tickerSeoText(locale, symbol, instrument.name, result ?? null, tickerDecision(result ?? null, signal, held));
         data = companyJsonLd(locale, symbol, instrument.name, asOf, seo?.description ?? fill(score.sample ? m.meta.companyDescription : m.meta.companyDescriptionLive, { ticker: symbol }));
       }
     } catch {

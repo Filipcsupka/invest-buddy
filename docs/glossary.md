@@ -2,6 +2,20 @@
 
 One Slovak term per concept. Public text, alerts and the digest use these terms. `src/i18n/messages.test.ts` checks the state names, the retired terms and that no Slovak string is left in English. Native review is W23.
 
+## Current verdict
+
+| English | Slovak | Meaning |
+| --- | --- | --- |
+| Buy | Kúpiť | Current signal meets Trend setup or Drawdown entry; Conditions met / Podmienky splnené appears while action wording is off. |
+| Watch | Sledovať | No current entry path passes for a nonheld ticker. |
+| Hold | Držať | A held ticker has no new entry path and no confirmed thesis break. |
+| Thesis broken | Téza porušená | A held ticker meets a fundamental rejection. |
+| Insufficient data | Nedostatok údajov | Current score or signal evidence is absent, invalid or mismatched. |
+| Trend setup | Trendové nastavenie | Company, entry, confirmed-field, score-share and trend checks. |
+| Drawdown entry | Vstup po poklese | Drop, relative, fundamentals and stabilisation checks. |
+| Core rule score | Skóre hlavných pravidiel | Earned points divided by evidenced points among nine weighted core rules. |
+| Guide score /25 | Skóre príručky /25 | Full historical point score including catalyst. |
+
 ## Rule states
 
 | English | Slovak | Note |

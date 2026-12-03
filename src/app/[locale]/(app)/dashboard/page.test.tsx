@@ -20,7 +20,7 @@ vi.mock("@/data/state-changes", () => ({ latestStateChanges: () => changes() }))
 vi.mock("@/data/etf-state-changes", () => ({ latestEtfBandChanges: () => etfChanges() }));
 vi.mock("@/data/macro-calendar-store", () => ({ storedMacroEvents: async () => [] }));
 vi.mock("@/db/etf-catalog", async (importOriginal) => ({ ...await importOriginal<typeof import("@/db/etf-catalog")>(), etfTopRated: () => etfTop() }));
-vi.mock("@/data/held-signals", () => ({ currentHeldSignals: () => heldSignals() }));
+vi.mock("@/data/held-signals", () => ({ currentHeldSignals: () => heldSignals(), currentSignals: () => heldSignals() }));
 import Dashboard, * as page from "./page";
 
 const props = (locale = "sk") => ({ params: Promise.resolve({ locale }) });

@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 const universe = vi.fn();
 const scores = vi.fn();
-vi.mock("@/data/store", () => ({ instrumentForTicker: async (ticker: string) => (await universe()).find((item: { ticker: string }) => item.ticker === ticker.toUpperCase()) ?? null, scoreForTicker: async (ticker: string) => { const data = await scores(); return { ...data, rows: data.rows.find((item: { instrument: { ticker: string } }) => item.instrument.ticker === ticker) ?? null }; } }));
+vi.mock("@/data/held-signals", () => ({ currentSignals: async () => [] }));
+vi.mock("@/data/store", () => ({ latestPortfolio: async () => null, instrumentForTicker: async (ticker: string) => (await universe()).find((item: { ticker: string }) => item.ticker === ticker.toUpperCase()) ?? null, scoreForTicker: async (ticker: string) => { const data = await scores(); return { ...data, rows: data.rows.find((item: { instrument: { ticker: string } }) => item.instrument.ticker === ticker) ?? null }; } }));
 
 import CompanyLayout from "./layout";
 
@@ -25,9 +26,9 @@ describe("company layout JSON-LD", () => {
     universe.mockResolvedValue([{ ticker: "ZZZZ", name: "Zed Corp", sector: "x", tier: null, source: "guide" }]);
     const ids = ["revenue-acceleration", "earnings", "accumulation", "above-ma", "uptrend", "green-volume", "dip", "rotation", "macro-data"];
     const ruleHits = ids.map((id, i) => ({ id, label: id, points: 1, matched: i < 5, detail: "" }));
-    scores.mockResolvedValue({ rows: [{ instrument: { ticker: "ZZZZ" }, result: { state: "Watch", asOf: "2026-10-09", ruleHits } }], sample: false, lastUpdated: "2026-10-09", stale: false });
+    scores.mockResolvedValue({ rows: [{ instrument: { ticker: "ZZZZ" }, result: { ticker: "ZZZZ", state: "Watch", asOf: "2026-10-09", ruleHits } }], sample: false, lastUpdated: "2026-10-09", stale: false });
     const html = await render("ZZZZ", "en");
-    expect(blocks(html)[0].description).toContain("ZZZZ meets 5 of 9 rules as of 9 Oct 2026");
+    expect(blocks(html)[0].description).toContain("ZZZZ lacks valid evidence for a current verdict: no current signal.");
     expect(html).not.toMatch(/ratingValue|aggregateRating|reviewRating|offers/);
   });
   it("emits nothing for an unknown ticker or a failed read", async () => {

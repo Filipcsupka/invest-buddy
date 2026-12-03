@@ -2,6 +2,10 @@
 
 Date: 2026-10-11. Public scores are informational screening under ADR-001.
 
+## Current verdict and core score
+
+A current signal supplies Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names Trend setup or Drawdown entry. The core percentage is an evidence diagnostic: earned core points divided by evidenced core points. The page shows both numbers, the number of core rules met and data coverage. Rule weights differ. Catalyst is a separate bonus. Neither the core percentage nor its band decides the verdict. Missing evidence is No data.
+
 ## Decision
 
 The public percentage uses core rules whose source data is already collected at least quarterly. For each ticker, it divides the points earned from core rules by the available points from core rules with data. A core rule with no data is left out of that division; the screen says how many of the nine core rules have data. Meeting every evidenced core rule gives 100%. The display uses the existing 72%, 60% and 48% band thresholds. When less than 80% of the 23 core points have data, the displayed band is capped at Watch. A rejection rule still shows Criteria broken, and invalid inputs show no score.

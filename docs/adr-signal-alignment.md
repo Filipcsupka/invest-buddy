@@ -4,6 +4,10 @@ Date: 2026-10-14. Status: partly decided. Public output stays informational scre
 
 The C5 review compared `src/engine/signals.ts` with `InvestingGuide.md` and listed six decisions, called D1 to D6 here. They are not the lane DATA tasks of the same name. This record lists each one with what the docs and the vault already say. A decision with no owner answer on file is open. Nothing below is a new decision.
 
+## Public verdict projection
+
+The public ticker verdict follows the current deterministic signal for the same score session. Invalid or absent current evidence yields Insufficient data. A held THESIS_BROKEN signal yields Thesis broken. START_POSITION, ADD and HIGH_CONVICTION_ADD yield Buy with Trend setup or Drawdown entry. A held HOLD yields Hold; remaining non-Buy actions yield Watch. Stored ideas are dated events and do not determine the current verdict. Rejection reasons precede entry checks. The benchmark holding is context only. The signal and score rule versions remain unchanged because this projection changes presentation.
+
 ## Decisions
 
 | # | Question | Options | State | Source |

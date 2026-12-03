@@ -11,7 +11,8 @@ vi.mock("@/viewer/get-viewer", async (importOriginal) => {
   return { ...real, getViewer: async () => real.resolveViewer(undefined, null, owner.on) };
 });
 vi.mock("@/data/ideas-store", () => ({ ideasEnabled: () => enabled(), latestIdeas: () => ideas() }));
-vi.mock("@/data/store", () => ({ latestPortfolio: () => portfolio() }));
+vi.mock("@/data/store", () => ({ latestPortfolio: () => portfolio(), latestScores: async () => ({ rows: [], lastUpdated: null }) }));
+vi.mock("@/data/held-signals", () => ({ currentSignals: async () => [] }));
 import Ideas from "./page";
 import { sampleIdeas } from "@/ideas/fixtures";
 

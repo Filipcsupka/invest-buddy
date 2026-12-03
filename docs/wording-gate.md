@@ -2,6 +2,10 @@
 
 `ADVICE_OUTPUT` defaults to `off`. Turning it on requires the lawyer's review of action labels, position tiers, plans and the sizing guide. Rule states remain visible while it is off. They describe published screening rules and do not name a trade.
 
+## Current verdict wording
+
+The current decision is Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names Trend setup or Drawdown entry when `ADVICE_OUTPUT` is on. With the flag off, Conditions met / Podmienky splnené replaces the Buy action word while the path and checks remain visible. Thesis broken applies only to benchmark holdings. Every action surface carries the informational screening disclaimer. Stored ideas are labelled as dated events beneath the current verdict. Ranked scanner and dashboard views remain a legal wording review item before the flag is enabled.
+
 ## Action wording held by `ADVICE_OUTPUT`
 
 | Surface | English strings | Slovak strings | When off |
