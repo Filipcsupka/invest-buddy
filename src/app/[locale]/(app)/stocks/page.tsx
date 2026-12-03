@@ -20,7 +20,7 @@ import type { Viewer } from "@/viewer/viewer";
 import { getTierMessages } from "@/i18n/tier-messages";
 import { getTierListsMessages } from "@/i18n/tier-lists-messages";
 import { statusLabel } from "@/components/status-slider";
-import { toRow, byScore, heldWithoutBuy, withCurrentSignal } from "@/components/view-model";
+import { toRow, byScore, heldWithoutBuy, withCurrentSignal, type ScreenRow } from "@/components/view-model";
 import { DataStatus } from "@/components/data-status";
 import { currentHeldSignals } from "@/data/held-signals";
 import { latestPortfolio, latestScores } from "@/data/store";
@@ -39,7 +39,7 @@ import { latestShareCounts } from "@/data/flag-facts";
 import { latestShortlist, shortlistAccess, shortlistTopN, withModelLens } from "@/data/shortlist";
 import { ShortlistLock } from "@/components/shortlist-view";
 import { ShortlistTopPicks } from "@/components/shortlist-top-picks";
-import { filterScores, filtersHref, parseFilters, type Query, type ScannerFilters } from "../scanner/filters";
+import { filterScores, filtersHref, parseFilters, type Query, type ScannerFilters, type ScannerState } from "../scanner/filters";
 import { floorMetrics, floorState, SCANNER_FLOOR } from "../scanner/floor";
 import { ruleCountLabel, streakText } from "../scanner/format";
 import { matchesPreset, presetById, presets } from "../scanner/presets";
@@ -50,6 +50,8 @@ import styles from "../scanner/scanner.module.css";
 export const dynamic = "force-dynamic";
 type Props = LocaleParams & { searchParams: Promise<Query> };
 const PAGE_SIZE = 20;
+const scannerStates: ScannerState[] = [stateOrder[0], "drawdown", ...stateOrder.slice(1)];
+const groupState = (row: ScreenRow): ScannerState => row.drawdownEntry ? "drawdown" : row.state;
 
 function requestedPage(value: Query["page"]): number {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -88,7 +90,7 @@ function FilterForm({ locale, filters, sectors, viewer }: { locale: Locale; filt
     {filters.preset && <input type="hidden" name="preset" value={filters.preset} />}
     {!filters.floor && <input type="hidden" name="floor" value="off" />}
     <label>{m.scanner.searchLabel}<input type="search" name="q" defaultValue={filters.q} placeholder={m.scanner.searchPlaceholder} maxLength={80} /></label>
-    <label>{m.scanner.filterLabel}<select name="state" defaultValue={filters.state}><option value="">{m.scanner.allStates}</option>{stateOrder.map((state) => <option key={state} value={state}>{statusLabel(m, state, flags().ADVICE_OUTPUT)}</option>)}</select></label>
+    <label>{m.scanner.filterLabel}<select name="state" defaultValue={filters.state}><option value="">{m.scanner.allStates}</option>{scannerStates.map((state) => <option key={state} value={state}>{state === "drawdown" ? m.status.drawdownEntry.label : statusLabel(m, state, flags().ADVICE_OUTPUT)}</option>)}</select></label>
     <label>{c.sector}<select name="sector" defaultValue={filters.sector}><option value="">{c.all}</option>{sectors.map((sector) => <option key={sector} value={sector}>{sectorLabel(locale, sector)}</option>)}</select></label>
     <PaywallSegment id="scanner-filters-advanced" viewer={viewer} locale={locale}><div className={styles.advanced}>
     <label>{c.source}<select name="source" defaultValue={filters.source}><option value="">{c.all}</option><option value="guide">{c.guide}</option><option value="discovery">{c.discovery}</option><option value="sample extension">{c.extension}</option></select></label>
@@ -153,9 +155,9 @@ async function Scanner({ params, searchParams }: Props) {
   const floorData = Object.fromEntries(data.rows.map((row) => [row.instrument.ticker, floorMetrics(row.result.inputs?.bars ?? [], shares[row.instrument.ticker])]));
   const fl = getScannerFloorMessages(locale);
   const million = (usd: number) => fl.millions.replace("{n}", new Intl.NumberFormat(intlTag[locale]).format(usd / 1_000_000));
-  const unfloored = filterScores(data.rows, { ...filters, floor: false, state: "" }, held, locale, streaks, floorData, horizons).map(screenRow).filter((row) => !filters.state || row.state === filters.state);
+  const unfloored = filterScores(data.rows, { ...filters, floor: false, state: "" }, held, locale, streaks, floorData, horizons).map(screenRow).filter((row) => !filters.state || groupState(row) === filters.state);
   const stateBase = filterScores(data.rows, { ...filters, state: "" }, held, locale, streaks, floorData, horizons);
-  const visible = filterScores(data.rows, { ...filters, state: "" }, held, locale, streaks, floorData, horizons).map(screenRow).filter((row) => !filters.state || row.state === filters.state).sort((a, b) => {
+  const visible = filterScores(data.rows, { ...filters, state: "" }, held, locale, streaks, floorData, horizons).map(screenRow).filter((row) => !filters.state || groupState(row) === filters.state).sort((a, b) => {
     if (filters.sort === "score") return byScore(a, b);
     const field = { f: "fundamentals", t: "technical", m: "macro", ticker: "ticker", sector: "sector", state: "state" } as const;
     const key = field[filters.sort];
@@ -171,12 +173,12 @@ async function Scanner({ params, searchParams }: Props) {
   const sc = getScreenMessages(locale);
   const h = getHeatmapMessages(locale);
   const bento = getScannerBentoMessages(locale);
-  const stateLabels = Object.fromEntries(stateOrder.map((state) => [state, statusLabel(m, state, flags().ADVICE_OUTPUT)])) as Record<(typeof stateOrder)[number], string>;
+  const stateLabels = Object.fromEntries(scannerStates.map((state) => [state, state === "drawdown" ? m.status.drawdownEntry.label : statusLabel(m, state, flags().ADVICE_OUTPUT)])) as Record<ScannerState, string>;
   const stateRows = stateBase.map(screenRow);
-  const stateCounts = Object.fromEntries(stateOrder.map((state) => [state, stateRows.filter((row) => row.state === state).length])) as Record<(typeof stateOrder)[number], number>;
-  const nonEmptyStates = stateOrder.filter((state) => pageRows.some((row) => row.state === state));
+  const stateCounts = Object.fromEntries(scannerStates.map((state) => [state, stateRows.filter((row) => groupState(row) === state).length])) as Record<ScannerState, number>;
+  const nonEmptyStates = scannerStates.filter((state) => pageRows.some((row) => groupState(row) === state));
   const shownStates = filters.state ? [filters.state] : nonEmptyStates.length ? nonEmptyStates : [stateOrder[0]];
-  const firstNonEmpty = shownStates.find((state) => pageRows.some((row) => row.state === state));
+  const firstNonEmpty = shownStates.find((state) => pageRows.some((row) => groupState(row) === state));
   return <div className={appPageClass}>
     <AppPageHead area={<AreaChip locale={locale} area="stocks" />} title={getNavSectionsMessages(locale).stocksTitle} sample={data.sample} sampleText={m.common.sample} lede={m.meta.scannerDescription}
       meta={<DataStatus locale={locale} lastUpdated={data.lastUpdated} stale={data.stale} />}
@@ -200,8 +202,8 @@ async function Scanner({ params, searchParams }: Props) {
     </div>
     <PaywallSegment id="scanner-rows-full" viewer={viewer} locale={locale}><section id="scanner-results" className={styles.groups} aria-label={m.scanner.title}>
       {shownStates.map((state) => {
-        const groupRows = pageRows.filter((row) => row.state === state);
-        const groupOffset = visible.slice(0, start).filter((row) => row.state === state).length;
+        const groupRows = pageRows.filter((row) => groupState(row) === state);
+        const groupOffset = visible.slice(0, start).filter((row) => groupState(row) === state).length;
         return <ScannerGroup key={state} state={state} label={stateLabels[state]} count={stateCounts[state]} range={bento[state]} first={state === firstNonEmpty} selected={filters.state === state}>
           <DataTable label={`${stateLabels[state]} · ${m.scanner.title}`} density="compact" describedBy="scanner-disclaimer" stickyFirst className={styles.groupTable}>
         <caption className="visually-hidden">{stateLabels[state]}</caption>
@@ -210,7 +212,7 @@ async function Scanner({ params, searchParams }: Props) {
         <tbody>{groupRows.length ? groupRows.map((row, index) => {
           const chipState = kitState(row.state, Boolean(row.pullbackLabel));
           const stateText = row.pullbackLabel ?? row.stateLabel;
-          return <tr key={row.ticker} data-state={row.state}>
+          return <tr key={row.ticker} data-state={groupState(row)}>
             <th scope="row" className={`col-company ${styles.company}`}><span className={styles.rank} aria-label={`${sc.rank} ${groupOffset + index + 1}`}>{groupOffset + index + 1}</span><span className={styles.who}><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link><span className="company-name">{row.name}{row.collectOnly ? <span className="tag">{m.common.extended}</span> : null}{floorState(floorData[row.ticker]) === "unknown" ? <span className="tag" title={fl.noDataNote}>{fl.noData}</span> : null}</span></span></th>
             <td className={`col-sector muted ${styles.colSector}`}><span className={styles.mobileLabel}>{m.table.sector}</span>{row.sector}</td>
             <td className={styles.score}>

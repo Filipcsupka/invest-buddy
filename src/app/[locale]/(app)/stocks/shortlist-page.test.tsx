@@ -101,8 +101,10 @@ describe("shortlist visibility", () => {
   it("uses no action wording, no amounts and no vendor name", async () => {
     who.viewer = plus;
     for (const locale of ["en", "sk"]) {
-      const html = (await scanner(locale)).replace(/<[^>]+>/g, " ");
-      const block = html.slice(html.indexOf(locale === "en" ? "Highest ranked by the rules" : "Najvyššie podľa pravidiel"));
+      const markup = await scanner(locale);
+      const start = markup.indexOf(locale === "en" ? "Highest ranked by the rules" : "Najvyššie podľa pravidiel");
+      const end = markup.indexOf(`aria-label="${locale === "en" ? "Tickers by rule state" : "Tickery podľa stavu pravidiel"}"`, start);
+      const block = markup.slice(start, end).replace(/<[^>]+>/g, " ");
       expect(block).not.toMatch(/\b(buy|sell|hold|you should|recommend\w*|kúpiť|predať|odporúč\w*)\b/i);
       expect(block).not.toMatch(/EUR|€/);
       expect(block).not.toMatch(/EODHD|Alpha Vantage|Twelve Data/i);

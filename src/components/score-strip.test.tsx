@@ -37,16 +37,25 @@ it("keeps long exchange tickers whole on their own row", () => {
   expect(css).toMatch(/\.ticker \{[^}]*white-space: nowrap/);
 });
 
-it.each(["ADD", "START_POSITION", "HIGH_CONVICTION_ADD"] as const)("shows a consistent held Buy state for %s despite an Ignore score", (action) => {
+it.each(["ADD", "START_POSITION", "HIGH_CONVICTION_ADD"] as const)("shows a drawdown state for held Buy %s despite an Ignore score", (action) => {
   const signal = { action, reasons: ["Drawdown entry: 252-session drop"] } as Signal;
   const scored = { ...row(1, 20), state: "ignore" as const, stateLabel: "Ignore" };
   const current = withCurrentSignal("en", scored, signal);
   const html = renderToStaticMarkup(<ScoreStrip locale="en" rows={[current]} held={new Set(["T1"])} />);
   expect(current.state).toBe("setup");
-  expect(html).toContain("Conditions met");
+  expect(html).toContain("Buy on drawdown");
+  expect(html).not.toContain("Conditions met");
   expect(html).toContain('class="tag">In portfolio</span>');
   expect(html).not.toContain("no signal for another purchase");
   expect(heldWithoutBuy("ignore", signal)).toBe(false);
+});
+
+it.each(["en", "sk"] as const)("keeps Conditions met for an ordinary Setup and localizes the drawdown state (%s)", (locale) => {
+  const setup = { ...row(1, 80), state: "setup" as const, stateLabel: locale === "en" ? "Conditions met" : "Podmienky splnené" };
+  const drawdown = withCurrentSignal(locale, { ...row(2, 39), state: "ignore", stateLabel: "Ignore" } as ScreenRow, { action: "ADD", reasons: ["Drawdown entry: 63-session drop"] } as Signal);
+  const html = renderToStaticMarkup(<ScoreStrip locale={locale} rows={[setup, drawdown]} />);
+  expect(html).toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
+  expect(html).toContain(locale === "en" ? "Buy on drawdown" : "Nákup pri prepade");
 });
 
 it.each(["ignore", "broken", "insufficient"] as const)("marks held %s rows without a Buy as having no purchase signal", (state) => {

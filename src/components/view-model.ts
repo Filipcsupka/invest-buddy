@@ -14,8 +14,8 @@ const BUY_ACTIONS: readonly Signal["action"][] = ["START_POSITION", "ADD", "HIGH
 export const heldWithoutBuy = (state: StateKey, signal?: Pick<Signal, "action"> | null) => !(signal && BUY_ACTIONS.includes(signal.action)) && ["ignore", "broken", "insufficient"].includes(state);
 
 export function withCurrentSignal(locale: Locale, row: ScreenRow, signal?: Signal): ScreenRow {
-  if (!signal || !BUY_ACTIONS.includes(signal.action)) return row;
-  return { ...row, state: "setup", stateLabel: getMessages(locale).status.labels.setup, pullbackLabel: null };
+  if (!signal || !BUY_ACTIONS.includes(signal.action) || !signal.reasons?.some((reason) => reason.startsWith("Drawdown entry:"))) return row;
+  return { ...row, state: "setup", stateLabel: getMessages(locale).status.drawdownEntry.label, drawdownEntry: true, pullbackLabel: null };
 }
 
 /** Everything a table row needs, already localized and serializable for client components. */
@@ -38,6 +38,7 @@ export type ScreenRow = {
   macro: number;
   state: StateKey;
   stateLabel: string;
+  drawdownEntry: boolean;
   pullbackLabel: string | null;
   matched: string[] | null;
   markLabel: string;
@@ -88,6 +89,7 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
     macro: result.macro,
     state: display.state,
     stateLabel: label,
+    drawdownEntry: false,
     pullbackLabel: display.state === "watch" && result.pullbackInUptrend ? m.states.pullback : null,
     matched: scored ? result.ruleHits.filter((hit) => hit.matched).map((hit) => hit.id) : null,
     markLabel: scored ? formatScorePercent(locale, display.percent ?? 0) : m.mark.none,

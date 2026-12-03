@@ -15,10 +15,12 @@ const PUBLIC_SOURCE_LABEL = /^(?:Sample )?(?:Earnings release|Výsledková sprá
  */
 export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = false, stateLabel, held = false, drawdownEntry = stored.signature?.endsWith("|drawdown") ?? false }: { idea: StoredIdea; locale: Locale; showAmounts?: boolean; nested?: boolean; stateLabel?: string; held?: boolean; drawdownEntry?: boolean }) {
   const m = getMessages(locale).ideas;
+  const drawdownBuy = drawdownEntry && ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(stored.action);
+  const publicStateLabel = drawdownBuy ? getMessages(locale).status.drawdownEntry.label : stateLabel;
   if (!flags().ADVICE_OUTPUT) {
     const H = nested ? "h3" : "h2";
     return <article className={styles.card} aria-labelledby={`idea-${stored.id}-title`}>
-      <H id={`idea-${stored.id}-title`} className={styles.headline}>{stored.symbol}{stateLabel ? ` · ${stateLabel}` : ""}</H>
+      <H id={`idea-${stored.id}-title`} className={styles.headline}>{stored.symbol}{publicStateLabel ? ` · ${publicStateLabel}` : ""}</H>
       {stored.evidence.length > 0 && <section aria-label={m.evidence}>
         <ul className={styles.links}>{stored.evidence.map((item, index) => {
           const translated = locale === "sk" ? stored.translations?.sk?.evidence.find((source) => source.url === item.url)?.label : undefined;
@@ -52,7 +54,6 @@ export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = f
   const tier = publicTier(idea);
   const action = m.actions[idea.action];
   const buyActions = ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"];
-  const drawdownBuy = drawdownEntry && buyActions.includes(idea.action);
   const headline = showAmounts
     ? fill(m.headline, { symbol: idea.symbol, action, min: formatNumber(locale, idea.amountMinEur), max: formatNumber(locale, idea.amountMaxEur) })
     : hasBuySize(tier) ? fill(m.headlineTier, { symbol: idea.symbol, action, size: m.tiersShort[tier] }) : fill(m.headlinePublic, { symbol: idea.symbol, action });
@@ -63,7 +64,7 @@ export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = f
         <H id={`${id}-title`} className={styles.headline}>{headline}{held && <span className="tag"> · {getMessages(locale).portfolio.held}</span>}</H>
         <p className={styles.meta}>
           <span>{fill(m.dated, { date: formatDate(locale, idea.asOf) })}</span>
-          {drawdownBuy && <span className="tag">{getMessages(locale).status.labels.setup}</span>}
+          {drawdownBuy && <span className="tag">{publicStateLabel}</span>}
           {englishFallback && <span className={`stamp ${styles.flag}`}>{m.shownInEnglish}</span>}
           {idea.unconfirmed && <span className={`stamp ${styles.flag}`} title={m.unconfirmedNote}>{m.unconfirmed}</span>}
           {idea.conflictNote && <span className={`stamp ${styles.flag}`}>{m.conflict}</span>}

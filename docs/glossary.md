@@ -6,7 +6,8 @@ One Slovak term per concept. Public text, alerts and the digest use these terms.
 
 | English | Slovak | Note |
 | --- | --- | --- |
-| Conditions met | Podmienky splnené | Green step. "Buy zone" / "Zóna nákupu" only with `ADVICE_OUTPUT` on. |
+| Conditions met | Podmienky splnené | Score-threshold Setup step. "Buy zone" / "Zóna nákupu" only with `ADVICE_OUTPUT` on. |
+| Buy on drawdown | Nákup pri prepade | Separate state for a qualifying drawdown-entry Buy; the rule score remains visible. |
 | Watching | Sledovanie | |
 | Waiting | Čakanie | |
 | Not now | Mimo výberu | |
