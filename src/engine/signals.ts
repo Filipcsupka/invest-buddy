@@ -92,7 +92,7 @@ export const tierFits = (action: SignalAction, tier: SizeTier) => TIERS_FOR_ACTI
 const ORDER: SignalRating[] = ["Weak", "Neutral", "Good", "Strong", "Very strong"];
 const atLeast = (r: SignalRating, min: SignalRating) => ORDER.indexOf(r) >= ORDER.indexOf(min);
 
-export interface SignalRuleHit { id: string; points: number; matched: boolean; unknown?: boolean; detail?: string }
+export interface SignalRuleHit { id: string; points: number; matched: boolean; unknown?: boolean; detail?: string; metrics?: Record<string, number | boolean | string | null> }
 export interface SignalField { value: boolean | null; agreement: string; verified: boolean; carriedFrom: string | null }
 export interface SignalSymbolInput {
   symbol: string;
@@ -210,10 +210,10 @@ export function signalFor(s: SignalSymbolInput, rules: SignalRules = SIGNAL_RULE
   const deep = deep52 || deep63;
   const drawdownEntry = !damage && revenueKnown && positives >= 2 && keyConfirmed.length >= rules.minConfirmedKeyFields && stable && (relative52 || relative63);
   sig.ruleHits.push(
-    { id: "drawdown-size", points: 0, matched: deep, detail: `252-session ${t?.belowHigh52wPercent ?? "unknown"}% / ${DRAWDOWN_ENTRY_52W * 100}%; 63-session ${t?.belowHigh63Percent ?? "unknown"}% / ${DRAWDOWN_ENTRY_63D * 100}%` },
-    { id: "drawdown-relative", points: 0, matched: Boolean(relative52 || relative63), unknown: deep && !(relative52 || relative63) && ((deep52 && t?.benchmarkDrawdown52wPercent == null) || (deep63 && t?.benchmarkDrawdown63Percent == null)), detail: `Sector median or SPY; maximum excess ${SECTOR_EXCESS_MAX * 100} percentage points; 252-session benchmark ${t?.benchmarkDrawdown52wPercent ?? "unknown"}%; 63-session benchmark ${t?.benchmarkDrawdown63Percent ?? "unknown"}%` },
-    { id: "drawdown-fundamentals", points: 0, matched: !damage && revenueKnown && positives >= 2 && keyConfirmed.length >= rules.minConfirmedKeyFields, detail: `${positives} fresh positive fundamentals; revenue known ${revenueKnown}; ${keyConfirmed.length} confirmed key fields; damage ${damage}` },
-    { id: "drawdown-stabilised", points: 0, matched: stable, detail: `Higher low ${t?.stabilisedHigherLow ?? "unknown"}; above MA20 ${t?.vsMa20Percent ?? "unknown"}%` },
+    { id: "drawdown-size", points: 0, matched: deep, detail: `252-session ${t?.belowHigh52wPercent ?? "unknown"}% / ${DRAWDOWN_ENTRY_52W * 100}%; 63-session ${t?.belowHigh63Percent ?? "unknown"}% / ${DRAWDOWN_ENTRY_63D * 100}%`, metrics: { drop52: t?.belowHigh52wPercent ?? null, drop63: t?.belowHigh63Percent ?? null } },
+    { id: "drawdown-relative", points: 0, matched: Boolean(relative52 || relative63), unknown: deep && !(relative52 || relative63) && ((deep52 && t?.benchmarkDrawdown52wPercent == null) || (deep63 && t?.benchmarkDrawdown63Percent == null)), detail: `Sector median or SPY; maximum excess ${SECTOR_EXCESS_MAX * 100} percentage points; 252-session benchmark ${t?.benchmarkDrawdown52wPercent ?? "unknown"}%; 63-session benchmark ${t?.benchmarkDrawdown63Percent ?? "unknown"}%`, metrics: { excess52: t?.belowHigh52wPercent != null && t.benchmarkDrawdown52wPercent != null ? t.belowHigh52wPercent - t.benchmarkDrawdown52wPercent : null, excess63: t?.belowHigh63Percent != null && t.benchmarkDrawdown63Percent != null ? t.belowHigh63Percent - t.benchmarkDrawdown63Percent : null, benchmark52: t?.benchmarkKind52w ?? null, benchmark63: t?.benchmarkKind63d ?? null } },
+    { id: "drawdown-fundamentals", points: 0, matched: !damage && revenueKnown && positives >= 2 && keyConfirmed.length >= rules.minConfirmedKeyFields, detail: `${positives} fresh positive fundamentals; revenue known ${revenueKnown}; ${keyConfirmed.length} confirmed key fields; damage ${damage}`, metrics: { revenueKnown, positives, confirmedFields: keyConfirmed.length } },
+    { id: "drawdown-stabilised", points: 0, matched: stable, detail: `Higher low ${t?.stabilisedHigherLow ?? "unknown"}; above MA20 ${t?.vsMa20Percent ?? "unknown"}%`, metrics: { higherLow: t?.stabilisedHigherLow ?? null, aboveMa20: t?.vsMa20Percent ?? null } },
   );
   if (damage) {
     sig.reasons.push(trendBroken || deep ? "Fundamental damage with a broken trend or a large drawdown breaks the thesis." : "Fundamental rejection criteria apply.");

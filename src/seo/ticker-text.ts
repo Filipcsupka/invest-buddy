@@ -14,9 +14,8 @@ export interface TickerSeoText {
 /**
  * Neutral per-ticker text from the numbers: core rules met, rule state, as-of date and data coverage.
  * Pure. Returns null when the ticker has no stored score, so the caller keeps its existing text.
- * Uses the same counts as the page (displayScore). No price, no rating, no action wording, so ADVICE_OUTPUT does not change it.
  */
-export function tickerSeoText(locale: Locale, ticker: string, name: string, result: Pick<ScoreResult, "state" | "asOf" | "ruleHits"> | null): TickerSeoText | null {
+export function tickerSeoText(locale: Locale, ticker: string, name: string, result: Pick<ScoreResult, "state" | "asOf" | "ruleHits"> | null, stateLabel?: string): TickerSeoText | null {
   if (!result) return null;
   const t = seoMessages[locale];
   const m = getMessages(locale);
@@ -32,7 +31,7 @@ export function tickerSeoText(locale: Locale, ticker: string, name: string, resu
   }
   const core = new Set<string>(CORE_RULES.map((rule) => rule.id));
   const met = result.ruleHits.filter((hit) => hit.matched === true && core.has(hit.id)).length;
-  const values = { ticker, label, date, met, rules: plural(locale, t.rulesTotal, display.coreTotal), state: m.states[display.state], known: display.coreKnown };
+  const values = { ticker, label, date, met, rules: plural(locale, t.rulesTotal, display.coreTotal), state: stateLabel ?? m.states[display.state], known: display.coreKnown };
   return {
     title: fill(t.title, values),
     description: fill(date ? t.description : t.descriptionNoDate, values),

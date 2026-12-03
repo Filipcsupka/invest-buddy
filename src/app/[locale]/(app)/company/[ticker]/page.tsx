@@ -41,15 +41,38 @@ import { publicEarningsDate } from "@/data/catalyst-calendar-store";
 import { MarketCapSection, ownerMarketCap } from "./market-cap-section";
 import { requireCompanyDataAccess } from "../../owner/data/access";
 export const dynamic = "force-dynamic";
-import { fill, formatDate, formatPercent, formatPrice, getMessages, isLocale, type Locale } from "@/i18n";
+import { fill, formatDate, formatNumber, formatPercent, formatPrice, getMessages, isLocale, type Locale } from "@/i18n";
 import { pageMetadata } from "@/i18n/metadata";
 import { TickerSeoSummary } from "@/components/ticker-seo-summary";
 import { tickerSeoText } from "@/seo/ticker-text";
 import { ruleGroups } from "@/i18n/rules";
 import { BONUS_RULE_IDS, displayScore } from "@/engine/display-score";
 import { reasonsFor, rejectionChecks, ruleDetail, ruleThreshold, sectorLabel, stateKey } from "@/i18n/score-text";
+import type { SignalRuleHit } from "@/engine/signals";
 
 type Params = { params: Promise<{ locale: string; ticker: string }> };
+
+function drawdownRowsFor(locale: Locale, hits: SignalRuleHit[]) {
+  const m = getMessages(locale);
+  const d = m.status.drawdownEntry;
+  const hit = (id: string) => hits.find((item) => item.id === id);
+  const value = (id: string, key: string) => hit(id)?.metrics?.[key] ?? null;
+  const percent = (id: string, key: string) => typeof value(id, key) === "number" ? formatPercent(locale, Number(value(id, key)) / 100, 1) : m.status.noData;
+  const points = (id: string, key: string) => typeof value(id, key) === "number" ? formatNumber(locale, Number(value(id, key)), 1) : m.status.noData;
+  const count = (id: string, key: string) => typeof value(id, key) === "number" ? Number(value(id, key)) : m.status.noData;
+  const yesNo = (id: string, key: string) => value(id, key) === null ? m.common.unknown : value(id, key) === true ? m.common.yes : m.common.no;
+  const comparison = (key: string) => value("drawdown-relative", key) === "sector" ? locale === "sk" ? "sektor" : "sector" : value("drawdown-relative", key) === "SPY" ? "SPY" : m.status.noData;
+  const mark = (id: string) => hit(id)?.unknown ? "none" as const : hit(id)?.matched ? "pass" as const : "fail" as const;
+  const word = (id: string) => mark(id) === "pass" ? m.common.met : mark(id) === "fail" ? m.common.notMet : m.status.noData;
+  const row = (id: string, name: string, detail: string, source = id) => ({ id, name, value: detail, result: mark(source), word: word(source) });
+  return [
+    row("drawdown-size", d.drop, fill(d.dropValue, { drop52: percent("drawdown-size", "drop52"), drop63: percent("drawdown-size", "drop63") })),
+    row("drawdown-relative", d.relative, fill(d.relativeValue, { benchmark52: comparison("benchmark52"), excess52: points("drawdown-relative", "excess52"), benchmark63: comparison("benchmark63"), excess63: points("drawdown-relative", "excess63") })),
+    row("drawdown-revenue", d.revenue, yesNo("drawdown-fundamentals", "revenueKnown"), "drawdown-fundamentals"),
+    row("drawdown-positives", d.positives, fill(d.positivesValue, { count: count("drawdown-fundamentals", "positives"), fields: count("drawdown-fundamentals", "confirmedFields") }), "drawdown-fundamentals"),
+    row("drawdown-stabilised", d.stable, fill(d.stableValue, { higherLow: yesNo("drawdown-stabilised", "higherLow"), aboveMa20: percent("drawdown-stabilised", "aboveMa20") })),
+  ];
+}
 
 // Rendered per request (force-dynamic): the ticker universe is read from the database at run time, so nothing
 // is prebuilt and unknown tickers are resolved by load() below. No generateStaticParams: it would need the
@@ -69,7 +92,12 @@ async function load(params: Params["params"]) {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { locale, instrument, data, result } = await load(params);
   const m = getMessages(locale);
-  const seo = tickerSeoText(locale, instrument.ticker, instrument.name, result);
+  const [portfolio, ideaRow] = await Promise.all([latestPortfolio(), companyIdea(instrument.ticker)]);
+  const held = portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === instrument.ticker) ?? false;
+  const current = result && (held || ideaRow?.drawdownEntry) && !data.sample ? (await currentHeldSignals(result.asOf, [instrument.ticker]))[0] : undefined;
+  const currentDrawdown = current && ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(current.action) && current.reasons.some((reason) => reason.startsWith("Drawdown entry:"));
+  const ideaDrawdown = ideaRow?.drawdownEntry && ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(ideaRow.idea.action);
+  const seo = tickerSeoText(locale, instrument.ticker, instrument.name, result, current ? currentDrawdown ? m.status.drawdownEntry.label : undefined : ideaDrawdown ? m.status.drawdownEntry.label : undefined);
   return pageMetadata(locale, `/company/${instrument.ticker}`, seo?.title ?? (instrument.name === instrument.ticker ? instrument.ticker : fill(m.meta.companyTitle, { ticker: instrument.ticker, name: instrument.name })), seo?.description ?? fill(data.sample ? m.meta.companyDescription : m.meta.companyDescriptionLive, { ticker: instrument.ticker }), `/${locale}/company/${instrument.ticker}/opengraph-image`);
 }
 
@@ -133,12 +161,14 @@ async function Company({ params }: Params) {
     instrumentUniverse(),
   ]);
   const held = portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === instrument.ticker) ?? false;
-  const currentHeld = held && !data.sample ? (await currentHeldSignals(result.asOf, [instrument.ticker]))[0] : undefined;
-  const currentBuy = currentHeld && ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(currentHeld.action);
+  const currentSignal = (held || ideaRow?.drawdownEntry) && !data.sample ? (await currentHeldSignals(result.asOf, [instrument.ticker]))[0] : undefined;
+  const currentBuy = currentSignal && ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(currentSignal.action);
   const buyIdea = ideaRow && ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"].includes(ideaRow.idea.action);
-  const drawdownEntry = Boolean(currentHeld ? currentBuy && currentHeld.reasons.some((reason) => reason.startsWith("Drawdown entry:")) : buyIdea && ideaRow?.drawdownEntry);
-  const displayState = currentBuy || drawdownEntry ? "setup" : state;
-  const displayView = currentBuy || drawdownEntry ? { ...view, display: { ...view.display, state: "setup" as const } } : view;
+  const drawdownEntry = Boolean(currentSignal ? currentBuy && currentSignal.reasons.some((reason) => reason.startsWith("Drawdown entry:")) : buyIdea && ideaRow?.drawdownEntry);
+  const displayState = drawdownEntry ? "setup" : view.display.state;
+  const displayView = drawdownEntry ? { ...view, display: { ...view.display, state: "setup" as const } } : view;
+  const stateLabel = drawdownEntry ? m.status.drawdownEntry.label : m.status.labels[displayState];
+  const drawdownRows = drawdownEntry && currentSignal?.ruleHits?.length ? drawdownRowsFor(locale, currentSignal.ruleHits) : undefined;
   // Flags read stored facts only and never feed the score. Short interest is not collected yet, so it shows no data.
   const flagResults = companyFlags({ bars: result.inputs.bars, shares, operatingIncome: interest.operatingIncome, interestExpense: interest.interestExpense, shortInterestPercent: null });
   const index = instruments.findIndex((item) => item.ticker === instrument.ticker);
@@ -147,11 +177,11 @@ async function Company({ params }: Params) {
 
   const c = getCompanyMessages(locale);
   const pullback = displayState === "watch" && result.pullbackInUptrend;
-  const chip = <StateChip state={kitState(displayState, pullback)} label={pullback ? `${m.status.labels.watch}, ${m.states.pullback}` : m.status.labels[displayState]} />;
+  const chip = <StateChip state={kitState(displayState, pullback)} label={pullback ? `${m.status.labels.watch}, ${m.states.pullback}` : stateLabel} />;
   let rowIndex = 0;
 
   const lastBar = result.inputs.bars.at(-1);
-  const dialLabel = pullback ? `${m.status.labels.watch}, ${m.states.pullback}` : m.status.labels[displayState];
+  const dialLabel = pullback ? `${m.status.labels.watch}, ${m.states.pullback}` : stateLabel;
   const sourceLabel = instrument.source === "sample extension" ? (data.sample ? m.common.extension : m.common.universe) : instrument.source === "discovery" ? m.common.discovery : m.common.guide;
   const facts: { label: string; value: ReactNode }[] = [
     { label: m.company.sector, value: sectorLabel(locale, instrument.sector) },
@@ -200,7 +230,7 @@ async function Company({ params }: Params) {
           <p className="company-meta">
             <span className="company-sector">{sectorLabel(locale, instrument.sector)}</span>
             {chip}
-            {held && <span className="tag">{heldWithoutBuy(state, currentHeld ?? (buyIdea ? { action: ideaRow!.idea.action } : null)) ? m.portfolio.heldNoSignal : m.portfolio.held}</span>}
+            {held && <span className="tag">{heldWithoutBuy(state, currentSignal ?? (buyIdea ? { action: ideaRow!.idea.action } : null)) ? m.portfolio.heldNoSignal : m.portfolio.held}</span>}
           </p>
           {lastBar ? (
             <p className="co-price">
@@ -208,7 +238,7 @@ async function Company({ params }: Params) {
               <span className="co-price-label">{m.chart.close}, {formatDate(locale, lastBar.date)}</span>
             </p>
           ) : null}
-          <TickerSeoSummary locale={locale} ticker={instrument.ticker} name={instrument.name} result={result} />
+          <TickerSeoSummary locale={locale} ticker={instrument.ticker} name={instrument.name} result={result} stateLabel={drawdownEntry ? stateLabel : undefined} />
         </div>
         <div className="co-hero-dial">
           <RuleScan
@@ -218,10 +248,12 @@ async function Company({ params }: Params) {
               const res = !hit || hit.unknown ? "none" : hit.matched ? "pass" : "fail";
               return { id: rule.id, name: m.status.ruleShort[rule.id] ?? rule.id, max: rule.points, result: res, word: res === "pass" ? m.common.met : res === "fail" ? m.common.notMet : m.status.noData } as const;
             })}
+            drawdownRows={drawdownRows}
+            drawdownTitle={m.status.drawdownEntry.checksTitle}
             percent={view.display.state === "broken" || !scored ? null : view.display.percent ?? null}
             locale={locale}
             stateLabel={dialLabel}
-            caption={view.display.state === "broken" ? m.status.pointsNotCountedPlain : getKitMessages(locale).scan.caption}
+            caption={view.display.state === "broken" ? m.status.pointsNotCountedPlain : drawdownEntry ? m.status.drawdownEntry.scoreCaption : getKitMessages(locale).scan.caption}
             noDataLabel={m.status.noData}
             describedBy="score-disclaimer"
             state={kitState(displayState, pullback)}
@@ -256,6 +288,7 @@ async function Company({ params }: Params) {
           methodHref={`/${locale}/methodology#states`}
           reasons={reasons}
           pullbackLabel={pullback ? m.states.pullback : null}
+          stateLabelOverride={drawdownEntry ? stateLabel : undefined}
           describedBy="score-disclaimer"
           coreMet={coreRulesMet(result.ruleHits)}
           disclaimer={<OperatorDisclosure text={m.common.operatorDisclosure} />}
@@ -381,7 +414,7 @@ async function Company({ params }: Params) {
           {ideaRow ? (
             <section className="co-card co-card-paid co-idea" aria-labelledby="idea" data-o="7">
               <PaidPart id="idea-card" head={ideaHead} viewer={viewer} locale={locale} status={chip}>
-                {(v) => <PaywallSegment id="idea-card" viewer={v} locale={locale}><IdeaCard idea={ideaRow.idea} locale={locale} showAmounts={false} stateLabel={m.states[displayState]} nested held={held && Boolean(buyIdea)} drawdownEntry={drawdownEntry} /></PaywallSegment>}
+                {(v) => <PaywallSegment id="idea-card" viewer={v} locale={locale}><IdeaCard idea={ideaRow.idea} locale={locale} showAmounts={false} stateLabel={stateLabel} nested held={held && Boolean(buyIdea)} drawdownEntry={drawdownEntry} /></PaywallSegment>}
               </PaidPart>
             </section>
           ) : (

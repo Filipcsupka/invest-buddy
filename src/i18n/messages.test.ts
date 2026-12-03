@@ -61,7 +61,7 @@ describe("status and company wording", () => {
     for (const [key, value] of [...leaves(messages.en as unknown as Tree), ...leaves(messages.sk as unknown as Tree)]) {
       if (!/^(status|company)\./.test(key)) continue;
       // Held back by ADVICE_OUTPUT (docs/wording-gate.md), and the existing "not personal advice" disclaimer.
-      if (key === "status.advice.setup" || key === "status.headlineAdvice.setup" || key === "company.ideaNote") continue;
+      if (key === "status.advice.setup" || key === "status.headlineAdvice.setup" || key === "status.drawdownEntry.label" || key === "company.ideaNote") continue;
       expect(words.test(value), `${key}: ${value}`).toBe(false);
     }
   });

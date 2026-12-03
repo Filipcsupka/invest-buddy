@@ -24,6 +24,7 @@ Public cards never show the stored EUR amount, even when `ADVICE_OUTPUT` is on. 
 - Company and dashboard: “Nákupy insiderov alebo inštitúcií” describes source data. “Bez signálu na ďalší nákup” states that no purchase signal exists. “Znížený výhľad” and related rejection text describe guidance changes.
 - Owner allocation: `ownerAllocation.*` contains add, buy and reduce terms in both locales. It remains behind `OWNER_VIEW`; it is not a public route while that flag is off.
 - The daily digest and Telegram post use localized rule states only. Future email templates must follow the same rule while `ADVICE_OUTPUT` is off.
+- A qualifying drawdown-entry Buy shows “Buy on drawdown” / “Nákup pri prepade” as its state. Its percentage remains the rule score; “Conditions met” / “Podmienky splnené” names the score-threshold Setup state.
 
 Before enabling the flag, check the English and Slovak company card, ideas list, sizing page, track record and alert templates with the lawyer. Rule state labels are still visible with the flag off; a legal objection to those labels requires a separate product decision.
 
@@ -132,10 +133,10 @@ The shortlist on the scanner (docs/shortlist.md) is visible to the owner and to 
 
 ## Dashboard (`dashboard-messages.*`)
 
-The dashboard shows the owner's portfolio against SPY with the `portfolio.*` strings, then the stock state changes and highest scores, then the ETF rating band changes and highest ratings. The asset class cards show each class's share of the portfolio, the number of positions and “Return against cost (past, not a forecast)” / “Výnos voči nákupnej cene (minulosť, nie prognóza)”. They give no amount. With no ETF held, the ETF card says “No ETF held” / “Žiadne ETF v portfóliu”. Stock states use the rule state labels, so the green state reads “Conditions met” while `ADVICE_OUTPUT` is off. ETF bands use the `etf-messages` band names. The tile notes say that a score or rating is the share of rule points met and not a forecast.
+The dashboard shows the owner's portfolio against SPY with the `portfolio.*` strings, then the stock state changes and highest scores, then the ETF rating band changes and highest ratings. The asset class cards show each class's share of the portfolio, the number of positions and “Return against cost (past, not a forecast)” / “Výnos voči nákupnej cene (minulosť, nie prognóza)”. They give no amount. With no ETF held, the ETF card says “No ETF held” / “Žiadne ETF v portfóliu”. Stock states use the rule state labels: score-threshold Setup reads “Conditions met” and qualifying drawdown-entry Buy reads “Buy on drawdown” while `ADVICE_OUTPUT` is off. ETF bands use the `etf-messages` band names. The tile notes say that a score or rating is the share of rule points met and not a forecast.
 
 The ranked order is still an open lawyer question in `legal-pack.md`. The dashboard places ranked stocks and ETFs near the portfolio's past returns. Review that combined presentation before public release.
 
 ## Status label (ST1)
 
-`status.advice.setup` ("Buy zone", "Zóna nákupu") and `status.headlineAdvice.setup` are used only when `ADVICE_OUTPUT` is on. With the flag off the green state reads "Conditions met" / "Podmienky splnené".
+`status.advice.setup` ("Buy zone", "Zóna nákupu") and `status.headlineAdvice.setup` are used only when `ADVICE_OUTPUT` is on. The score-threshold Setup state reads "Conditions met" / "Podmienky splnené". A qualifying drawdown-entry Buy reads "Buy on drawdown" / "Nákup pri prepade".

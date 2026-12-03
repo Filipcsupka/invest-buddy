@@ -58,6 +58,7 @@ a.preset:hover { border-color: var(--signal); translate: 0 -2px; box-shadow: var
 .groups { display: grid; gap: var(--s3); min-width: 0; }
 .group { --state: var(--st-none); min-width: 0; scroll-margin-top: calc(var(--header-h) + var(--s4)); }
 .group[data-state="setup"] { --state: var(--st-setup); }
+.group[data-state="drawdown"] { --state: var(--st-setup); }
 .group[data-state="watch"] { --state: var(--st-watch); }
 .group[data-state="wait"] { --state: var(--st-wait); }
 .group[data-state="ignore"] { --state: var(--st-ignore); }

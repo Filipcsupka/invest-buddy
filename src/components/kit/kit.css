@@ -1141,6 +1141,12 @@ a.kit-card:hover,
 .kit-scan-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kit-scan-pts { font-size: 0.82rem; color: var(--ink-3); }
 .kit-scan-list li[data-result="pass"] .kit-scan-pts { color: var(--st-setup); font-weight: 700; }
+.kit-scan-drawdown { margin-top: var(--s3, 0.75rem); padding-top: var(--s3, 0.75rem); border-top: 1px solid var(--rule); }
+.kit-scan-checks { list-style: none; margin: var(--s2, 0.5rem) 0 0; padding: 0; display: grid; gap: var(--s2, 0.5rem); }
+.kit-scan-checks li { display: grid; grid-template-columns: 1.25rem 1fr; column-gap: var(--s2, 0.5rem); font-size: 0.8rem; }
+.kit-scan-checks li > .num { grid-column: 2; color: var(--ink-3); overflow-wrap: anywhere; }
+.kit-scan-check-mark { font-weight: 800; }
+.kit-scan-checks li[data-result="pass"] .kit-scan-check-mark { color: var(--st-setup); }
 .kit-scan-sweep { position: absolute; left: 0; right: 0; top: 0; height: 3rem; pointer-events: none; opacity: 0;
   background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--st-setup) 22%, transparent), transparent); }
 @media (prefers-reduced-motion: no-preference) {

@@ -1,12 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Signal } from "@/engine/signals";
 
 const universe = vi.fn();
 const scores = vi.fn();
 const idea = vi.fn();
 const review = vi.fn();
 const portfolio = vi.fn();
-const heldSignals = vi.fn(async () => [] as { symbol: string; action: string; reasons: string[] }[]);
+const heldSignals = vi.fn(async () => [] as Partial<Signal>[]);
 vi.mock("@/data/held-signals", () => ({ currentHeldSignals: () => heldSignals() }));
 const history = vi.fn();
 const viewHeader = vi.fn<() => string | null>(() => null);
@@ -228,7 +229,8 @@ describe("company page", () => {
     portfolio.mockResolvedValue({ weights: [{ symbol: row.instrument.ticker, weightPercent: 12 }] });
     const html = renderToStaticMarkup(await Company(props(row.instrument.ticker)));
     expect(html).toContain('class="tag">In portfolio</span>');
-    expect(html).toContain("Conditions met");
+    expect(html).toContain("Buy on drawdown");
+    expect(html).not.toContain("Conditions met");
     expect(html).not.toContain("no signal for another purchase");
     expect(html).toContain('data-state="setup" aria-labelledby="status-title"');
   });
@@ -353,17 +355,37 @@ describe("company page", () => {
   describe("latest idea card", () => {
     const [add, watch] = sampleIdeas;
     const withIdea = (i: typeof add, extra = {}) => ({ idea: { ...i, ...extra }, sample: false });
-    it("shows conditions met by a drawdown Buy even when the point score is Ignore", async () => {
+    it.each(["en", "sk"] as const)("shows the drawdown state and engine checks when the rule score is Ignore (%s)", async (locale) => {
       process.env.ADVICE_OUTPUT = "on";
       const [row] = await scoredUniverse();
       universe.mockResolvedValue([row.instrument]);
       scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state: "Ignore", total: 5 } }], sample: false, lastUpdated: row.result.asOf, stale: false });
       idea.mockResolvedValue({ ...withIdea(add), drawdownEntry: true });
-      const html = renderToStaticMarkup(await Company(props(row.instrument.ticker)));
-      expect(html).toContain("Conditions met");
-      expect(html).not.toContain('>Ignore</');
+      heldSignals.mockResolvedValue([{ symbol: row.instrument.ticker, action: "ADD", reasons: ["Drawdown entry: 252-session drop"], ruleHits: [
+        { id: "drawdown-size", points: 0, matched: true, metrics: { drop52: 25.5, drop63: 16 } },
+        { id: "drawdown-relative", points: 0, matched: true, metrics: { excess52: 4.5, excess63: 3, benchmark52: "sector", benchmark63: "SPY" } },
+        { id: "drawdown-fundamentals", points: 0, matched: true, metrics: { revenueKnown: true, positives: 3, confirmedFields: 4 } },
+        { id: "drawdown-stabilised", points: 0, matched: true, metrics: { higherLow: true, aboveMa20: 2.5 } },
+      ] }]);
+      const html = renderToStaticMarkup(await Company(props(row.instrument.ticker, locale)));
+      const label = locale === "en" ? "Buy on drawdown" : "Nákup pri prepade";
+      expect(html).toContain(label);
+      expect(html).not.toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
       expect(html).toContain('data-state="setup" aria-labelledby="status-title"');
-      expect(html).toContain("Drawdown entry:");
+      const summary = html.match(/<p class="seo-summary"[^>]*>(.*?)<\/p>/)?.[1];
+      expect(summary).toContain(label);
+      expect(summary).not.toContain(locale === "en" ? "Not now" : "Mimo výberu");
+      expect(JSON.stringify(await page.generateMetadata(props(row.instrument.ticker, locale)))).toContain(label);
+      const scan = html.match(/<section class="kit-scan"[\s\S]*?<\/section>/)?.[0] ?? "";
+      expect(scan).toContain(locale === "en" ? "Rule score" : "Skóre pravidiel");
+      expect(scan).toContain(locale === "en" ? "Drawdown entry checks" : "Kontroly nákupu pri prepade");
+      expect(scan).toContain(locale === "en" ? "25.5%" : "25,5 %");
+      expect(scan).toContain(locale === "en" ? "4.5 pp" : "4,5 p. b.");
+      expect(scan).toContain(locale === "en" ? "Revenue confirmed not declining" : "Potvrdené neklesajúce tržby");
+      expect(scan).toContain(locale === "en" ? "3 positive" : "3 kladné");
+      expect(scan).toContain(locale === "en" ? "Higher low" : "Vyššie minimum");
+      expect(scan.match(/class="kit-scan-check-mark"/g)).toHaveLength(5);
+      expect(scan.match(/data-result="pass"/g)?.length).toBeGreaterThanOrEqual(5);
     });
     it.each(["en", "sk"])("shows the holding badge beside a Buy signal (%s)", async (locale) => {
       process.env.ADVICE_OUTPUT = "on";

@@ -35,8 +35,13 @@ it("shows only known document labels while preserving every source link", () => 
 describe("idea card", () => {
   it.each(["en", "sk"] as const)("shows the drawdown conditions and reason on a stored drawdown Buy (%s)", (locale) => {
     const out = renderToStaticMarkup(<IdeaCard idea={{ ...add, signature: `${add.signature}|drawdown` }} locale={locale} />);
-    expect(out).toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
+    expect(out).toContain(locale === "en" ? "Buy on drawdown" : "Nákup pri prepade");
+    expect(out).not.toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
     expect(out).toContain(locale === "en" ? "Drawdown entry:" : "Nákup po poklese:");
+    process.env.ADVICE_OUTPUT = "off";
+    const publicCard = renderToStaticMarkup(<IdeaCard idea={{ ...add, signature: `${add.signature}|drawdown` }} locale={locale} stateLabel={locale === "en" ? "Conditions met" : "Podmienky splnené"} />);
+    expect(publicCard).toContain(locale === "en" ? "Buy on drawdown" : "Nákup pri prepade");
+    expect(publicCard).not.toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
   });
   it.each(["en", "sk"] as const)("uses one public Buy action and the held badge (%s)", (locale) => {
     const out = renderToStaticMarkup(<IdeaCard idea={add} locale={locale} held />);

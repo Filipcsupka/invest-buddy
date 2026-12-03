@@ -14,6 +14,8 @@ export interface RuleScanRow {
 
 export interface RuleScanProps {
   rows: RuleScanRow[];
+  drawdownRows?: { id: string; name: string; value: string; result: "pass" | "fail" | "none"; word: string }[];
+  drawdownTitle?: string;
   /** Score in percent, or null when there is none. */
   percent: number | null;
   locale: Locale;
@@ -31,7 +33,7 @@ export interface RuleScanProps {
  * A scan plate: a sweep passes over the nine core rules once on load and a sonar ring pings each rule that is met.
  * Every row keeps its name, points and result as text, so the plate is the full rule list in small, not only marks.
  */
-export function RuleScan({ rows, percent, locale, stateLabel, caption, title, noDataLabel, describedBy, state }: RuleScanProps) {
+export function RuleScan({ rows, drawdownRows, drawdownTitle, percent, locale, stateLabel, caption, title, noDataLabel, describedBy, state }: RuleScanProps) {
   return (
     <section className="kit-scan" aria-label={title} aria-describedby={describedBy} data-state={state}>
       <span className="kit-scan-sweep" aria-hidden="true" />
@@ -55,6 +57,7 @@ export function RuleScan({ rows, percent, locale, stateLabel, caption, title, no
           </li>
         ))}
       </ol>
+      {drawdownRows?.length ? <div className="kit-scan-drawdown"><p className="kit-scan-title">{drawdownTitle}</p><ul className="kit-scan-checks">{drawdownRows.map((row) => <li key={row.id} data-result={row.result}><span className="kit-scan-check-mark" role="img" aria-label={row.word}>{row.result === "pass" ? "✓" : row.result === "fail" ? "×" : "–"}</span><span>{row.name}</span><span className="num">{row.value}</span></li>)}</ul></div> : null}
     </section>
   );
 }

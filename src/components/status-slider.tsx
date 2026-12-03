@@ -85,8 +85,9 @@ export function StatusTrack({ view, m, adviceOutput }: { view: StatusView; m: Me
   );
 }
 
-export function summarySentence(view: StatusView, m: Messages, adviceOutput: boolean, locale: Locale): string {
-  const label = statusLabel(m, view.display.state, adviceOutput);
+export function summarySentence(view: StatusView, m: Messages, adviceOutput: boolean, locale: Locale, stateLabel?: string): string {
+  const label = stateLabel ?? statusLabel(m, view.display.state, adviceOutput);
+  if (stateLabel) return fill(m.status.drawdownEntry.summaryAria, { label, percent: formatScorePercent(locale, view.display.percent ?? 0), known: view.display.coreKnown, total: view.display.coreTotal });
   if (view.display.state === "insufficient") return fill(m.status.summaryAriaNone, { label });
   if (view.display.state === "broken") return fill(m.status.summaryAriaBroken, { label });
   return fill(m.status.summaryAria, { label, step: (activeStep(view.display.state) ?? 0) + 1, percent: formatScorePercent(locale, view.display.percent ?? 0), known: view.display.coreKnown, total: view.display.coreTotal });
@@ -164,6 +165,7 @@ export interface StatusPanelProps {
   reasons: string[];
   groups?: { short: string; name: string; score: number; max: number; noData: number }[];
   pullbackLabel?: string | null;
+  stateLabelOverride?: string;
   disclaimer?: ReactNode;
   describedBy?: string;
   /** Core rules met, for the "Meets n of m rules" line. Omitted: no line. */
@@ -178,8 +180,8 @@ export interface StatusPanelProps {
  * Header of the company page: the dial settles on the percent, the band label leads the reading column, then the
  * rule count, the five-step track with the cutoffs, the ADR line beside the score, coverage, bonus and chips.
  */
-export function StatusPanel({ view, m, locale, adviceOutput, asOf, methodHref, reasons, pullbackLabel, disclaimer, describedBy, coreMet, variant = "panel", className }: StatusPanelProps) {
-  const label = statusLabel(m, view.display.state, adviceOutput);
+export function StatusPanel({ view, m, locale, adviceOutput, asOf, methodHref, reasons, pullbackLabel, stateLabelOverride, disclaimer, describedBy, coreMet, variant = "panel", className }: StatusPanelProps) {
+  const label = stateLabelOverride ?? statusLabel(m, view.display.state, adviceOutput);
   const scored = view.display.state !== "insufficient";
   const broken = view.display.state === "broken";
   const dialState = kitState(view.display.state, Boolean(pullbackLabel));
@@ -194,9 +196,9 @@ export function StatusPanel({ view, m, locale, adviceOutput, asOf, methodHref, r
             {pullbackLabel ? <span className={styles.qualifier}>{pullbackLabel}</span> : null}
           </h2>
           {asOf ? <p className={styles.sub}><span>{fill(m.status.asOf, { date: asOf })}</span></p> : null}
-          <p className="visually-hidden" id="status-summary">{summarySentence(view, m, adviceOutput, locale)}</p>
-          <StatusTrack view={view} m={m} adviceOutput={adviceOutput} />
-          {coreMet !== undefined && scored && !broken ? <p className={styles.cutoffs} data-cutoffs="">{m.status.cutoffs}</p> : null}
+          <p className="visually-hidden" id="status-summary">{summarySentence(view, m, adviceOutput, locale, stateLabelOverride)}</p>
+          {stateLabelOverride ? null : <StatusTrack view={view} m={m} adviceOutput={adviceOutput} />}
+          {coreMet !== undefined && scored && !broken && !stateLabelOverride ? <p className={styles.cutoffs} data-cutoffs="">{m.status.cutoffs}</p> : null}
           {reasons.length > 0 && (broken || !scored) ? <p className={styles.because}>{fill(broken ? m.status.brokenBecause : m.status.insufficientBecause, { reasons: reasons.join("; ") })}</p> : null}
         </div>
         <div className={`${styles.tile} ${styles.tRules}`}>
@@ -257,9 +259,9 @@ export function StatusPanel({ view, m, locale, adviceOutput, asOf, methodHref, r
             <StatusCoverage view={view} m={m} adviceOutput={adviceOutput} />
           </div>
         ) : null}
-        <p className="visually-hidden" id="status-summary">{summarySentence(view, m, adviceOutput, locale)}</p>
-        <StatusTrack view={view} m={m} adviceOutput={adviceOutput} />
-        {coreMet !== undefined && scored && !broken ? <p className={styles.cutoffs} data-cutoffs="">{m.status.cutoffs}</p> : null}
+        <p className="visually-hidden" id="status-summary">{summarySentence(view, m, adviceOutput, locale, stateLabelOverride)}</p>
+        {stateLabelOverride ? null : <StatusTrack view={view} m={m} adviceOutput={adviceOutput} />}
+        {coreMet !== undefined && scored && !broken && !stateLabelOverride ? <p className={styles.cutoffs} data-cutoffs="">{m.status.cutoffs}</p> : null}
         <AdrLine text={m.common.disclaimer} id="score-disclaimer" />
         {reasons.length > 0 && (broken || !scored) ? <p className={styles.because}>{fill(broken ? m.status.brokenBecause : m.status.insufficientBecause, { reasons: reasons.join("; ") })}</p> : null}
       </div>

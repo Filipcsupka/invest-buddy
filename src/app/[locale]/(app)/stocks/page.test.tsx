@@ -2,13 +2,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 // Admin is the owner only (a session user id in OWNER_USER_IDS); AUTH off no longer makes every visitor admin.
 const owner = vi.hoisted(() => ({ on: true, as: null as null | Record<string, unknown> }));
-const current = vi.hoisted(() => ({ live: false, action: "ADD" }));
-vi.mock("@/data/held-signals", () => ({ currentHeldSignals: async () => [{ symbol: "NVDA", action: current.action, reasons: ["Drawdown entry: 252-session drop"] }] }));
+const current = vi.hoisted(() => ({ live: false, action: "ADD", reason: "Drawdown entry: 252-session drop", ordinarySetup: false }));
+vi.mock("@/data/held-signals", () => ({ currentHeldSignals: async () => [{ symbol: "NVDA", action: current.action, reasons: [current.reason] }] }));
 vi.mock("@/data/store", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/data/store")>();
   return { ...real, latestScores: async () => {
     const data = await real.latestScores();
-    return current.live ? { ...data, sample: false, rows: data.rows.map((row) => row.instrument.ticker === "NVDA" ? { ...row, result: { ...row.result, state: "Ignore", total: 5, ruleHits: row.result.ruleHits.map((hit) => ({ ...hit, matched: false })) } } : row) } : data;
+    return current.live ? { ...data, sample: false, rows: data.rows.map((row) => row.instrument.ticker === "NVDA" ? { ...row, result: { ...row.result, state: current.ordinarySetup ? "Setup met (>=18)" : "Ignore", total: current.ordinarySetup ? 25 : 5, ruleHits: row.result.ruleHits.map((hit) => ({ ...hit, matched: current.ordinarySetup, unknown: false })) } } : row) } : data;
   } };
 });
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -18,7 +18,7 @@ vi.mock("@/viewer/get-viewer", async (importOriginal) => {
 });
 import Scanner, { generateMetadata } from "./page";
 
-afterEach(() => { owner.on = true; owner.as = null; current.live = false; current.action = "ADD"; });
+afterEach(() => { owner.on = true; owner.as = null; current.live = false; current.action = "ADD"; current.reason = "Drawdown entry: 252-session drop"; current.ordinarySetup = false; });
 
 it.each(["en", "sk"])("shows the restored state tally above stock filters (%s)", async (locale) => {
   const oldMode = process.env.DATA_MODE;
@@ -41,14 +41,19 @@ describe("scanner route", () => {
     process.env.ADVICE_OUTPUT = advice;
     current.live = true;
     try {
-      const html = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({ q: "NVDA", floor: "off", state: "setup" }) }));
+      const html = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({ q: "NVDA", floor: "off", state: "drawdown" }) }));
       const ticker = html.indexOf('class="ticker" href="/en/company/NVDA"');
       const row = html.slice(html.lastIndexOf("<tr", ticker), html.indexOf("</tr>", ticker) + 5);
       expect(ticker).toBeGreaterThan(0);
-      expect(row).toContain('data-state="setup"');
-      expect(row).toContain("Conditions met");
+      expect(row).toContain('data-state="drawdown"');
+      expect(html).toContain('id="scanner-group-drawdown"');
+      expect(html).not.toContain('id="scanner-group-setup"');
+      expect(row).toContain("Buy on drawdown");
+      expect(row).not.toContain("Conditions met");
       expect(row).toContain('class="tag">In portfolio</span>');
       expect(row).not.toContain("no signal for another purchase");
+      const setupOnly = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({ q: "NVDA", floor: "off", state: "setup" }) }));
+      expect(setupOnly).not.toContain('class="ticker" href="/en/company/NVDA"');
       current.action = "HOLD";
       const withoutBuy = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({ q: "NVDA", floor: "off" }) }));
       expect(withoutBuy).toContain("In portfolio, no signal for another purchase");
@@ -56,6 +61,22 @@ describe("scanner route", () => {
       if (savedMode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = savedMode;
       if (savedAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = savedAdvice;
     }
+  });
+  it.each(["en", "sk"] as const)("shows the drawdown state in the stock row and keeps the ordinary Setup label (%s)", async (locale) => {
+    const savedMode = process.env.DATA_MODE;
+    process.env.DATA_MODE = "fixture";
+    current.live = true;
+    try {
+      const renderRow = async () => {
+        const html = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({ q: "NVDA", floor: "off", state: current.ordinarySetup ? "setup" : "drawdown" }) }));
+        const ticker = html.indexOf(`class="ticker" href="/${locale}/company/NVDA"`);
+        return html.slice(html.lastIndexOf("<tr", ticker), html.indexOf("</tr>", ticker) + 5);
+      };
+      expect(await renderRow()).toContain(locale === "en" ? "Buy on drawdown" : "Nákup pri prepade");
+      current.reason = "Ordinary score threshold";
+      current.ordinarySetup = true;
+      expect(await renderRow()).toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
+    } finally { if (savedMode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = savedMode; }
   });
   it.each(["en", "sk"])("places the benchmark holding badge beside the stock state (%s)", async (locale) => {
     const saved = process.env.DATA_MODE;
