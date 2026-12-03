@@ -6,6 +6,7 @@ import { RULES_SNAPSHOT, RULESET_VERSION } from "./rules";
 
 /** Hash of RULES_SNAPSHOT per ruleset version. Change a rule value: bump the version, add the new pair here and a changelog entry. */
 const KNOWN_HASHES: Record<string, string> = {
+  "2026-12-02.1+2026-12-03.1": "69e3ca40f078e5557a7de709dd31e9416f22b723581c1259fd831a3efea9cf5b",
   "2026-10-11.2+2026-10-14.3": "1e7a969e2afa65307469507dd37a5073e14759dd686a40181235830c877b02f3",
   "2026-12-02.1+2026-12-02.1": "8edcb20082d0a159c556673ed361b4a13ec4b5ebeb3ce802a2f0202237b0b280",
 };

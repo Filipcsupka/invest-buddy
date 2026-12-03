@@ -4,7 +4,7 @@ Date: 2026-10-11. Public scores are informational screening under ADR-001.
 
 ## Current verdict and core score
 
-A current signal supplies Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names Trend setup or Drawdown entry. The core percentage is an evidence diagnostic: earned core points divided by evidenced core points. The page shows both numbers, the number of core rules met and data coverage. Rule weights differ. Catalyst is a separate bonus. Neither the core percentage nor its band decides the verdict. Missing evidence is No data.
+A current signal supplies Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names Trend setup or Drawdown entry. The core percentage is an evidence diagnostic: earned core points divided by evidenced core points. The page shows both numbers, the number of core rules met and data coverage. Rule weights differ. Catalyst is a separate bonus. Entry paths use the Guide score share. Drawdown entry requires at least the 15/25 share of evidenced Guide points and at least 20/25 points with data. The core percentage excludes catalyst, so it can differ from the Guide share. Missing evidence is No data.
 
 ## Decision
 
