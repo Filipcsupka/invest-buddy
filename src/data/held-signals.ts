@@ -1,6 +1,7 @@
 import { getPool } from "../db/pool";
 import { buildJudgeInput, signalInputFor } from "../db/judge-input";
 import { signalFor, type Signal } from "../engine/signals";
+import { volumeAccumulation } from "../engine/indicators";
 import { computeTechnicals } from "./technicals";
 import { latestScores } from "./store";
 import { CACHE_TAGS, webCached } from "./web-cache";
@@ -24,10 +25,12 @@ async function loadCurrentSignals(asOf: string, tickers: readonly string[], held
         guidanceCut: result.consensusValues?.guidanceCut ?? null,
         productCatalyst: fundamentals.productCatalyst,
         insiderOrInstitutionalBuying: fundamentals.insiderOrInstitutionalAccumulation,
+        sectorRotationIntoGrowth: result.inputs.macro.growthSectorRotation,
+        dataTailwind: result.inputs.macro.dataTailwind,
       };
       const fields = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value, agreement: "data_rule", verified: value !== null, carriedFrom: null }]));
       const technicals = computeTechnicals(result.inputs.bars ?? []);
-      const signal = signalFor({ symbol: instrument.ticker, held: heldSet.has(instrument.ticker) ? { valueEur: 1 } : null, score: { total: result.total, state: result.state, evidencedMax: result.evidencedMax }, ruleHits: result.ruleHits, fields, expiredFields: result.expiredFields ?? [], technicals });
+      const signal = signalFor({ symbol: instrument.ticker, held: heldSet.has(instrument.ticker) ? { valueEur: 1 } : null, score: { total: result.total, state: result.state, evidencedMax: result.evidencedMax }, ruleHits: result.ruleHits, fields, expiredFields: result.expiredFields ?? [], accumulationVolume: volumeAccumulation(result.inputs.bars ?? []).matched, technicals });
       return { ...signal, asOf: result.asOf, trendBroken: trendBroken(technicals) };
     });
   }

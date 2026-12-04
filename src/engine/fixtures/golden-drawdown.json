@@ -1,7 +1,7 @@
 {
   "description": "Hand-built quality drawdown entry with a broken trend and a score below the start threshold.",
   "asOf": "2026-10-08",
-  "signalRulesVersion": "2026-12-03.1",
+  "signalRulesVersion": "2026-12-04.1",
   "scoreRulesVersion": "2026-12-02.1",
   "symbols": [
     {

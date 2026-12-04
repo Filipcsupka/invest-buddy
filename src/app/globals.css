@@ -2604,3 +2604,19 @@ th[aria-sort] .sort .icon {
 .instrument-identity-copy:hover { text-decoration: underline; }
 .instrument-identity-copy:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .instrument-identity-hint { display: block; }
+
+.dual-scores dl {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: 0;
+}
+.dual-scores dt { font-weight: 600; }
+.dual-scores dd { margin: 0.25rem 0 0; }
+.dual-scores strong { font-size: 1.5rem; }
+.dual-scores[data-compact] dl { grid-template-columns: 1fr; gap: 0.5rem; }
+.dual-scores[data-compact] strong { font-size: 1rem; }
+.dual-scores p { max-width: 70ch; }
+
+.co-evidence-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); align-items: start; gap: var(--s5); }
+@media (max-width: 899px) { .co-evidence-overview { grid-template-columns: minmax(0, 1fr); } }

@@ -1,7 +1,7 @@
 {
  "description": "Built by hand: six names at score 15 to 17 and one at 18 for threshold edges.",
  "asOf": "2026-10-08",
- "signalRulesVersion": "2026-12-03.1",
+ "signalRulesVersion": "2026-12-04.1",
  "scoreRulesVersion": "2026-12-02.1",
  "symbols": [
   {
@@ -82,8 +82,8 @@
     "regime": "range"
    },
    "expected": {
-    "action": "WATCH",
-    "sizeTier": "NONE",
+    "action": "START_POSITION",
+    "sizeTier": "FULL",
     "ratings": {
      "company": "Very strong",
      "entry": "Good",
@@ -105,7 +105,7 @@
      "productCatalyst"
     ],
     "reasons": [
-     "Score 15 is below the start threshold of 18; an add needs a strong entry or pullback."
+     "Buy conditions met with very strong fundamentals and fresh execution."
     ]
    },
    "ruleHits": [
@@ -239,10 +239,10 @@
     "regime": "range"
    },
    "expected": {
-    "action": "WATCH",
-    "sizeTier": "NONE",
+    "action": "START_POSITION",
+    "sizeTier": "STARTER",
     "ratings": {
-     "company": "Good",
+     "company": "Very strong",
      "entry": "Good",
      "catalyst": "Very strong"
     },
@@ -262,7 +262,7 @@
      "productCatalyst"
     ],
     "reasons": [
-     "Score 15 is below the start threshold of 18; an add needs a strong entry or pullback."
+     "Buy conditions met; unconfirmed or carried data keeps it to a starter."
     ]
    },
    "ruleHits": [
@@ -398,8 +398,8 @@
     "regime": "pullback"
    },
    "expected": {
-    "action": "ADD",
-    "sizeTier": "ADD_THIRD",
+    "action": "HIGH_CONVICTION_ADD",
+    "sizeTier": "ADD_HALF",
     "ratings": {
      "company": "Very strong",
      "entry": "Very strong",
@@ -421,7 +421,7 @@
      "productCatalyst"
     ],
     "reasons": [
-     "Fundamentals hold and the entry is good."
+     "Conviction conditions met."
     ]
    },
    "ruleHits": [
@@ -843,12 +843,12 @@
     "action": "WATCH",
     "sizeTier": "NONE",
     "ratings": {
-     "company": "Good",
+     "company": "Neutral",
      "entry": "Very strong",
      "catalyst": "Neutral"
     },
     "points": {
-     "company": 4,
+     "company": 0,
      "entry": 13,
      "catalyst": 0
     },
@@ -858,7 +858,7 @@
      "revenueAccelerating"
     ],
     "reasons": [
-     "Insufficient evidence: 1 confirmed key fields, 2 needed."
+     "Insufficient evidence or Data strength: 0/10 confirmed points; 0/10 coverage; strong Data and current non-declining revenue required."
     ]
    },
    "ruleHits": [

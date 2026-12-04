@@ -1,7 +1,9 @@
+import { DualScores } from "./dual-scores";
+import { dualScore } from "@/engine/dual-score";
 import Link from "next/link";
 import type { ScoreResult } from "@/engine";
 import type { Instrument } from "@/data/providers";
-import { fill, formatDate, formatScorePercent, getMessages, type Locale } from "@/i18n";
+import { fill, formatDate, getMessages, type Locale } from "@/i18n";
 import { ruleGroups } from "@/i18n/rules";
 import { displayScore, BONUS_RULE_IDS } from "@/engine/display-score";
 import { sectorLabel, stateKey } from "@/i18n/score-text";
@@ -56,9 +58,7 @@ export function Datasheet({ locale, instrument, result, sample = true }: { local
       />
       <InstrumentIdentityLine identity={instrument.identity} locale={locale} compact />
       <div className="specimen-score">
-        <p className="score-total num">
-          {display.percent === null ? m.common.noScore : formatScorePercent(locale, display.percent)}
-        </p>
+        <DualScores locale={locale} scores={dualScore(result.ruleHits)} />
         <div className="specimen-state">
           <StateChip state={display.state} label={m.states[display.state]} pullbackLabel={display.state === "watch" && result.pullbackInUptrend ? m.states.pullback : null} />
           <Disclaimer text={m.common.disclaimer} compact />

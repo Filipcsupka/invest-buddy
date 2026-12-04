@@ -1,5 +1,4 @@
-import { meetsGuidePoints, POINTS_MAX } from "./relative";
-import { confirmed, ratings, SIGNAL_RULES, signalFor, type SignalRating, type SignalRules, type SignalSymbolInput, type SizeTier } from "./signals";
+import { carriedRule, confirmed, currentRuleHits, ratings, SIGNAL_RULES, signalFor, type SignalRating, type SignalRules, type SignalSymbolInput, type SizeTier } from "./signals";
 
 /**
  * Graduation line (P6, docs/research-engine.md "Stage 1 is the starter tier"): what the engine still needs before a START_POSITION
@@ -13,9 +12,6 @@ import { confirmed, ratings, SIGNAL_RULES, signalFor, type SignalRating, type Si
 /** Same groups and fields as COMPANY_RULES, CATALYST_RULES and RULE_FIELDS in signals.ts. graduation.test.ts checks them against ratings(). */
 const COMPANY_RULES = ["revenue-acceleration", "earnings", "catalyst", "accumulation"] as const;
 const CATALYST_RULES = ["catalyst", "earnings", "accumulation"] as const;
-const RULE_FIELDS: Record<string, readonly string[]> = {
-  "revenue-acceleration": ["revenueAccelerating"], earnings: ["epsBeat", "guidanceRaised"], catalyst: ["productCatalyst"], accumulation: ["insiderOrInstitutionalBuying"],
-};
 const RULE_NAMES: Record<string, string> = {
   "revenue-acceleration": "revenue acceleration", earnings: "EPS beat or guidance raise", catalyst: "product catalyst", accumulation: "insider or institutional buying",
 };
@@ -65,7 +61,7 @@ function ratingCondition(input: SignalSymbolInput, rules: SignalRules, kind: "co
   const threshold = (kind === "company" ? rules.companyThresholds : rules.catalystThresholds)[need as keyof typeof rules.companyThresholds];
   const group = kind === "company" ? COMPANY_RULES : CATALYST_RULES;
   const max = (input.ruleHits ?? []).filter((h) => (group as readonly string[]).includes(h.id)).reduce((n, h) => n + h.points, 0);
-  const carried = (id: string) => (RULE_FIELDS[id] ?? []).some((name) => input.fields[name]?.value === true && Boolean(input.fields[name]?.carriedFrom));
+  const carried = (id: string) => carriedRule(input, id);
   const missingRules: MissingRule[] = [];
   for (const id of group) {
     const hit = (input.ruleHits ?? []).find((h) => h.id === id);
@@ -89,15 +85,7 @@ function ratingCondition(input: SignalSymbolInput, rules: SignalRules, kind: "co
 
 function stepFor(input: SignalSymbolInput, rules: SignalRules, tier: GraduationTier, unconfirmed: boolean): GraduationStep {
   const t = tier === "FULL" ? rules.startTiers.full : rules.startTiers.standard;
-  const evidenced = typeof input.score.evidencedMax === "number" && Number.isFinite(input.score.evidencedMax)
-    ? Math.min(POINTS_MAX, Math.max(0, input.score.evidencedMax)) : POINTS_MAX;
-  const scoreMet = meetsGuidePoints(input.score.total, evidenced, t.minScore);
-  const needed = evidenced > 0 ? Math.ceil((t.minScore * evidenced) / POINTS_MAX) : t.minScore;
-  const conditions: GraduationCondition[] = [{
-    id: "score", met: scoreMet,
-    text: scoreMet ? "" : `score ${needed} of ${evidenced} (now ${input.score.total})`,
-    ...(scoreMet ? {} : { score: { needed, evidenced, total: input.score.total } }),
-  }];
+  const conditions: GraduationCondition[] = [];
   conditions.push(ratingCondition(input, rules, "company", t.company));
   if (tier === "FULL") {
     conditions.push(ratingCondition(input, rules, "catalyst", rules.startTiers.full.catalyst));
@@ -117,6 +105,7 @@ function stepFor(input: SignalSymbolInput, rules: SignalRules, tier: GraduationT
 
 /** The graduation conditions for one symbol. Only a START_POSITION at STARTER or STANDARD has a next tier. */
 export function graduation(input: SignalSymbolInput, rules: SignalRules = SIGNAL_RULES): Graduation {
+  input = { ...input, ruleHits: currentRuleHits(input) };
   const sig = signalFor(input, rules);
   const base = { symbol: input.symbol, tier: sig.sizeTier, ruleConfigVersion: rules.version };
   const next: GraduationTier | null = sig.action !== "START_POSITION" ? null : sig.sizeTier === "STARTER" ? "STANDARD" : sig.sizeTier === "STANDARD" ? "FULL" : null;

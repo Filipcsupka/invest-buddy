@@ -1,6 +1,7 @@
+import { dualWords, dualAssessment } from "@/i18n/dual-score";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { fill, getMessages, type Locale } from "@/i18n";
+import { fill, formatScorePercent, getMessages, type Locale } from "@/i18n";
 import { getScoreStripMessages } from "@/i18n/score-strip-messages";
 import { StateChip } from "./kit/state-chip";
 import { kitState } from "./kit/types";
@@ -41,7 +42,7 @@ export function ScoreStrip({ locale, rows, describedBy, held = new Set<string>()
   const ranked = rows.filter((row) => row.percent !== null && row.percentLabel !== null).slice(0, SCORE_STRIP_LIMIT);
   if (ranked.length === 0) return null;
   return <ScoreTiles id="score-strip-title" title={t.title} describedBy={describedBy} note={fill(t.note, { n: ranked.length, total: rows.length })}
-    tiles={ranked.map((row) => ({ key: row.ticker, href: `/${locale}/company/${row.ticker}`, name: row.ticker, identity: row.identity, locale, detail: `${locale === "sk" ? "Skóre hlavných pravidiel" : "Core score"} · ${row.pointsKnown}/${row.coreTotal}`, percentLabel: row.percentLabel!,
-      label: `${fill(t.ariaItem, { ticker: row.ticker, state: row.pullbackLabel ?? row.stateLabel, score: row.percentLabel! })}${row.identity ? ` · ${identityText(row.identity, locale)}` : ""}`,
+    tiles={ranked.map((row) => ({ key: row.ticker, href: `/${locale}/company/${row.ticker}`, name: row.ticker, identity: row.identity, locale, detail: row.scores ? `${dualWords(locale).data} ${row.scores.data.earned}/10 · ${dualWords(locale).coverage} ${row.scores.data.evidenced}/10; ${dualWords(locale).technical} ${row.scores.technical.earned}/10 (${formatScorePercent(locale, row.scores.technical.percent)}) · ${dualWords(locale).coverage} ${row.scores.technical.evidenced}/10. ${dualAssessment(locale, row.scores, row.drawdownEntry)}` : undefined, percentLabel: row.percentLabel!,
+      label: `${row.ticker}: ${row.statusAria}${row.identity ? ` · ${identityText(row.identity, locale)}` : ""}`,
       mark: <><StateChip state={kitState(row.state, Boolean(row.pullbackLabel))} label={row.pullbackLabel ?? row.stateLabel} size="sm" />{held.has(row.ticker) && <span className="tag">{getMessages(locale).portfolio.held}</span>}</> }))} />;
 }
