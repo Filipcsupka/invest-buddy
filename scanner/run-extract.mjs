@@ -18,7 +18,7 @@ import { validateTicker, validatePayload } from "./validate.mjs";
 import { checkEvidence } from "./quotes.mjs";
 import { inputHash, usageFromEnvelope, alreadyExtracted, recordRun, reviewDue } from "./extraction-log.mjs";
 import { reserveBudget, finishBudget, dailyTokenCeiling, dailyTokens } from "./ai-budget.mjs";
-import { readGate, consumeGate, gateTradingDay } from "./gate-db.mjs";
+import { readGate, consumeGate, gateTradingDay, drainGateQueue, withCapacity, assertCapacity, capacityTimeout } from "./gate-db.mjs";
 import { attachClaudeUsage, attachCliUsage, cutoffError, cutoffLine, CUTOFF_EXIT_CODE } from "./anthropic-cutoff.mjs";
 import { createUsageMonitor, earlyStopLine } from "./claude-usage.mjs";
 import { runScannerJob, stopJob } from "./job-run.mjs";
@@ -78,20 +78,22 @@ export function parseClaudeEnvelope(out, requested) {
 
 /** No web tools for claude (`--tools ""`, one turn). Codex gets a read-only sandbox in an empty temp dir: no web, but not a tool-free call. */
 export async function callAgentNoTools(opts, prompt, work) {
-  const timeoutMs = opts.timeoutS * 1000;
+  const timeoutMs = capacityTimeout(opts) * 1000;
+  const capacityMonitor = opts.capacity ? { monitor: () => { assertCapacity(opts); return { ok: true }; }, monitorIntervalMs: 1000 } : {};
   if (opts.agent === "claude") {
     const args = ["-p", "--output-format", "json", "--no-session-persistence", "--permission-mode", "dontAsk", "--tools", ""];
     if (opts.model) args.push("--model", opts.model);
     let out;
-    try { ({ out } = await runCli("claude", args, prompt, { timeoutMs, cwd: work })); }
-    catch (e) { throw cutoffError(e) ?? attachCliUsage(e); }
+    try { ({ out } = await runCli("claude", args, prompt, { timeoutMs, cwd: work, ...capacityMonitor })); }
+    catch (e) { assertCapacity(opts); throw cutoffError(e) ?? attachCliUsage(e); }
     return parseClaudeEnvelope(out, opts.model);
   }
   const last = join(work, `last-${randomUUID()}.txt`);
   const args = ["-a", "never", "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--output-schema", join(here, "schema", "ticker-output.schema.json"), "-C", work, "-o", last];
   if (opts.model) args.push("-m", opts.model);
   args.push("-");
-  await runCli("codex", args, prompt, { timeoutMs, cwd: work });
+  try { await runCli("codex", args, prompt, { timeoutMs, cwd: work, ...capacityMonitor }); }
+  catch (error) { assertCapacity(opts); throw error; }
   return { text: readFileSync(last, "utf8"), model: opts.model || "default", usage: usageFromEnvelope(null), costUsd: null };
 }
 
@@ -142,12 +144,12 @@ export function unknownUsageTokens(env = process.env) {
   return value;
 }
 
-async function main() {
-  const opts = parseArgs(process.argv.slice(2));
+async function main(opts = parseArgs(process.argv.slice(2)), suppliedGate = null) {
+  assertCapacity(opts);
   let token = opts.gateFromDb || opts.reviewCalendar ? getToken() : null;
   if (opts.gateFromDb && !token) { console.error("no INGEST_TOKEN; aborting"); stopJob(2); }
   let wanted = opts.only;
-  const gate = opts.symbolsFile ? JSON.parse(readFileSync(opts.symbolsFile, "utf8")) : opts.gateFromDb ? await readGate(opts.baseUrl, token, "extract") : null;
+  const gate = suppliedGate ?? (opts.symbolsFile ? JSON.parse(readFileSync(opts.symbolsFile, "utf8")) : opts.gateFromDb ? await readGate(opts.baseUrl, token, "extract") : null);
   if (gate) wanted = gate.symbols;
   if (opts.reviewCalendar) {
     if (!token) { console.error("no INGEST_TOKEN; aborting"); stopJob(2); }
@@ -168,11 +170,11 @@ async function main() {
   for (const symbol of unknown) console.error(`WARN ${symbol}: not in instruments table`);
   if (!selected.length) {
     console.error(`totals: ok 0, skipped 0, failed ${unknown.length}`);
-    if (unknown.length && opts.gateFromDb && !opts.dryRun) await consumeGate(opts.baseUrl, token, "extract", gate.asOf, gate.revision);
     console.error("nothing to extract");
-    return;
+    return { failures: unknown.length };
   }
   const asOf = opts.asOf || (opts.gateFromDb ? gateTradingDay(gate.asOf) : lastUsTradingDay());
+  if (opts.gateFromDb && asOf !== gateTradingDay(gate.asOf)) throw new Error("--as-of cannot change a database gate's market date");
   const runId = randomUUID();
   mkdirSync(OUT, { recursive: true });
   const logFile = join(OUT, `extract-${asOf}-${runId.slice(0, 8)}.log`);
@@ -185,20 +187,22 @@ async function main() {
   let model = opts.model || "default";
   const failed = unknown.map((symbol) => ({ symbol, reason: "not in instruments table" })), tickers = [], droppedAll = {}, skippedSymbols = [], postFailed = [], deferredSymbols = [];
   let totals = emptyUsage(), totalCost = 0, calls = 0, inputChars = 0, cutoff = null, softStop = null, ceilingStop = null, unknownLocalTokens = 0;
+  let capacityFailure = null;
+  let stored = 0;
   const ceiling = dailyTokenCeiling();
   if (ceiling && opts.concurrency > 1) throw new Error("AI_DAILY_TOKEN_CEILING requires --concurrency 1");
   const monitor = opts.agent === "claude" && !(opts.bundleDir && opts.dryRun) && !process.env.ANTHROPIC_API_KEY ? createUsageMonitor({ baseUrl: opts.baseUrl, ingestToken: token, job: "extract", runId, log }) : null;
   if (monitor) softStop = await monitor.start();
   await pool(selected, opts.concurrency, async (u) => {
-    if (cutoff || ceilingStop) return;
+    if (cutoff || ceilingStop || capacityFailure) return;
     const t0 = Date.now();
     let spent = emptyUsage(), hash = null, tickerModel = opts.model || "default", tickerCost = 0;
     try {
+      assertCapacity(opts);
       const bundle = await withRetry(() => loadBundle(opts, u.symbol, token, asOf), log, `${u.symbol} bundle`);
       hash = inputHash({ bundle, prompt, agent: opts.agent, model: opts.model });
       log(`${u.symbol}: input hash ${hash}; accessions ${(gate?.accessions?.[u.symbol] ?? []).join(",") || "none"}`);
-      const catalystReview = gate?.reasons?.[u.symbol]?.includes("catalyst review due");
-      if (logRuns && !opts.force && !catalystReview && await alreadyExtracted(opts.baseUrl, token, { symbol: u.symbol, agent: opts.agent, inputHash: hash })) {
+      if (logRuns && !opts.force && await alreadyExtracted(opts.baseUrl, token, { symbol: u.symbol, agent: opts.agent, inputHash: hash })) {
         skippedSymbols.push(u.symbol);
         log(`${u.symbol}: SKIPPED same input already extracted and applied (input ${hash.slice(0, 12)}); use --force to rerun`);
         return;
@@ -211,6 +215,8 @@ async function main() {
         const text = fill(prompt, { SYMBOL: u.symbol, NAME: u.name, SECTOR: u.sector, AS_OF: asOf, BUNDLE: JSON.stringify(bundle) }) + correction;
         inputChars += text.length;
         const invoke = async (model) => {
+          assertCapacity(opts);
+          if (cutoff || ceilingStop || capacityFailure || softStop) throw Object.assign(new Error("capacity stopped; work remains pending"), { exitCode: CUTOFF_EXIT_CODE });
           if (ceiling) {
             const used = token ? await dailyTokens(opts.baseUrl, token) : (totals.inputTokens ?? 0) + (totals.outputTokens ?? 0) + (totals.cacheReadTokens ?? 0) + (totals.cacheCreationTokens ?? 0) + unknownLocalTokens;
             if (used >= ceiling) { ceilingStop = { used, ceiling }; throw Object.assign(new Error("daily token ceiling reached"), { exitCode: CUTOFF_EXIT_CODE }); }
@@ -249,18 +255,21 @@ async function main() {
       log(`${u.symbol}: ok in ${Math.round((Date.now() - t0) / 1000)}s, input ${value.chars} chars, tokens in/out ${spent.inputTokens ?? "?"}/${spent.outputTokens ?? "?"} (cache read ${spent.cacheReadTokens ?? "?"}, created ${spent.cacheCreationTokens ?? "?"}), turns ${spent.turns ?? "?"}, cost $${tickerCost.toFixed(4)}${droppedAll[u.symbol] ? `, ${droppedAll[u.symbol].length} claims downgraded` : ""}`);
       tickers.push(value.output);
       if (!opts.dryRun) {
+        assertCapacity(opts);
         // Each result is stored as soon as it is ready, so a killed run keeps its progress and the skip key makes the rerun cheap.
         const run = { symbol: u.symbol, asOf, agent: opts.agent, model: tickerModel, inputHash: hash, accessions: gate?.accessions?.[u.symbol] ?? [], usage: spent, costUsd: tickerCost, output: value.output };
         const posted = await postTicker(opts, token, { asOf, model: tickerModel, output: value.output }, log);
+        if (posted) stored++;
         // ok is recorded only after the scan is stored, so an unapplied result is never skipped on the next run.
         await recordRun(opts.baseUrl, token, posted ? { ...run, status: "ok", applied: true } : { ...run, output: undefined, status: "failed", error: "POST /api/ingest/scan failed; result not applied", applied: false }, log);
         if (!posted) postFailed.push(u.symbol);
       }
     } catch (e) {
       totals = addUsage(totals, spent);
+      if (e.capacityStop) { capacityFailure ??= e; return; }
       if (ceilingStop) { deferredSymbols.push(u.symbol); return; }
       if (e.exitCode === CUTOFF_EXIT_CODE) { cutoff ??= e.cutoff; return; }
-      if (/\b(?:HTTP|status) (?:401|402|403)\b/.test(e.message)) throw e;
+      if (/\b(?:HTTP|status) (?:401|402|403)\b/.test(e.message)) { capacityFailure ??= e; return; }
       log(`${u.symbol}: ${e.skip ? "SKIPPED" : "WARN"} ${e.message}`);
       if (!e.skip || opts.gateFromDb) {
         failed.push({ symbol: u.symbol, reason: e.message });
@@ -270,9 +279,11 @@ async function main() {
   });
   if (monitor) await monitor.end();
   if (!process.env.SCAN_KEEP_WORK) rmSync(work, { recursive: true, force: true });
-  if (cutoff) { log(cutoffLine(cutoff, tickers.length)); stopJob(CUTOFF_EXIT_CODE, { failures: 1 }); }
-  if (ceilingStop) { log(`DAILY TOKEN CEILING: ${ceilingStop.used}/${ceilingStop.ceiling} tokens after ${tickers.length} tickers; remaining work pending`); stopJob(CUTOFF_EXIT_CODE, { failures: 1 }); }
-  if (softStop && deferredSymbols.length) { log(earlyStopLine(softStop)); stopJob(CUTOFF_EXIT_CODE, { failures: 1 }); }
+  const completedCounts = { succeeded: opts.dryRun ? tickers.length : stored, skipped: skippedSymbols.length, failures: failed.length + postFailed.length };
+  if (capacityFailure) throw Object.assign(capacityFailure, { counts: completedCounts });
+  if (cutoff) { log(cutoffLine(cutoff, tickers.length)); stopJob(CUTOFF_EXIT_CODE, completedCounts); }
+  if (ceilingStop) { log(`DAILY TOKEN CEILING: ${ceilingStop.used}/${ceilingStop.ceiling} tokens after ${tickers.length} tickers; remaining work pending`); stopJob(CUTOFF_EXIT_CODE, completedCounts); }
+  if (softStop && deferredSymbols.length) { log(earlyStopLine(softStop)); stopJob(CUTOFF_EXIT_CODE, completedCounts); }
   const payload = {
     schemaVersion: 2, runId, asOf, generatedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), runner: { name: opts.agent, model, dataMode: opts.bundleDir ? "sample" : "real" }, tickers,
     macro: { sectorRotationIntoGrowth: null, dataTailwind: null, notes: "Macro not extracted in this script-first run; values unknown.", evidence: [], events: [] },
@@ -284,15 +295,19 @@ async function main() {
   log(`payload written ${payloadFile} (${tickers.length} tickers)`);
   const logTotals = () => log(`totals: ${calls} model calls, ${inputChars} input chars, tokens in ${totals.inputTokens ?? "?"} out ${totals.outputTokens ?? "?"} cache read ${totals.cacheReadTokens ?? "?"} cache created ${totals.cacheCreationTokens ?? "?"}, turns ${totals.turns ?? "?"}${totalCost ? `, cost $${totalCost.toFixed(4)}` : ""}; ok ${tickers.length}, skipped ${skippedSymbols.length}, failed ${failed.length}`);
   if (!opts.dryRun) {
-    if (!tickers.length) { logTotals(); log("no valid tickers; not posting"); if (opts.gateFromDb && failed.every((failure) => unknown.includes(failure.symbol))) await consumeGate(opts.baseUrl, token, "extract", gate.asOf, gate.revision); stopJob(failed.length && !skippedSymbols.length ? 1 : 0, { failures: failed.length }); }
-    if (postFailed.length) { logTotals(); log(`not stored: ${postFailed.join(", ")}`); stopJob(3, { failures: postFailed.length }); }
+    if (!tickers.length) { logTotals(); log("no valid tickers; not posting"); assertCapacity(opts); if (opts.gateFromDb && !failed.length) await consumeGate(opts.baseUrl, token, "extract", gate.asOf, gate.revision); if (failed.length && !skippedSymbols.length) stopJob(1, { failures: failed.length }); return { skipped: skippedSymbols.length, failures: failed.length }; }
+    if (postFailed.length) { logTotals(); log(`not stored: ${postFailed.join(", ")}`); stopJob(3, { succeeded: tickers.length - postFailed.length, skipped: skippedSymbols.length, failures: postFailed.length }); }
   } else log("dry run: nothing posted, nothing recorded");
   logTotals();
   if (failed.length && !tickers.length && !skippedSymbols.length) stopJob(1, { failures: failed.length });
-  if (opts.gateFromDb && !opts.dryRun && failed.every((failure) => unknown.includes(failure.symbol))) await consumeGate(opts.baseUrl, token, "extract", gate.asOf, gate.revision);
+  assertCapacity(opts);
+  if (opts.gateFromDb && !opts.dryRun && !failed.length) await consumeGate(opts.baseUrl, token, "extract", gate.asOf, gate.revision);
   return { succeeded: tickers.length, skipped: skippedSymbols.length, failures: failed.length };
+}
+export async function runPendingGates(opts = parseArgs(process.argv.slice(2))) {
+  return withCapacity("extract", opts, (options) => options.gateFromDb && !options.asOf && !options.dryRun ? drainGateQueue("extract", options, main) : main(options));
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const options = parseArgs(process.argv.slice(2));
-  void runScannerJob("extract", options, main);
+  void runScannerJob("extract", options, () => runPendingGates(options));
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
+import { gateFixtureServer } from "./gate-fixture.mjs";
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,7 +19,7 @@ test("a pending scheduled gate keeps its original market date on a later retry",
 
 test("an empty database gate exits extract and judge with zero model calls", async () => {
   const requests = [];
-  const server = http.createServer((request, response) => {
+  const server = gateFixtureServer((request, response) => {
     requests.push(`${request.method} ${request.url}`);
     response.setHeader("content-type", "application/json");
     response.end(JSON.stringify(request.method === "GET" ? { asOf: new Date().toISOString().slice(0, 10), symbols: [], reasons: {}, accessions: {}, revision: 1 } : { recorded: true }));

@@ -50,6 +50,10 @@ Thesis-break checklist, written at purchase: restatement or accounting problem, 
 
 Guardrails: a monthly token budget with a hard stop, a log of processed accession numbers and hashes, and manual-only reprocessing.
 
+Database gate catch-up uses a bounded snapshot. Gates for the last completed market session take priority; remaining gates rotate in ascending date order from the persisted last-visited position, wrapping to the oldest, on their original dates. Each invocation attempts at most 40 pages across at most 40 gates. Judge retains one next-symbol cursor per pending gate revision across invocations. Reconciliation rotates stale historical dates across invocations after filtering and deduplication, keeping the current session first. Failed symbols and changed revisions remain pending, and unchanged applied inputs require no model call. Extract keeps the concurrency cap of three; a configured daily token ceiling requires concurrency one. Subscription soft stops, provider cutoffs, judge monthly limits and daily token ceilings retain their configured values.
+
+The runners support catch-up every calendar day at the existing extract and judge clock slots. Their internal deadlines match the 7200-second extract and 3600-second judge limits, with one minute reserved for completion. A stage lease prevents concurrent updated manual and scheduled runners. Reconciliation must cover the actual extracted market dates inside its existing 600-second window before queued judging can proceed. Judge checks that matching reconciliation follows extraction; the judge keeps its existing preceding ten-day score window and leaves unavailable or future-dated inputs pending. Catch-up creates no weekend prices and performs no historical daily replay. The checked-in infrastructure schedules remain a separate deployment concern.
+
 The thresholds above (drawdown band, 30% turnover target) are placeholders to tune, not sourced numbers.
 
 ## Principle: script what is mechanical, spend AI only on judgment and search
