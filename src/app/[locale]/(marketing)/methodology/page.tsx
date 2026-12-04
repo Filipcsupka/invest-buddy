@@ -1,15 +1,17 @@
+import { dualWords } from "@/i18n/dual-score";
+import { DualScores } from "@/components/dual-scores";
+import { dualScore } from "@/engine/dual-score";
 import { withPageLog } from "@/app/page-log";
 import type { Metadata } from "next";
 import { Disclaimer } from "@/components/disclaimer";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { DataTable, ScoreBar, StateChip } from "@/components/kit";
+import { DataTable, StateChip } from "@/components/kit";
 import { KpiCard, KpiRow, RecordCard, RecordHead } from "@/components/record-parts";
 import { ReadingLayout } from "@/components/reading-layout";
 import "@/components/record-pages.css";
 import { RULESET_DATE, RULESET_VERSION } from "@/config/rules";
-import { BONUS_RULE_IDS } from "@/engine/display-score";
-import { DIP_DRAWDOWN } from "@/engine/score";
+import { DIP_DRAWDOWN, SCORE_WEIGHTS } from "@/engine/score";
 import { ACCUMULATION_UPDOWN_RATIO } from "@/engine/indicators";
 import { fill, formatNumber, formatPercent, getMessages, type Locale } from "@/i18n";
 import { getKitMessages } from "@/i18n/kit-messages";
@@ -61,7 +63,7 @@ async function Methodology({ params }: LocaleParams) {
   ];
   const sourceLines = [m.sources.legendComputed, m.sources.legendSec, m.sources.legendTwo, m.sources.legendChecked, m.sources.legendSingle, m.sources.legendUnknown];
   const ruleCount = ruleGroups.reduce((sum, group) => sum + group.rules.length, 0);
-  const pointsTotal = ruleGroups.reduce((sum, group) => sum + group.max, 0);
+  const example = (matched: string[]) => dualScore(Object.keys(SCORE_WEIGHTS).map((id) => ({ id, matched: matched.includes(id) })));
   const topPoints = Math.max(...ruleGroups.flatMap((group) => group.rules.map((rule) => rule.points)));
   return (
     <article className="frame page rp-article">
@@ -75,19 +77,20 @@ async function Methodology({ params }: LocaleParams) {
 
       <KpiRow count={4}>
         <KpiCard featured label={rp.rulesLabel}>{formatNumber(locale, ruleCount)}</KpiCard>
-        <KpiCard label={rp.pointsLabel}>{formatNumber(locale, pointsTotal)}</KpiCard>
-        <KpiCard label={rp.stepsLabel}>{formatNumber(locale, bandOrder.length)}</KpiCard>
-        <KpiCard label={rp.versionLabel}>{RULESET_DATE}</KpiCard>
+        <KpiCard label={dualWords(locale).data}>10</KpiCard>
+        <KpiCard label={dualWords(locale).technical}>10</KpiCard>
+        <KpiCard label={dualWords(locale).macro}>5</KpiCard>
       </KpiRow>
 
       <ReadingLayout locale={locale} toc={toc}>
         <RecordCard id="decision" title={locale === "sk" ? "Aktuálne rozhodnutie" : "Current verdict"}>
           <p className="prose">{locale === "sk" ? "Každý ticker má jeden aktuálny záver z deterministického signálu: Kúpiť, Sledovať, Držať, Téza porušená alebo Nedostatok údajov. Kúpiť uvádza cestu Trendové nastavenie alebo Vstup po poklese. Chýbajúce alebo nezhodné údaje skóre a signálu znamenajú Nedostatok údajov. Držať a Téza porušená sa vzťahujú len na držané akcie v porovnávacom portfóliu." : "Each ticker has one current verdict from its deterministic signal: Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names either Trend setup or Drawdown entry. Missing or mismatched score and signal data produce Insufficient data. Hold and Thesis broken apply only to benchmark portfolio holdings."}</p>
-          <p className="prose">{locale === "sk" ? "Trendové nastavenie overuje hodnotenie fundamentov a vstupu, potvrdené polia, podiel 15/25 pre prikúpenie alebo 18/25 a pokrytie 20/25 pre začiatok a trend. Vstup po poklese overuje veľkosť poklesu, porovnanie so sektorom alebo SPY, potvrdené neklesajúce tržby, dve čerstvé pozitívne zistenia a stabilizáciu. Vylučovacie pravidlo má prednosť. Chýbajúca kontrola je Bez údajov, nie Nesplnené." : "Trend setup checks company and entry ratings, confirmed fields, the 15/25 share for an add or the 18/25 share and 20/25 coverage for a start, and trend. Drawdown entry checks drop size, a sector or SPY comparison, confirmed non-declining revenue, two fresh positive findings and stabilisation. A rejection rule takes precedence. A missing check reads No data, not Not met."}</p>
-          <p className="prose">{locale === "sk" ? "Skóre hlavných pravidiel delí získané body doloženými bodmi z deviatich vážených pravidiel. Katalyzátor je samostatný bonus. História ukazuje skóre príručky z 25 a uložený stav skóre. Uložené nápady sú datované udalosti; aktuálny záver pochádza zo súčasného signálu." : "The core rule score divides earned by evidenced points across nine weighted rules. Catalyst is a separate bonus. History shows the Guide score out of 25 and its stored score state. Stored ideas are dated events; the current verdict comes from the current signal."}</p>
+          <p className="prose">{dualWords(locale).policy}</p>
+          <p className="prose">{dualWords(locale).provenance}</p>
+          <p className="prose">{locale === "sk" ? "Každé hlavné skóre je podiel potvrdených získaných bodov z pevného maxima 10 (0 až 100 %). Pokrytie dôkazmi je samostatné. Neznámy alebo neaktuálny údaj nepridáva body. Údaj po platnosti ostáva datovaným kontextom vrátane negatívnych zistení pre držané akcie. Nové skopírovanie starého zdroja neobnovuje platnosť tvrdenia. Uložené signály, audity a skóre príručky z 25 ostávajú v histórii." : "Each headline is confirmed earned points divided by a fixed maximum of 10 (0 to 100%). Evidence coverage is separate. Unknown or overdue evidence awards no points. Overdue facts remain dated context, including negative findings for holdings. Copying an old source does not renew a claim. Stored signals, audits and the Guide score out of 25 remain in history."}</p>
         </RecordCard>
         <RecordCard id="profiles" title={profileCopy[locale].methodTitle}><p>{profileCopy[locale].methodBody}</p></RecordCard>
-        <RecordCard id="score" title={m.methodology.scoreTitle} lede={m.methodology.scoreBody} flush>
+        <RecordCard id="score" title={m.methodology.scoreTitle} lede={dualWords(locale).provenance} flush>
           <DataTable label={m.methodology.scoreTitle} bounded={false}>
             <thead>
               <tr>
@@ -107,7 +110,7 @@ async function Methodology({ params }: LocaleParams) {
                 {group.rules.map((rule) => (
                   <tr key={rule.id}>
                     <th scope="row" className="rp-rule">
-                      <span className="rp-rule-name">{m.rules[rule.id]} <small>{BONUS_RULE_IDS.includes(rule.id) ? m.status.bonusLabel : m.status.coreLabel}</small></span>
+                      <span className="rp-rule-name">{m.rules[rule.id]} <small>{m.groups[group.group]}</small></span>
                       <span className="rp-rule-def">{m.ruleDefinitions[rule.id]}</span>
                     </th>
                     <td className="rp-needs">{threshold(locale, rule.id)}</td>
@@ -124,7 +127,7 @@ async function Methodology({ params }: LocaleParams) {
           </DataTable>
         </RecordCard>
 
-        <RecordCard id="states" title={m.status.legendTitle} lede={m.status.legendLede}>
+        <RecordCard id="states" title={locale === "sk" ? "Historické stavy skóre príručky" : "Historical Guide score states"} lede={locale === "sk" ? "Tieto pásma opisujú uložené historické skóre. Aktuálny vstup určujú dve skóre a vstupné kontroly." : "These bands describe the stored historical score. Current entry uses the two scores and entry checks."}>
           <p className="rp-axis" aria-hidden="true">{rp.higher}</p>
           <ol className="rp-ladder">
             {bandOrder.map((state, index) => (
@@ -166,18 +169,18 @@ async function Methodology({ params }: LocaleParams) {
           </ul>
         </RecordCard>
 
-        <RecordCard id="worked" title={m.methodology.workedTitle} lede={m.methodology.workedBody}>
+        <RecordCard id="worked" title={m.methodology.workedTitle} lede={locale === "sk" ? "Ilustračné príklady nezávislých skóre; nejde o aktuálne hodnotenie spoločností." : "Illustrative independent scores. These are not current company assessments."}>
           <div className="rp-worked">
             <figure aria-label={fill(rp.exampleAria, { n: 1 })}>
-              <figcaption>{rp.exampleOne}</figcaption>
-              <ScoreBar percent={74} state="setup" stateLabel={m.status.labels.setup} locale={locale} motion="view" describedBy="worked-disclaimer" />
+              <figcaption>{locale === "sk" ? "Potvrdené tržby a zisk, slabé technické podmienky" : "Confirmed revenue and earnings, weak Technicals"}</figcaption>
+              <DualScores locale={locale} scores={example(["revenue-acceleration", "earnings"])} />
             </figure>
             <figure aria-label={fill(rp.exampleAria, { n: 2 })}>
-              <figcaption>{rp.exampleTwo}</figcaption>
-              <ScoreBar percent={82} state="watch" stateLabel={m.status.labels.watch} locale={locale} motion="view" describedBy="worked-disclaimer" />
+              <figcaption>{locale === "sk" ? "Silný technický rast, údaje o firme pod prahom" : "Strong technical rally, company data below threshold"}</figcaption>
+              <DualScores locale={locale} scores={example(["revenue-acceleration", "above-ma", "uptrend", "green-volume", "dip"])} />
             </figure>
           </div>
-          <p className="prose">{m.methodology.workedCap}</p>
+          <p className="prose">{dualWords(locale).policy}</p>
           <Disclaimer text={m.common.disclaimer} id="worked-disclaimer" compact />
         </RecordCard>
 

@@ -45,4 +45,10 @@ describe("carry-forward windows", () => {
     expect(carryState(row({ field: "epsBeat", as_of: "2026-10-05" }), "2026-10-05")).toEqual({ state: "fresh" });
     expect(ageDays("2026-09-01", "2026-10-01")).toBe(30);
   });
+  it("does not renew an old positive publication through a same-day scan", () => {
+    const old = row({ field: "guidanceRaised", as_of: "2026-12-03", evidence_refs: [{ url: "https://sec.gov/old", publishedAt: "2026-07-15" }] });
+    expect(carryState(old, "2026-12-03")).toMatchObject({ state: "expired", windowDays: 100 });
+    expect(carryField(old, "2026-12-03")).toMatchObject({ value: null, verified: false });
+    expect(old.value).toBe(true);
+  });
 });

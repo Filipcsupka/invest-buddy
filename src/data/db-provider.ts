@@ -1,10 +1,10 @@
 import type pg from "pg";
-import type { Fundamentals, Macro, OHLCV } from "../engine";
+import type { Fundamentals, Macro, OHLCV, ScoreResult } from "../engine";
 import { CONFIRMED_FUNDAMENTAL_AGREEMENTS } from "../engine/agreements";
 import type { UniverseProvider, Instrument } from "./providers";
 import { fieldSourcesFor, type SourceItem } from "./sources";
 import { scoringMember } from "../db/universe";
-import { carryForwardEnabled, carryState, type ConsensusRow } from "./carry-forward";
+import { basisDate, originOf, carryForwardEnabled, carryState, type ConsensusRow } from "./carry-forward";
 import { eodhdPrivateUse } from "./eodhd-private-use";
 import { loadSplitActions } from "../db/corporate-actions";
 import { splitAdjustedBars } from "./split-adjust";
@@ -32,7 +32,7 @@ function revenueGrowth(rows: ({ verified: boolean; agreement: string; evidence_r
 }
 
 export class DatabaseUniverseProvider implements UniverseProvider {
-  readonly provenance = new Map<string, { runIds: Record<string, string>; evidenceUrls: string[]; agreement: Record<string, string>; consensusValues: Record<string, boolean | null>; fingerprintRows: unknown[]; carriedFrom?: Record<string, string>; expiredFields?: string[]; sources: Record<string, SourceItem[]> }>();
+  readonly provenance = new Map<string, { runIds: Record<string, string>; evidenceUrls: string[]; agreement: Record<string, string>; consensusValues: Record<string, boolean | null>; fingerprintRows: unknown[]; carriedFrom?: Record<string, string>; expiredFields?: string[]; lastKnown?: ScoreResult["lastKnown"]; sources: Record<string, SourceItem[]> }>();
   constructor(private readonly pool: pg.Pool, private readonly asOf?: string, private readonly carry: boolean = carryForwardEnabled()) {}
   private get refDate() { return this.asOf ?? new Date().toISOString().slice(0, 10); }
   /** CARRY_FORWARD=on only: tags rows older than the scoring date as carried and turns rows outside their field window into unknown. */
@@ -113,7 +113,24 @@ export class DatabaseUniverseProvider implements UniverseProvider {
       for (const [agent, item] of Object.entries(row.agent_values)) runIds[agent] = item.runId;
       for (const item of row.evidence_refs) evidenceUrls.add(item.url);
     }
-    this.provenance.set(ticker, { runIds, evidenceUrls: [...evidenceUrls], agreement, consensusValues, fingerprintRows, carriedFrom, expiredFields: expiredFields.sort(), sources: await fieldSourcesFor(this.pool, evaluated.map(({ row }) => row)) });
+    const unknownFields = evaluated.filter(({ row }) => row.value === null || !confirmedFundamental(row)).map(({ row }) => row.field);
+    const history = unknownFields.length ? await this.pool.query<CarryRow>(`SELECT DISTINCT ON (field) field,as_of::text AS as_of,carried_from::text AS carried_from,value,agreement,agent_values,evidence_refs,reason,verified
+      FROM (
+        SELECT field,as_of,carried_from,value,agreement,agent_values,evidence_refs,reason,verified,reconciled_at, true AS live, NULL::timestamptz AS superseded_at, NULL::bigint AS id
+        FROM consensus_findings WHERE symbol=$1 AND field=ANY($2::text[]) AND as_of <= $3
+        UNION ALL
+        SELECT field,as_of,carried_from,value,agreement,agent_values,evidence_refs,reason,verified,reconciled_at, false AS live,superseded_at,id
+        FROM consensus_findings_history WHERE symbol=$1 AND field=ANY($2::text[]) AND as_of <= $3
+      ) revisions
+      WHERE verified=true AND value IS NOT NULL AND agreement=ANY($4::text[]) AND reconciled_at < ($3::date + 1)
+      ORDER BY field,as_of DESC,reconciled_at DESC,live DESC,superseded_at DESC,id DESC`, [ticker, unknownFields, this.refDate, CONFIRMED_FUNDAMENTAL_AGREEMENTS]) : { rows: [] as CarryRow[] };
+    const historicalSources = await fieldSourcesFor(this.pool, history.rows);
+    const lastKnown: NonNullable<ScoreResult["lastKnown"]> = {};
+    for (const row of history.rows) if (confirmedFundamental(row) && row.value !== null && carryState(row, this.refDate).state === "expired") {
+      lastKnown[row.field] = { value: row.value, verifiedAt: originOf(row), basisDate: basisDate(row), sources: historicalSources[row.field] ?? [] };
+      if (!expiredFields.includes(row.field)) expiredFields.push(row.field);
+    }
+    this.provenance.set(ticker, { runIds, evidenceUrls: [...evidenceUrls], agreement, consensusValues, fingerprintRows, carriedFrom, expiredFields: expiredFields.sort(), lastKnown, sources: await fieldSourcesFor(this.pool, evaluated.map(({ row }) => row)) });
     const get = (field: string) => { const row = by.get(field); return row && confirmedFundamental(row) ? row.value : null; };
     const epsBeat = get("epsBeat"), guidanceCut = get("guidanceCut");
     const growth = revenueGrowth([by.get("revenueAccelerating"), by.get("revenueDeclining")]);

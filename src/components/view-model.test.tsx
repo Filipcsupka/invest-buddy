@@ -156,13 +156,13 @@ describe("honest source notes (ST7)", () => {
 
 
 describe("public score view model", () => {
-  it("uses core hits for percent and keeps the stored total untouched", async () => {
+  it("uses fixed Data maximum for percent and keeps the stored total untouched", async () => {
     const { instrument, result } = (await scoredUniverse())[0];
     const allCore = result.ruleHits.map((hit) => ({ ...hit, matched: hit.id !== "catalyst", unknown: hit.id === "catalyst" }));
     const a = toRow("en", { instrument, result: { ...result, state: "Watch", total: 25, ruleHits: allCore } });
     const b = toRow("en", { instrument, result: { ...result, state: "Watch", total: 25, ruleHits: allCore.map((hit) => hit.id === "catalyst" ? { ...hit, matched: true, unknown: false } : hit) } });
     expect(a.total).toBe(25);
-    expect(a.percent).toBe(100);
+    expect(a.percent).toBe(80);
     expect(b.percent).toBe(100);
     expect(a.state).toBe("setup");
     expect(a.coreTotal).toBe(9);
@@ -174,7 +174,7 @@ describe("public score view model", () => {
     const { instrument, result } = (await scoredUniverse())[0];
     const item = toRow("sk", { instrument, result: { ...result, state: "Watch", ruleHits: result.ruleHits.map((hit) => ({ ...hit, matched: hit.id !== "catalyst" && hit.id !== "earnings", unknown: hit.id === "catalyst" || hit.id === "earnings" })) } });
     expect(item.pointsKnown).toBe(8);
-    expect(item.statusAria).toContain("hlavných pravidiel");
+    expect(item.statusAria).toContain("Pokrytie dôkazmi");
     expect(item.bonusLabel).toContain("Katalyzátor");
   });
 });

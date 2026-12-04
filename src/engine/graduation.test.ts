@@ -33,7 +33,7 @@ describe("graduation (P6)", () => {
   it("fixtures give the tiers the tests assume", () => {
     expect(signalFor(sym(ALL))).toMatchObject({ action: "START_POSITION", sizeTier: "FULL" });
     expect(signalFor(sym(strongCompany))).toMatchObject({ action: "START_POSITION", sizeTier: "STANDARD" });
-    expect(signalFor(sym(goodCompany))).toMatchObject({ action: "START_POSITION", sizeTier: "STARTER" });
+    expect(signalFor(sym(goodCompany))).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
     expect(signalFor(sym(carriedRevenue))).toMatchObject({ action: "START_POSITION", sizeTier: "STARTER", unconfirmed: true });
   });
 
@@ -42,40 +42,14 @@ describe("graduation (P6)", () => {
     const add = graduation(sym(ALL, { technicals: tech() }));
     expect(add).toMatchObject({ next: null, steps: [], line: null });
     expect(signalFor(sym(ALL, { technicals: tech() })).action).not.toBe("START_POSITION");
-    const watch = graduation(sym(ALL, { score: { total: 10, state: "Wait" } }));
+    const watch = graduation(sym(goodCompany));
     expect(watch).toMatchObject({ tier: "NONE", next: null, line: null });
     const broken = graduation(sym({ ...ALL, guidanceCut: f(true) }, { held: { valueEur: 100 } }));
     expect(broken).toMatchObject({ next: null, line: null });
   });
 
-  it("STARTER with a Good company: STANDARD needs Company Strong and names the open rules", () => {
-    const g = graduation(sym(goodCompany));
-    expect(g.next).toBe("STANDARD");
-    expect(g.steps.map((s) => [s.tier, s.met])).toEqual([["STANDARD", false], ["FULL", false]]);
-    const company = cond(g, "STANDARD", "company");
-    expect(company).toMatchObject({ met: false, pointsShort: 2 });
-    expect(company.missingRules).toEqual([
-      { id: "earnings", points: 3, carried: false }, { id: "catalyst", points: 2, carried: false }, { id: "accumulation", points: 1, carried: false },
-    ]);
-    expect(cond(g, "STANDARD", "score").met).toBe(true);
-    expect(cond(g, "STANDARD", "freshData").met).toBe(true);
-    expect(g.line).toBe("STANDARD needs: company Strong (now Good, 4 of 10 points, 2 short; open: EPS beat or guidance raise +3, product catalyst +2, insider or institutional buying +1).");
-  });
-
-  it("unmet conditions carry structured values for localised rendering (P7)", () => {
-    const g = graduation(sym(goodCompany));
-    expect(cond(g, "STANDARD", "company").rating).toEqual({ need: "Strong", have: "Good", points: 4, max: 10, narrativeLowers: false });
-    expect(cond(g, "STANDARD", "score").score).toBeUndefined();
-    const rules = { ...SIGNAL_RULES, startTiers: { ...SIGNAL_RULES.startTiers, standard: { minScore: 20, company: "Good" } } } as unknown as typeof SIGNAL_RULES;
-    expect(cond(graduation(sym(goodCompany), rules), "STANDARD", "score").score).toEqual({ needed: 20, evidenced: 25, total: 19 });
-  });
-
-  it("FULL step lists catalyst and execution for a STARTER", () => {
-    const g = graduation(sym(goodCompany));
-    expect(cond(g, "FULL", "company")).toMatchObject({ met: false, pointsShort: 4 });
-    expect(cond(g, "FULL", "catalyst")).toMatchObject({ met: false, pointsShort: 4 });
-    expect(cond(g, "FULL", "catalyst").missingRules!.map((m) => m.id)).toEqual(["earnings", "catalyst", "accumulation"]);
-    expect(cond(g, "FULL", "execution")).toMatchObject({ met: false, text: "a fresh confirmed EPS beat or guidance raise" });
+  it("keeps weak company data outside tier graduation", () => {
+    expect(graduation(sym(goodCompany))).toMatchObject({ tier: "NONE", next: null, steps: [], line: null });
   });
 
   it("STANDARD: FULL needs Company Very strong and Catalyst Strong", () => {
@@ -94,19 +68,14 @@ describe("graduation (P6)", () => {
     const fresh = cond(g, "STANDARD", "freshData");
     expect(fresh).toMatchObject({ met: false, carriedFields: [{ field: "revenueAccelerating", carriedFrom: "2026-09-20" }] });
     const company = cond(g, "STANDARD", "company");
-    // 9 points reach Strong, but the carried hit caps Company at Good.
-    expect(company).toMatchObject({ met: false, pointsShort: 0, missingRules: [{ id: "revenue-acceleration", points: 4, carried: true }, { id: "accumulation", points: 1, carried: false }] });
-    expect(g.line).toBe("STANDARD needs: company Strong (now Good, 9 of 10 points; open: revenue acceleration on fresh data, insider or institutional buying +1); fresh data for revenueAccelerating (carried from 2026-09-20).");
+    expect(company).toMatchObject({ met: true });
+    expect(g.line).toBe("STANDARD needs: fresh data for revenueAccelerating (carried from 2026-09-20).");
   });
 
-  it("score condition uses the evidenced share (EN45)", () => {
-    const rules = { ...SIGNAL_RULES, startTiers: { ...SIGNAL_RULES.startTiers, standard: { minScore: 20, company: "Good" } } } as unknown as typeof SIGNAL_RULES;
-    const full = graduation(sym(goodCompany), rules);
-    expect(full.next).toBe("STANDARD");
-    expect(cond(full, "STANDARD", "score")).toMatchObject({ met: false, text: "score 20 of 25 (now 19)" });
-    const partial = graduation(sym(goodCompany, { score: { total: 16, state: "Setup met (>=18)", evidencedMax: 21 } }), rules);
-    expect(cond(partial, "STANDARD", "score")).toMatchObject({ met: false, text: "score 17 of 21 (now 16)" });
-    expect(partial.line).toBe("STANDARD needs: score 17 of 21 (now 16).");
+  it("tier graduation has no combined score condition", () => {
+    const g = graduation(sym(carriedRevenue, { score: { total: 7, state: "Ignore", evidencedMax: 19 } }));
+    expect(g.next).toBe("STANDARD");
+    expect(g.steps.flatMap((step) => step.conditions).some((condition) => condition.id === "score")).toBe(false);
   });
 
   it("matching the open rules reaches the needed rating (mirrors the rule groups in signals.ts)", () => {
@@ -134,6 +103,6 @@ describe("graduation (P6)", () => {
     const input = sym(carriedRevenue);
     expect(graduation(input)).toEqual(graduation(structuredClone(input)));
     expect(graduation(input).ruleConfigVersion).toBe(SIGNAL_RULES.version);
-    for (const fields of [goodCompany, strongCompany, carriedRevenue]) expect(graduation(sym(fields)).line).not.toMatch(/EUR|€/);
+    for (const fields of [goodCompany, strongCompany, carriedRevenue]) expect(graduation(sym(fields)).line ?? "").not.toMatch(/EUR|€/);
   });
 });

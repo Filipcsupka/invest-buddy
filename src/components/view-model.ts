@@ -1,3 +1,4 @@
+import { dualScore, type DualScore } from "@/engine/dual-score";
 import type { ScoreResult } from "@/engine";
 import { ACCUMULATION_UPDOWN_RATIO, volumeAccumulation } from "@/engine/indicators";
 import type { Instrument } from "@/data/providers";
@@ -12,6 +13,7 @@ import { type StateKey } from "@/i18n/rules";
 import type { Signal } from "@/engine/signals";
 import { tickerDecision, type TickerDecision } from "@/engine/ticker-decision";
 import { decisionSentence, verdictLabel, pathLabel } from "@/i18n/ticker-decision";
+import { dualWords } from "@/i18n/dual-score";
 
 const BUY_ACTIONS: readonly Signal["action"][] = ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"];
 
@@ -25,6 +27,7 @@ export function withCurrentSignal(locale: Locale, row: ScreenRow, signal?: Signa
 /** Everything a table row needs, already localized and serializable for client components. */
 export type ScreenRow = {
   decision?: TickerDecision;
+  scores?: DualScore;
   decisionSentence?: string;
   ticker: string;
   identity?: InstrumentIdentity;
@@ -79,11 +82,14 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
   const label = m.status.labels[display.state];
   const aria = display.state === "insufficient" ? m.status.summaryAriaNone : display.state === "broken" ? m.status.summaryAriaBroken : m.status.summaryAria;
   const decision = held === undefined ? undefined : tickerDecision(result, signal, held);
+  const scores = signal?.scores ?? dualScore(result.ruleHits);
+  const words = dualWords(locale);
   const verdict = decision ? verdictLabel(locale, decision.verdict, adviceOutput) : label;
   const verdictPath = decision?.path ? `${verdict} · ${pathLabel(locale, decision.path)}` : verdict;
   const decisionState = decision?.verdict === "buy" ? "setup" : decision?.verdict === "thesis-broken" ? "broken" : decision?.verdict === "hold" ? "wait" : decision?.verdict === "watch" ? "watch" : decision?.verdict === "insufficient" ? "insufficient" : display.state;
   return {
     decision,
+    scores,
     decisionSentence: decision ? decisionSentence(locale, decision) : undefined,
     ticker: instrument.ticker,
     identity: instrument.identity,
@@ -94,8 +100,8 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
     date: result.asOf,
     dateLabel: formatDate(locale, result.asOf),
     total: result.total,
-    percent: display.percent,
-    percentLabel: display.percent === null ? null : formatScorePercent(locale, display.percent),
+    percent: scored ? scores.data.percent : null,
+    percentLabel: scored ? formatScorePercent(locale, scores.data.percent) : null,
     coreTotal: display.coreTotal,
     bonusLabel: display.bonus.map(({ id, hit }) => `${m.status.ruleShort[id]}: ${hit?.matched ? m.common.met : !hit || hit.unknown ? m.status.noData : m.common.notMet}`).join(", "),
     fundamentals: result.fundamentals,
@@ -106,13 +112,13 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
     drawdownEntry: decision?.path === "drawdown",
     pullbackLabel: decision ? null : display.state === "watch" && result.pullbackInUptrend ? m.states.pullback : null,
     matched: scored ? result.ruleHits.filter((hit) => hit.matched).map((hit) => hit.id) : null,
-    markLabel: scored ? formatScorePercent(locale, display.percent ?? 0) : m.mark.none,
+    markLabel: scored ? formatScorePercent(locale, scores.data.percent) : m.mark.none,
     reasons: reasonsFor(locale, result),
     agreementLabel: result.agreement ? agreementSummary(m.agreement, Object.values(result.agreement)) : null,
-    position: display.state === "insufficient" ? null : ["broken", "ignore", "wait", "watch", "setup"].indexOf(display.state),
+    position: decisionState === "insufficient" ? null : ["broken", "ignore", "wait", "watch", "setup"].indexOf(decisionState),
     pointsKnown: display.coreKnown,
     noDataRules: display.unknownCore.map((id) => m.status.ruleShort[id]).join(", "),
-    statusAria: fill(aria, { label, step: (["broken", "ignore", "wait", "watch", "setup"].indexOf(display.state) + 1), percent: formatScorePercent(locale, display.percent ?? 0), known: display.coreKnown, total: display.coreTotal }),
+    statusAria: scored ? `${verdictPath}. ${words.data}: ${formatScorePercent(locale, scores.data.percent)} (${scores.data.earned}/10), ${words.coverage}: ${scores.data.evidenced}/10. ${words.technical}: ${formatScorePercent(locale, scores.technical.percent)} (${scores.technical.earned}/10), ${words.coverage}: ${scores.technical.evidenced}/10.` : fill(aria, { label, step: 0, percent: "", known: display.coreKnown, total: display.coreTotal }),
     pointsNote: display.state === "broken" ? m.status.pointsNotCountedPlain : null,
   };
 }

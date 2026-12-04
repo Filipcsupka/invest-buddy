@@ -45,6 +45,30 @@ const props = (ticker: string, locale = "en") => ({ params: Promise.resolve({ lo
 const dbInstrument = { ticker: "ZZZZ", name: "Zed Corp", sector: "Cloud & SaaS", tier: null, source: "guide" as const };
 
 describe("company page", () => {
+  it.each(["en", "sk"] as const)("shows independent scores and dated overdue context for a held name (%s)", async (locale) => {
+    history.mockResolvedValue([]);
+    const [row] = await scoredUniverse();
+    const instrument = { ...row.instrument, ticker: "ASML" };
+    const result = { ...row.result, ticker: "ASML", ruleHits: row.result.ruleHits.map((hit) => ({ ...hit, matched: ["revenue-acceleration", "earnings"].includes(hit.id), unknown: hit.id === "accumulation" })), expiredFields: ["guidanceRaised", "guidanceCut"], lastKnown: { guidanceRaised: { value: true, basisDate: "2026-07-15", verifiedAt: "2026-10-15", sources: [{ kind: "release" as const, publishedAt: "2026-07-15", href: "https://www.sec.gov/old" }] }, guidanceCut: { value: true, basisDate: "2026-07-15", verifiedAt: "2026-07-15", sources: [] } } };
+    universe.mockResolvedValue([instrument]);
+    scores.mockResolvedValue({ rows: [{ instrument, result }], sample: false, lastUpdated: result.asOf, stale: false });
+    portfolio.mockResolvedValue({ weights: [{ symbol: "ASML", weightPercent: 10 }] });
+    heldSignals.mockResolvedValue([{ symbol: "ASML", action: "HOLD" }]);
+    const html = renderToStaticMarkup(await Company(props("ASML", locale)));
+    expect(html).toContain(locale === "en" ? "Company data" : "Údaje o firme");
+    expect(html).toContain(locale === "en" ? "Technical score" : "Technické skóre");
+    expect(html).toContain("7/10");
+    expect(html).toContain("9/10");
+    expect(html).toContain("0/10");
+    const context = html.match(/<section[^>]*data-last-known=""[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(context).toContain(locale === "en" ? "Overdue" : "Po platnosti");
+    expect(context).toContain(locale === "en" ? "Guidance cut" : "Znížený výhľad");
+    expect(context).toContain(locale === "en" ? "15 Jul 2026" : "15. 7. 2026");
+    expect(context).toContain("https://www.sec.gov/old");
+    expect(context).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
+    expect(context).not.toContain("BUY");
+    expect(html).toContain('data-verdict="hold"');
+  });
   it.each(["en", "sk"] as const)("renders partial and wholly unknown evidence distinctly in the %s hero scan", async (locale: Locale) => {
     const [row] = await scoredUniverse();
     const instrument = { ...row.instrument, ticker: "ASML" };
@@ -291,16 +315,16 @@ describe("company page", () => {
     expect(html).toContain('data-path="drawdown" data-check="met"');
   });
 
-  it("shows a failed score check in the rule scan for a rejected drawdown", async () => {
+  it("shows failed Data checks for a rejected drawdown", async () => {
     const [row] = await scoredUniverse();
     universe.mockResolvedValue([row.instrument]);
-    scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state: "Ignore", total: 7, evidencedMax: 25 } }], sample: false, lastUpdated: row.result.asOf, stale: false });
+    scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state: "Ignore", total: 7, evidencedMax: 25, ruleHits: row.result.ruleHits.map((hit) => ({ ...hit, matched: false })) } }], sample: false, lastUpdated: row.result.asOf, stale: false });
     heldSignals.mockResolvedValue([{ symbol: row.instrument.ticker, action: "WATCH", ruleHits: ["drawdown-size", "drawdown-relative", "drawdown-fundamentals", "drawdown-stabilised"].map((id) => ({ id, points: 0, matched: true })) }]);
     const html = renderToStaticMarkup(await Company(props(row.instrument.ticker)));
     const scan = html.match(/<section class="kit-scan"[\s\S]*?<\/section>/)?.[0] ?? "";
     expect(scan).toContain('data-result="fail"');
-    expect(scan).toContain("Add: 15/25 share of evidenced points");
-    expect(scan).toContain("7/25");
+    expect(scan).toContain("Company data at least 6/10");
+    expect(scan).toContain("0/10");
     expect(html).toContain('data-verdict="watch"');
   });
 
@@ -334,13 +358,13 @@ describe("company page", () => {
     it("shows no data instead of 0 for unknown rules in the table", async () => {
       const html = await renderStatus({ advice: false, unknown: ["catalyst", "macro-data"] });
       expect(html).toContain('id="rule-catalyst"');
-      expect(html).toContain("Data for: 8/9");
+      expect(html).toContain("Evidence coverage");
       const row = (id: string) => html.match(new RegExp(`<tr[^>]*id="rule-${id}"[\\s\\S]*?</tr>`))?.[0] ?? "";
       for (const id of ["catalyst", "macro-data"]) {
         expect(row(id)).toContain("no data");
         expect(row(id)).not.toMatch(/rule-points[^"]*">0/);
       }
-      expect(html).toContain("Catalyst is a separate bonus");
+      expect(html).toContain("verified catalyst 2");
       expect(html).not.toContain("mark-block is-unknown");
     });
   });
@@ -448,7 +472,7 @@ describe("company page", () => {
       expect(summary).not.toContain(locale === "en" ? "Not now" : "Mimo výberu");
       expect(JSON.stringify(await page.generateMetadata(props(row.instrument.ticker, locale)))).toContain(label);
       const scan = html.match(/<section class="kit-scan"[\s\S]*?<\/section>/)?.[0] ?? "";
-      expect(scan).toContain(locale === "en" ? "Core rule score" : "Skóre hlavných pravidiel");
+      expect(html).toContain(locale === "en" ? "Company data" : "Údaje o firme");
       expect(scan).toContain(locale === "en" ? "Drawdown entry checks" : "Kontroly nákupu pri prepade");
       expect(scan).toContain(locale === "en" ? "25.5%" : "25,5 %");
       expect(scan).toContain(locale === "en" ? "4.5 pp" : "4,5 p. b.");

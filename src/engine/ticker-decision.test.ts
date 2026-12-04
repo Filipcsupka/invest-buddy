@@ -35,11 +35,12 @@ describe("current ticker decision", () => {
     const decision = tickerDecision(result({ total: 12, evidencedMax: undefined, ruleHits }), signal("ADD"), false);
     expect(decision).toMatchObject({ verdict: "buy", path: "drawdown" });
     expect(decision.drawdown.state).toBe("met");
-    expect(decision.drawdown.checks.find((check) => check.id === "add-share")?.metrics?.evidenced).toBe(20);
+    expect(decision.drawdown.checks.find((check) => check.id === "data-coverage")?.metrics?.evidenced).toBe(9);
   });
 
-  it.each([[7, 25, "add-share"], [12, 19, "drawdown-coverage"]] as const)("shows the failed drawdown gate at %s/%s", (total, evidencedMax, failed) => {
-    const decision = tickerDecision(result({ total, evidencedMax }), signal("WATCH"), false);
+  it.each(["data-strength", "data-coverage"])("shows the failed %s gate", (failed) => {
+    const ruleHits = result().ruleHits.map((hit) => hit.id === "earnings" ? { ...hit, matched: false, unknown: failed === "data-coverage" } : hit);
+    const decision = tickerDecision(result({ ruleHits }), signal("WATCH"), false);
     expect(decision.verdict).toBe("watch");
     expect(decision.drawdown.state).toBe("not-met");
     expect(decision.drawdown.checks.find((check) => check.id === failed)?.state).toBe("not-met");
