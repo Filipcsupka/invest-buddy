@@ -133,6 +133,7 @@ test("three gated tickers make three model calls and a partial database gate sta
   const gate = join(dir, "gate.json"); writeFileSync(gate, JSON.stringify({ symbols }));
   const cli = join(dir, "claude");
   writeFileSync(cli, `#!/usr/bin/env node
+if (require("fs").existsSync(${JSON.stringify(join(dir, "fake.cjs"))})) { require(${JSON.stringify(join(dir, "fake.cjs"))}); return; }
 const fs = require("fs"); const p = fs.readFileSync(0, "utf8"); const symbol = p.match(/Company: [^\\n]+ \\(([A-Z]+)\\)/)[1];
 fs.appendFileSync(${JSON.stringify(join(dir, "calls"))}, symbol + "\\n");
 const fundamentals = Object.fromEntries(["revenueAccelerating","revenueDeclining","epsBeat","guidanceRaised","guidanceCut","productCatalyst","insiderOrInstitutionalBuying","narrativeChanged"].map(k => [k, null]));
@@ -170,6 +171,7 @@ process.stdout.write(JSON.stringify({ is_error:false, result:JSON.stringify({ sy
     assert.match(partial.stderr, /MISSING: WARN/);
     assert.match(partial.stderr, /ok 1, skipped 0, failed 2/);
   } finally { await new Promise((resolve) => server.close(resolve)); }
+  await checkPeriodRetries(dir, bundles);
 });
 
 test("an all-stale gate warns, counts the symbol and exits cleanly", () => {
@@ -276,3 +278,77 @@ test("unknown token usage has a conservative local floor", async () => {
   assert.equal(unknownUsageTokens({ AI_UNKNOWN_USAGE_TOKENS: "24000" }), 24000);
   assert.throws(() => unknownUsageTokens({ AI_UNKNOWN_USAGE_TOKENS: "0" }));
 });
+
+async function checkPeriodRetries(dir, bundles) {
+  const symbols = ["NVDA", "AMD"];
+  const quote = "EPS did not beat expectations.";
+  for (const symbol of symbols) writeFileSync(join(bundles, `${symbol}.json`), JSON.stringify({ symbol, documents: [{ url: "https://sec.gov/earnings", publishedAt: "2026-10-01", displayAllowed: true, excerpt: quote }], facts: [] }));
+  const fake = join(dir, "fake.cjs");
+  writeFileSync(fake, `
+const fs = require("fs");
+const prompt = fs.readFileSync(0, "utf8");
+const symbol = prompt.match(/Company: [^\\n]+ \\(([A-Z]+)\\)/)[1];
+fs.appendFileSync(${JSON.stringify(join(dir, "period-calls"))}, JSON.stringify({ symbol, prompt }) + "\\n");
+const fundamentals = Object.fromEntries(["revenueAccelerating","revenueDeclining","epsBeat","guidanceRaised","guidanceCut","productCatalyst","insiderOrInstitutionalBuying","narrativeChanged"].map(k => [k, null]));
+fundamentals.epsBeat = false;
+const fiscalPeriod = symbol === "AMD" || !prompt.includes("Correction:") ? "x".repeat(41) : "Q3 FY2026";
+const evidence = [{ claim: "fundamentals.epsBeat", url: "https://sec.gov/earnings", publishedAt: "2026-10-01", fiscalPeriod, quote: "EPS did not beat expectations." }];
+process.stdout.write(JSON.stringify({ is_error:false, result:JSON.stringify({ symbol, fundamentals, evidence, confidence:"low" }), num_turns:1, total_cost_usd:0.01, usage:{input_tokens:10,output_tokens:10}, modelUsage:{haiku:{}} }));
+`);
+  let consumed = 0;
+  const runs = [], scans = [], budgets = [], applied = new Set();
+  const skipKey = (entry) => JSON.stringify([entry.symbol, entry.agent, entry.inputHash]);
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, "http://local");
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const data = body ? JSON.parse(body) : null;
+    res.setHeader("content-type", "application/json");
+    if (url.pathname === "/api/ingest/gate" && req.method === "GET") return res.end(JSON.stringify({ asOf: "2026-10-05", symbols, revision: 1, reasons: {}, accessions: {}, consumed: false }));
+    if (url.pathname === "/api/ingest/gate") { consumed++; return res.end(JSON.stringify({ recorded: true })); }
+    if (url.pathname === "/api/ingest/universe") return res.end(JSON.stringify({ instruments: symbols.map((symbol) => ({ symbol, name: symbol, sector: "Tech" })) }));
+    if (url.pathname === "/api/ingest/extraction-runs" && req.method === "GET") return res.end(JSON.stringify({ skip: applied.has(skipKey(Object.fromEntries(url.searchParams))) }));
+    if (url.pathname === "/api/ingest/extraction-runs") {
+      runs.push(data);
+      if (data.status === "ok" && data.applied) applied.add(skipKey(data));
+      return res.end(JSON.stringify({ recorded: true }));
+    }
+    if (url.pathname === "/api/ingest/ai-budget") {
+      budgets.push(data);
+      return res.end(JSON.stringify({ id: `budget-${budgets.length}`, recorded: true }));
+    }
+    if (url.pathname === "/api/ingest/scan") { scans.push(data); return res.end(JSON.stringify({ recorded: true })); }
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: "not found" }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const run = () => new Promise((resolve) => {
+      const child = spawn(process.execPath, [new URL("../run-extract.mjs", import.meta.url).pathname, "--gate-from-db", "--bundle-dir", bundles, "--base-url", base], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, INGEST_TOKEN: "test", SCAN_OUT_DIR: dir, AI_DAILY_TOKEN_CEILING: "0" } });
+      let stderr = "";
+      child.stderr.on("data", (chunk) => { stderr += chunk; });
+      child.on("close", (code) => resolve({ code, stderr }));
+    });
+    const first = await run();
+    assert.equal(first.code, 0, first.stderr);
+    assert.match(first.stderr, /ok 1, skipped 0, failed 1/);
+    const second = await run();
+    assert.equal(second.code, 0, second.stderr);
+    assert.match(second.stderr, /ok 0, skipped 1, failed 1/);
+    assert.equal(consumed, 0);
+    const calls = readFileSync(join(dir, "period-calls"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    assert.equal(calls.filter((call) => call.symbol === "NVDA").length, 2);
+    assert.equal(calls.filter((call) => call.symbol === "AMD").length, 4);
+    for (const call of calls.filter((call) => call.prompt.includes("Correction:"))) {
+      assert.match(call.prompt, /fiscalPeriod must be 1–40 characters/);
+      assert.match(call.prompt, /Preserve evidence quotes exactly/);
+    }
+    assert.equal(scans.length, 1);
+    assert.equal(scans[0].asOf, "2026-10-05");
+    assert.equal(scans[0].tickers[0].evidence[0].fiscalPeriod, "Q3 FY2026");
+    assert.equal(scans[0].tickers[0].evidence[0].quote, quote);
+    assert.equal(runs.filter((run) => run.symbol === "AMD" && run.status === "failed" && !run.applied).length, 2);
+    assert.equal(budgets.filter((entry) => entry.action === "reserve").length, 6);
+  } finally { await new Promise((resolve) => server.close(resolve)); }
+}

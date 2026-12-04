@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { ScoreResult } from "@/engine";
+import { score, type ScoreResult } from "@/engine";
 import { scoredUniverse } from "@/data/scored";
 import { inputSources, ruleSourceNotes, ruleSources, sourceSummary, toRow } from "./view-model";
 import { SourceList, SourceNotes } from "./source-list";
@@ -139,14 +139,12 @@ describe("honest source notes (ST7)", () => {
     expect(await note("productCatalyst", "catalyst", "verified_single", "sk")).toEqual(["Jedno čítanie (model) overené voči citátu"]);
     expect(await note("epsBeat", "earnings", "agree", "sk")).toEqual(["Dva nezávislé zdroje sa zhodujú"]);
   });
-  it("unknown rows say what fills them and when, EN and SK; technical rows say computed", async () => {
+  it("unknown rows avoid a guaranteed refill, EN and SK", async () => {
     const r = await base();
     const en = ruleSourceNotes("en", r, "catalyst", true);
     expect(en.replacesSources).toBe(true);
-    expect(en.notes[0].text).toContain("nightly review");
-    expect(en.notes[0].text).toContain("only for tickers with new filings, up to 6 per night");
-    expect(en.notes[0].text).toContain("Earnings-season filings refresh it");
-    expect(ruleSourceNotes("sk", r, "earnings", true).notes[0].text).toContain("najviac 6 za noc");
+    expect(en.notes[0].text).toContain("coverage is not guaranteed");
+    expect(ruleSourceNotes("sk", r, "catalyst", true).notes[0].text).toContain("pokrytie nie je zaručené");
     expect(ruleSourceNotes("en", r, "dip", true).notes[0].text).toContain("price and macro update");
   });
   it("agreement labels no longer say 'one source'", async () => {
@@ -178,5 +176,50 @@ describe("public score view model", () => {
     expect(item.pointsKnown).toBe(8);
     expect(item.statusAria).toContain("hlavných pravidiel");
     expect(item.bonusLabel).toContain("Katalyzátor");
+  });
+});
+
+describe("partial OR evidence", () => {
+  const partial = async (insider: boolean | null, eps: boolean | null, guidance: boolean | null, strongVolume = false) => {
+    const r = await base();
+    const bars = r.inputs.bars.map((bar, i) => {
+      const close = i % 2 ? 101 : 100;
+      return { ...bar, open: close, close, high: close + 1, low: close - 1, volume: i % 2 ? (strongVolume ? 200 : 65) : 100 };
+    });
+    return score({ ...r.inputs, ticker: "ASML", bars, fundamentals: { ...r.inputs.fundamentals, insiderOrInstitutionalAccumulation: insider, epsBeat: eps, guidanceRaised: guidance } });
+  };
+
+  it("shows ASML-style measured volume unmet and insider unknown without counting its point", async () => {
+    const r = await partial(null, true, null);
+    expect(r.ruleHits.find((hit) => hit.id === "accumulation")).toMatchObject({ matched: false, unknown: true, points: 1 });
+    const en = ruleSourceNotes("en", r, "accumulation", true);
+    expect(en.notes[0].text).toBe("Partial evidence: volume condition not met (up/down ratio 0.65, required 1.25); insider buying unknown.");
+    expect(ruleSourceNotes("sk", r, "accumulation", true).notes[0].text).toContain("0,65, požadovaný 1,25");
+    expect(ruleSourceNotes("sk", r, "accumulation", true).notes[0].text).toContain("podmienka nákupov insiderov neznáma");
+    expect(renderToStaticMarkup(<SourceNotes notes={en.notes} />)).toContain("insider buying unknown");
+    const known = await partial(false, true, null);
+    expect(r.evidencedMax).toBe(known.evidencedMax! - 1);
+    expect(r.total).toBe(known.total);
+  });
+
+  it("shows EPS unmet and guidance unknown without counting its three points", async () => {
+    const r = await partial(false, false, null);
+    expect(r.ruleHits.find((hit) => hit.id === "earnings")).toMatchObject({ matched: false, unknown: true, points: 3 });
+    expect(ruleSourceNotes("en", r, "earnings", true).notes[0].text).toBe("Partial evidence: EPS beat not met; guidance raised unknown.");
+    expect(ruleSourceNotes("sk", r, "earnings", true).notes[0].text).toContain("podmienka prekonania odhadu EPS nesplnená; podmienka zvýšenia výhľadu neznáma");
+    const known = await partial(false, false, false);
+    expect(r.evidencedMax).toBe(known.evidencedMax! - 3);
+    expect(r.total).toBe(known.total);
+  });
+
+  it("keeps true/null met and false/false unmet for both OR rules", async () => {
+    const met = await partial(null, true, null, true);
+    const unmet = await partial(false, false, false);
+    for (const [id, points] of [["accumulation", 1], ["earnings", 3]] as const) {
+      expect(met.ruleHits.find((hit) => hit.id === id)).toMatchObject({ matched: true, unknown: false, points });
+      expect(unmet.ruleHits.find((hit) => hit.id === id)).toMatchObject({ matched: false, unknown: false, points });
+      expect(ruleSourceNotes("en", met, id, false).notes.some((note) => note.key === "partial")).toBe(false);
+      expect(ruleSourceNotes("en", unmet, id, false).notes.some((note) => note.key === "partial")).toBe(false);
+    }
   });
 });

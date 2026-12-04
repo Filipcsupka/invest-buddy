@@ -3,11 +3,26 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { checkContrast, contrastTable } from "../../../scripts/check-contrast";
 import { getKitMessages } from "@/i18n/kit-messages";
-import { CountUp, DataTable, LockCard, RuleRow, RuleTable, ScoreBar, ScoreDial, SectionHead, StateChip, StateStrip, TierBadge, TierBanner, kitState, kitStates, splitUnit } from "./index";
+import { CountUp, DataTable, LockCard, RuleRow, RuleScan, RuleTable, ScoreBar, ScoreDial, SectionHead, StateChip, StateStrip, TierBadge, TierBanner, kitState, kitStates, splitUnit } from "./index";
 
 const globals = readFileSync("src/app/globals.css", "utf8");
 const kitCss = readFileSync("src/components/kit/kit.css", "utf8");
 const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
+describe("RuleScan", () => {
+  it("keeps existing callers' point labels, no-data fallback and drawdown checks", () => {
+    const html = renderToStaticMarkup(<RuleScan rows={[
+      { id: "known", name: "Known", max: 3, result: "pass", word: "Met" },
+      { id: "failed", name: "Failed", max: 2, result: "fail", word: "Not met" },
+      { id: "missing", name: "Missing", max: 1, result: "none", word: "No data" },
+    ]} drawdownRows={[{ id: "check", name: "Entry check", value: "Unknown", result: "none", word: "No data" }]} drawdownTitle="Entry" percent={null} locale="en" stateLabel="Unknown" caption="Core rule score" title="Rule scan" noDataLabel="No data" />);
+    for (const label of ["+3", "0 / 2", "No data"]) expect(html).toContain(`<span class="kit-scan-pts num">${label}</span>`);
+    expect(html).toContain('href="#rule-missing"');
+    expect(html).toContain('class="kit-scan-none">No data</span>');
+    expect(text(html)).toContain("Entry check Unknown");
+    expect(html).not.toContain("Partial evidence");
+  });
+});
 
 describe("kit palette", () => {
   it("passes WCAG AA for every pair, light and dark, including the state, signal and tier tokens", () => {

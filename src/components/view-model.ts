@@ -1,11 +1,12 @@
 import type { ScoreResult } from "@/engine";
+import { ACCUMULATION_UPDOWN_RATIO, volumeAccumulation } from "@/engine/indicators";
 import type { Instrument } from "@/data/providers";
 import type { InstrumentIdentity } from "@/db/instrument-identities";
 import { flags } from "@/config/flags";
 import { statusView } from "@/engine/status";
 import { displayScore } from "@/engine/display-score";
 import { httpsUrl, type SourceItem, type SourceKind } from "@/data/sources";
-import { fill, formatDate, formatScorePercent, getMessages, type Locale } from "@/i18n";
+import { fill, formatDate, formatNumber, formatScorePercent, getMessages, type Locale } from "@/i18n";
 import { reasonsFor, sectorLabel, stateKey } from "@/i18n/score-text";
 import { type StateKey } from "@/i18n/rules";
 import type { Signal } from "@/engine/signals";
@@ -211,6 +212,24 @@ export type SourceNote = { key: string; text: string; href: string | null; linkL
 const READING_KEYS = { single: "readingSingle", verified_single: "readingChecked", agree: "readingTwo", xbrl_override: "readingSec" } as const;
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
+export function rulePartialEvidence(locale: Locale, result: ScoreResult, ruleId: string): { label: string; description: string } | undefined {
+  if (!result.ruleHits.find((hit) => hit.id === ruleId)?.unknown || (ruleId !== "accumulation" && ruleId !== "earnings")) return undefined;
+  const m = getMessages(locale).sources;
+  const fundamentals = result.inputs.fundamentals;
+  const volume = ruleId === "accumulation" ? volumeAccumulation(result.inputs.bars) : null;
+  const first = volume ? volume.matched : fundamentals.epsBeat;
+  const second = volume ? fundamentals.insiderOrInstitutionalAccumulation : fundamentals.guidanceRaised;
+  if (!nn(first) && !nn(second)) return undefined;
+  const state = (value: boolean | null | undefined) => value === true ? m.conditionMet : value === false ? m.conditionNotMet : m.conditionUnknown;
+  const description = volume ? fill(m.partialAccumulation, {
+    volume: state(first),
+    ratio: volume.ratio === null ? m.conditionUnknown : formatNumber(locale, volume.ratio, 2),
+    threshold: formatNumber(locale, ACCUMULATION_UPDOWN_RATIO, 2),
+    insider: state(second),
+  }) : fill(m.partialEarnings, { eps: state(first), guidance: state(second) });
+  return { label: m.partialEvidence, description };
+}
+
 /**
  * Honest label under a rule row. Computed rules say where the numbers come from, an insider flag without a purchase
  * names the Form 4 check and its date range, model readings say how many readings back them, and unknown rows say
@@ -221,6 +240,8 @@ export function ruleSourceNotes(locale: Locale, result: ScoreResult, ruleId: str
   const methodology = { href: `/${locale}/methodology#source-labels`, linkLabel: m.methodology };
   const spec = RULE_SPECS[ruleId];
   const computed = ruleId === "rotation" ? m.computedPrices : ruleId === "macro-data" ? m.computedMacro : null;
+  const partial = unknown ? rulePartialEvidence(locale, result, ruleId) : undefined;
+  if (partial) return { notes: [{ key: "partial", text: partial.description, href: null, linkLabel: null }], replacesSources: true };
   if (unknown) return { notes: [{ key: "unknown", text: spec?.fixed ? m.unknownComputed : m.unknownReview, href: null, linkLabel: null }], replacesSources: true };
   if (computed) return { notes: [{ key: "computed", text: computed, ...methodology }], replacesSources: true };
   const notes: SourceNote[] = [];
