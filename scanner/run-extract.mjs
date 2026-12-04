@@ -205,8 +205,10 @@ async function main() {
       }
       if (monitor && !softStop) softStop = await monitor.check();
       if (softStop) { deferredSymbols.push(u.symbol); return; }
+      let extractionAttempt = 0;
       const value = await withRetry(async () => {
-        const text = fill(prompt, { SYMBOL: u.symbol, NAME: u.name, SECTOR: u.sector, AS_OF: asOf, BUNDLE: JSON.stringify(bundle) });
+        const correction = extractionAttempt++ ? "\nCorrection: return valid ticker JSON. Every evidence fiscalPeriod must be 1–40 characters: use a short label supported by the document, without explanatory prose or invented periods. Preserve evidence quotes exactly." : "";
+        const text = fill(prompt, { SYMBOL: u.symbol, NAME: u.name, SECTOR: u.sector, AS_OF: asOf, BUNDLE: JSON.stringify(bundle) }) + correction;
         inputChars += text.length;
         const invoke = async (model) => {
           if (ceiling) {

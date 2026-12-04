@@ -10,6 +10,7 @@ export interface RuleScanRow {
   result: "pass" | "fail" | "none";
   /** Spoken result, for example "Met", "Not met" or "No data". */
   word: string;
+  partialEvidence?: { label: string; description: string };
 }
 
 export interface RuleScanProps {
@@ -48,10 +49,10 @@ export function RuleScan({ rows, drawdownRows, drawdownTitle, percent, locale, s
       <ol className="kit-scan-list">
         {rows.map((row, index) => (
           <li key={row.id} data-result={row.result} style={{ "--i": index } as CSSProperties}>
-            <a href={`#rule-${row.id}`}>
+            <a href={`#rule-${row.id}`} aria-label={row.result === "none" && row.partialEvidence ? `${row.name}: ${row.partialEvidence.description}` : undefined}>
               <span className="kit-scan-ping" aria-hidden="true"><i /></span>
               <span className="kit-scan-name">{row.name}</span>
-              <span className="kit-scan-pts num">{row.result === "none" ? noDataLabel : row.result === "pass" ? `+${row.max}` : `0 / ${row.max}`}</span>
+              <span className="kit-scan-pts num">{row.result === "none" ? row.partialEvidence?.label ?? noDataLabel : row.result === "pass" ? `+${row.max}` : `0 / ${row.max}`}</span>
               <span className="visually-hidden">{row.word}</span>
             </a>
           </li>

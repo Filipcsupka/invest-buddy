@@ -30,7 +30,7 @@ import { IconArrowLeft, IconArrowRight } from "@/components/icons";
 
 import { statusView } from "@/engine/status";
 import { SourceList, SourceNotes } from "@/components/source-list";
-import { inputSources, ruleSourceNotes, ruleSources, sourceSummary } from "@/components/view-model";
+import { inputSources, rulePartialEvidence, ruleSourceNotes, ruleSources, sourceSummary } from "@/components/view-model";
 import { companyIdea, companyReview } from "@/data/ideas-store";
 import { brokerSymbolsForOwner, instrumentForTicker, instrumentUniverse, latestPortfolio, scoreForTicker } from "@/data/store";
 import { DataStatus, DataStatusBlock } from "@/components/data-status";
@@ -256,7 +256,8 @@ async function Company({ params }: Params) {
             rows={CORE_RULES.map((rule) => {
               const hit = hits.get(rule.id);
               const res = !hit || hit.unknown ? "none" : hit.matched ? "pass" : "fail";
-              return { id: rule.id, name: m.status.ruleShort[rule.id] ?? rule.id, max: rule.points, result: res, word: res === "pass" ? m.common.met : res === "fail" ? m.common.notMet : m.status.noData } as const;
+              const partialEvidence = rulePartialEvidence(locale, result, rule.id);
+              return { id: rule.id, name: m.status.ruleShort[rule.id] ?? rule.id, max: rule.points, result: res, word: res === "pass" ? m.common.met : res === "fail" ? m.common.notMet : partialEvidence?.label ?? m.status.noData, partialEvidence } as const;
             })}
             drawdownRows={drawdownRows}
             drawdownTitle={m.status.drawdownEntry.checksTitle}

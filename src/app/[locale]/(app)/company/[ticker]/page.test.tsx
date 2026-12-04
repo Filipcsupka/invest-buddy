@@ -36,6 +36,8 @@ vi.mock("@/data/ideas-store", () => ({ companyIdea: () => idea(), companyReview:
 import Company, * as page from "./page";
 import { instruments } from "@/data/fixtures";
 import { scoredUniverse } from "@/data/scored";
+import { score } from "@/engine";
+import { getMessages, type Locale } from "@/i18n";
 import { sampleIdeas } from "@/ideas/fixtures";
 
 afterEach(() => { heldSignals.mockReset(); heldSignals.mockResolvedValue([]); viewHeader.mockReset(); viewHeader.mockReturnValue(null); shares.mockReset(); shares.mockResolvedValue([]); history.mockReset(); history.mockResolvedValue([]); universe.mockReset(); scores.mockReset(); idea.mockReset(); review.mockReset(); review.mockResolvedValue(null); portfolio.mockReset(); portfolio.mockResolvedValue(null); if (originalAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = originalAdvice; });
@@ -43,6 +45,42 @@ const props = (ticker: string, locale = "en") => ({ params: Promise.resolve({ lo
 const dbInstrument = { ticker: "ZZZZ", name: "Zed Corp", sector: "Cloud & SaaS", tier: null, source: "guide" as const };
 
 describe("company page", () => {
+  it.each(["en", "sk"] as const)("renders partial and wholly unknown evidence distinctly in the %s hero scan", async (locale: Locale) => {
+    const [row] = await scoredUniverse();
+    const instrument = { ...row.instrument, ticker: "ASML" };
+    const bars = row.result.inputs.bars.map((bar, i) => {
+      const close = i % 2 ? 101 : 100;
+      return { ...bar, open: close, close, high: close + 1, low: close - 1, volume: i % 2 ? 65 : 100 };
+    });
+    const m = getMessages(locale);
+    universe.mockResolvedValue([instrument]);
+    history.mockResolvedValue([]);
+    for (const evidence of ["partial", "unknown", "met", "unmet"] as const) {
+      const result = score({ ...row.result.inputs, ticker: "ASML", bars: evidence === "unknown" ? [] : evidence === "met" ? bars.map((bar, i) => ({ ...bar, volume: i % 2 ? 200 : 100 })) : bars, fundamentals: { ...row.result.inputs.fundamentals, epsBeat: evidence === "unknown" ? null : evidence === "met", guidanceRaised: evidence === "unmet" ? false : null, insiderOrInstitutionalAccumulation: evidence === "unmet" ? false : null } });
+      scores.mockResolvedValue({ rows: [{ instrument, result }], sample: false, lastUpdated: result.asOf, stale: false });
+      const html = renderToStaticMarkup(await Company(props("ASML", locale)));
+      const scan = html.match(/<section class="kit-scan"[\s\S]*?<\/section>/)?.[0];
+      expect(scan).toBeDefined();
+      for (const [id, points] of [["accumulation", 1], ["earnings", 3]] as const) {
+        const scanRow = scan!.match(new RegExp(`<li[^>]*data-result="[^"]*"[^>]*><a href="#rule-${id}"[\\s\\S]*?<\\/li>`))?.[0];
+        expect(scanRow).toBeDefined();
+        const unknown = evidence === "partial" || evidence === "unknown";
+        if (evidence !== "unknown") expect(result.ruleHits.find((hit) => hit.id === id)).toMatchObject({ matched: evidence === "met", unknown, points });
+        expect(scanRow).toContain(`data-result="${unknown ? "none" : evidence === "met" ? "pass" : "fail"}"`);
+        const label = evidence === "partial" ? m.sources.partialEvidence : evidence === "unknown" ? m.status.noData : evidence === "met" ? `+${points}` : `0 / ${points}`;
+        expect(scanRow).toContain(`<span class="kit-scan-pts num">${label}</span>`);
+        expect(scanRow).toContain(`href="#rule-${id}"`);
+        if (evidence === "partial") {
+          expect(scanRow).toContain("aria-label=");
+          expect(scanRow).toContain(id === "accumulation" ? locale === "en" ? "volume condition not met" : "objemová podmienka nesplnená" : locale === "en" ? "EPS beat not met; guidance raised unknown" : "podmienka prekonania odhadu EPS nesplnená; podmienka zvýšenia výhľadu neznáma");
+          expect(scanRow).not.toContain(m.status.noData);
+        } else {
+          expect(scanRow).not.toContain(m.sources.partialEvidence);
+        }
+      }
+    }
+  });
+
   it("does not prebuild params from fixtures and allows runtime params", () => {
     expect("generateStaticParams" in page).toBe(false);
     expect(page.dynamicParams).toBe(true);

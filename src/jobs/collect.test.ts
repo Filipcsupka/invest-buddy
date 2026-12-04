@@ -84,6 +84,14 @@ describe("collectors", () => {
     expect(facts[0].expiresAt).toBe("2027-01-09T00:00:00.000Z");
   });
 
+  it("describes only the collected window for a 6-K-only issuer", () => {
+    const status = foreignFilerStatus([{ docType: "6-K", publishedAt: "2026-10-14T00:00:00Z" }]);
+    expect(status?.value.forms).toEqual(["6-K"]);
+    expect(status?.value.unknown.find((item) => item.field === "insider_net_buy_90d")?.reason).toBe("No Form 4 found in the collected filing window; insider activity is unknown from this source.");
+    expect(JSON.stringify(status)).not.toContain("does not file Form 4");
+    expect(status?.value.unknown.every((item) => typeof item.reason === "string")).toBe(true);
+  });
+
   it("treats a 20-F filer that also files Form 4 (SE) as foreign and keeps insider data", () => {
     const status = foreignFilerStatus([{ docType: "20-F", publishedAt: "2026-04-17T00:00:00Z" }, { docType: "6-K", publishedAt: "2026-08-25T00:00:00Z" }, { docType: "4", publishedAt: "2026-10-09T00:00:00Z" }]);
     expect(status?.asOf).toBe("2026-08-25");
