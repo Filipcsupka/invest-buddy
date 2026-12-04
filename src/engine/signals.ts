@@ -33,7 +33,7 @@ import { DRAWDOWN_ENTRY_52W, DRAWDOWN_ENTRY_63D, SECTOR_EXCESS_MAX, STABLE_GROWT
  * The value stays in ACTIONS so older stored ideas still parse.
  */
 export const SIGNAL_RULES = {
-  version: "2026-12-02.1",
+  version: "2026-12-03.1",
   actionsOrder: ["HIGH_CONVICTION_ADD", "ADD", "START_POSITION"],
   /** InvestingGuide s6 and s8: START_POSITION needs 18; a score of 15 to 17 can qualify for ADD. */
   minScoreForBuy: 18,
@@ -208,7 +208,14 @@ export function signalFor(s: SignalSymbolInput, rules: SignalRules = SIGNAL_RULE
   const positives = Number(positiveRevenue) + Number(fresh("epsBeat")) + Number(fresh("guidanceRaised")) + Number(fresh("insiderOrInstitutionalBuying"));
   const stable = t?.stabilisedHigherLow === true || (t?.vsMa20Percent != null && t.vsMa20Percent > 0);
   const deep = deep52 || deep63;
-  const drawdownEntry = !damage && revenueKnown && positives >= 2 && keyConfirmed.length >= rules.minConfirmedKeyFields && stable && (relative52 || relative63);
+  const evidenced = typeof s.score.evidencedMax === "number" && Number.isFinite(s.score.evidencedMax) ? Math.min(POINTS_MAX, Math.max(0, s.score.evidencedMax)) : POINTS_MAX;
+  const partial = evidenced < POINTS_MAX;
+  const meets = (guidePoints: number) => meetsGuidePoints(s.score.total, evidenced, guidePoints);
+  const below = (guidePoints: number, name: string) => partial
+    ? `Score ${s.score.total} of ${evidenced} evidenced points is below the ${name} share of ${guidePoints} of ${POINTS_MAX}.`
+    : `Score ${s.score.total} is below the ${name} threshold of ${guidePoints}.`;
+  const covered = evidenced >= rules.minEvidencedPoints;
+  const drawdownConditions = !damage && revenueKnown && positives >= 2 && keyConfirmed.length >= rules.minConfirmedKeyFields && stable && (relative52 || relative63);
   sig.ruleHits.push(
     { id: "drawdown-size", points: 0, matched: deep, detail: `252-session ${t?.belowHigh52wPercent ?? "unknown"}% / ${DRAWDOWN_ENTRY_52W * 100}%; 63-session ${t?.belowHigh63Percent ?? "unknown"}% / ${DRAWDOWN_ENTRY_63D * 100}%`, metrics: { drop52: t?.belowHigh52wPercent ?? null, drop63: t?.belowHigh63Percent ?? null } },
     { id: "drawdown-relative", points: 0, matched: Boolean(relative52 || relative63), unknown: deep && !(relative52 || relative63) && ((deep52 && t?.benchmarkDrawdown52wPercent == null) || (deep63 && t?.benchmarkDrawdown63Percent == null)), detail: `Sector median or SPY; maximum excess ${SECTOR_EXCESS_MAX * 100} percentage points; 252-session benchmark ${t?.benchmarkDrawdown52wPercent ?? "unknown"}%; 63-session benchmark ${t?.benchmarkDrawdown63Percent ?? "unknown"}%`, metrics: { excess52: t?.belowHigh52wPercent != null && t.benchmarkDrawdown52wPercent != null ? t.belowHigh52wPercent - t.benchmarkDrawdown52wPercent : null, excess63: t?.belowHigh63Percent != null && t.benchmarkDrawdown63Percent != null ? t.belowHigh63Percent - t.benchmarkDrawdown63Percent : null, benchmark52: t?.benchmarkKind52w ?? null, benchmark63: t?.benchmarkKind63d ?? null } },
@@ -220,7 +227,13 @@ export function signalFor(s: SignalSymbolInput, rules: SignalRules = SIGNAL_RULE
     if (s.held) sig.action = "THESIS_BROKEN";
     return sig;
   }
-  if (drawdownEntry) {
+  if (drawdownConditions && (!covered || !meets(rules.minScoreForAdd))) {
+    if (!meets(rules.minScoreForAdd)) sig.reasons.push(below(rules.minScoreForAdd, "add"));
+    if (!covered) sig.reasons.push(`Drawdown entry needs ${rules.minEvidencedPoints} of ${POINTS_MAX} points with data; only ${evidenced} are evidenced.`);
+    if (s.held) sig.action = "HOLD";
+    return sig;
+  }
+  if (drawdownConditions) {
     sig.action = "ADD";
     sig.sizeTier = "ADD_THIRD";
     const use52 = Boolean(relative52);
@@ -238,13 +251,6 @@ export function signalFor(s: SignalSymbolInput, rules: SignalRules = SIGNAL_RULE
   }
   if (keyConfirmed.length < rules.minConfirmedKeyFields) { sig.reasons.push(`Insufficient evidence: ${keyConfirmed.length} confirmed key fields, ${rules.minConfirmedKeyFields} needed.`); return sig; }
   const setupOk = atLeast(r.ratings.company, "Good") && atLeast(r.ratings.entry, "Good");
-  const evidenced = typeof s.score.evidencedMax === "number" && Number.isFinite(s.score.evidencedMax) ? Math.min(POINTS_MAX, Math.max(0, s.score.evidencedMax)) : POINTS_MAX;
-  const partial = evidenced < POINTS_MAX;
-  const meets = (guidePoints: number) => meetsGuidePoints(s.score.total, evidenced, guidePoints);
-  const below = (guidePoints: number, name: string) => partial
-    ? `Score ${s.score.total} of ${evidenced} evidenced points is below the ${name} share of ${guidePoints} of ${POINTS_MAX}.`
-    : `Score ${s.score.total} is below the ${name} threshold of ${guidePoints}.`;
-  const covered = evidenced >= rules.minEvidencedPoints;
   if (!setupOk || !meets(rules.minScoreForAdd)) {
     sig.reasons.push(setupOk ? below(rules.minScoreForAdd, "add") : "Buy conditions are not met.");
     if (s.held) sig.action = "HOLD";

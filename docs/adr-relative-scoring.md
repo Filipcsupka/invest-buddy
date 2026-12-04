@@ -4,7 +4,7 @@ Date: 2026-10-11. Score rules version `2026-10-11.2`, signal rules version `2026
 
 ## Public decision
 
-The current verdict comes from the current deterministic signal. The 25-point Guide share remains an entry-path input. A qualifying drawdown can produce Buy even when the nine-rule core percentage is low. The Guide score and stored score state stay in history.
+The current verdict comes from the current deterministic signal. The 25-point Guide share remains an entry-path input. A drawdown Buy requires at least the 15/25 Guide share of evidenced points and at least 20/25 points with data, alongside the drawdown checks. The nine-rule core percentage excludes catalyst and can differ from the Guide share. The Guide score and stored score state stay in history.
 
 ## Context
 

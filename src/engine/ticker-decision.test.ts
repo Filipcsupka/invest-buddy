@@ -11,8 +11,8 @@ import { toRow } from "../components/view-model";
 import { DecisionPanel } from "../components/decision-panel";
 import { ScoreStrip } from "../components/score-strip";
 
-const hits = CORE_RULES.map((rule) => ({ id: rule.id, label: rule.id, points: rule.points, matched: ["revenue-acceleration", "earnings", "green-volume"].includes(rule.id), detail: "" }));
-const result = (over: Partial<ScoreResult> = {}) => ({ ticker: "SNOW", asOf: "2026-12-02", state: "Ignore", total: 9, evidencedMax: 25, ruleHits: [...hits, { id: "catalyst", label: "catalyst", points: 2, matched: false, detail: "" }], invalidReasons: [], rejectionReasons: [], trendReasons: [], consensusValues: {}, ...over }) as ScoreResult;
+const hits = CORE_RULES.map((rule) => ({ id: rule.id, label: rule.id, points: rule.points, matched: ["revenue-acceleration", "earnings", "above-ma", "uptrend", "green-volume"].includes(rule.id), detail: "" }));
+const result = (over: Partial<ScoreResult> = {}) => ({ ticker: "SNOW", asOf: "2026-12-02", state: "Watch", total: 15, evidencedMax: 25, ruleHits: [...hits, { id: "catalyst", label: "catalyst", points: 2, matched: false, detail: "" }], invalidReasons: [], rejectionReasons: [], trendReasons: [], consensusValues: {}, ...over }) as ScoreResult;
 const drawdownHits = [
   { id: "drawdown-size", points: 0, matched: true, metrics: { drop52: 22, drop63: 18 } },
   { id: "drawdown-relative", points: 0, matched: true, metrics: { excess52: 8, excess63: 7, benchmark52: "sector", benchmark63: "SPY" } },
@@ -22,11 +22,29 @@ const drawdownHits = [
 const signal = (action: Signal["action"], ruleHits = drawdownHits, over: Partial<Signal> = {}) => ({ symbol: "SNOW", asOf: "2026-12-02", action, sizeTier: "NONE", amountMinEur: 0, amountMaxEur: 0, ratings: { company: "Good", entry: "Good", catalyst: "Neutral" }, points: { company: 4, entry: 5, catalyst: 0 }, unconfirmed: false, carriedFrom: null, confirmedFields: ["revenueDeclining", "epsBeat", "guidanceRaised"], reasons: [], ruleHits, ownerNotes: [], ruleConfigVersion: "2026-12-02.1", ...over }) as Signal & { asOf: string };
 
 describe("current ticker decision", () => {
-  it("keeps a drawdown Buy at 39% and three core rules met", () => {
+  it("projects a qualifying drawdown Buy with its score and coverage checks", () => {
     const decision = tickerDecision(result(), signal("ADD"), false);
-    expect(decision).toMatchObject({ verdict: "buy", path: "drawdown", coreMet: 3 });
-    expect(decision.score.percent).toBeCloseTo(39.1, 1);
+    expect(decision).toMatchObject({ verdict: "buy", path: "drawdown", coreMet: 5 });
+    expect(decision.score.percent).toBeCloseTo(65.2, 1);
     expect(decision.drawdown.state).toBe("met");
+  });
+
+  it("derives coverage from legacy rule hits when the stored maximum is absent", () => {
+    const base = result();
+    const ruleHits = base.ruleHits.map((hit) => ["accumulation", "dip", "rotation"].includes(hit.id) ? { ...hit, matched: false, unknown: true } : hit);
+    const decision = tickerDecision(result({ total: 12, evidencedMax: undefined, ruleHits }), signal("ADD"), false);
+    expect(decision).toMatchObject({ verdict: "buy", path: "drawdown" });
+    expect(decision.drawdown.state).toBe("met");
+    expect(decision.drawdown.checks.find((check) => check.id === "add-share")?.metrics?.evidenced).toBe(20);
+  });
+
+  it.each([[7, 25, "add-share"], [12, 19, "drawdown-coverage"]] as const)("shows the failed drawdown gate at %s/%s", (total, evidencedMax, failed) => {
+    const decision = tickerDecision(result({ total, evidencedMax }), signal("WATCH"), false);
+    expect(decision.verdict).toBe("watch");
+    expect(decision.drawdown.state).toBe("not-met");
+    expect(decision.drawdown.checks.find((check) => check.id === failed)?.state).toBe("not-met");
+    const html = renderToStaticMarkup(createElement(DecisionPanel, { locale: "en", decision }));
+    expect(html).toContain('data-path="drawdown" data-check="not-met"');
   });
 
   it.each([

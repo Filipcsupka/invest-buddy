@@ -108,7 +108,7 @@ describe("ratings (EN5: derived from the Guide score rule hits)", () => {
 
 describe("actions from data only, no portfolio", () => {
   it("buys a qualifying drawdown at both threshold windows and records each condition", () => {
-    const base = sym("DROP", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkDrawdown63Percent: 5, benchmarkKind52w: "sector", stabilisedHigherLow: true }) });
+    const base = sym("DROP", { score: { total: 15, state: "Watch" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkDrawdown63Percent: 5, benchmarkKind52w: "sector", stabilisedHigherLow: true }) });
     const at52 = one(base);
     expect(at52).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
     expect(at52.ruleHits.map((hit) => hit.matched)).toEqual([true, true, true, true]);
@@ -118,8 +118,22 @@ describe("actions from data only, no portfolio", () => {
     expect(at63.reasons.join(" ")).toContain("63-session");
     expect(one({ ...base, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 19.99, belowHigh63Percent: 14.99, benchmarkDrawdown52wPercent: 0, benchmarkDrawdown63Percent: 5, benchmarkKind63d: "sector", stabilisedHigherLow: true }) }).action).toBe("WATCH");
   });
+  it("requires the add score share and at least twenty evidenced points for drawdown buys", () => {
+    const base = sym("DROP", { technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, benchmarkDrawdown52wPercent: 10, stabilisedHigherLow: true }) });
+    const at = (total: number, evidencedMax: number, held: SignalSymbolInput["held"] = null) => one({ ...base, held, score: { total, evidencedMax, state: "Watch" } });
+    expect(at(7, 25)).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
+    expect(at(14, 25)).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
+    expect(at(15, 25)).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
+    expect(at(11, 20).action).toBe("WATCH");
+    expect(at(12, 20).action).toBe("ADD");
+    expect(at(18, 19)).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
+    expect(at(14, 25, { valueEur: 100 })).toMatchObject({ action: "HOLD", sizeTier: "NONE" });
+    expect(at(18, 19, { valueEur: 100 }).action).toBe("HOLD");
+    expect(at(7, 25).reasons.join(" ")).toContain("below the add threshold");
+    expect(at(18, 19).reasons.join(" ")).toContain("only 19 are evidenced");
+  });
   it("rejects drawdown size, relative loss, unknown fundamentals and missing stabilisation at their boundaries", () => {
-    const base = sym("DROP", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkDrawdown63Percent: 0, benchmarkKind52w: "sector", stabilisedHigherLow: true }) });
+    const base = sym("DROP", { score: { total: 15, state: "Watch" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkDrawdown63Percent: 0, benchmarkKind52w: "sector", stabilisedHigherLow: true }) });
     expect(one({ ...base, technicals: { ...base.technicals!, belowHigh52wPercent: 19.99 } }).action).toBe("WATCH");
     expect(one({ ...base, technicals: { ...base.technicals!, benchmarkDrawdown52wPercent: 9.99 } }).action).toBe("WATCH");
     expect(one({ ...base, fields: { ...base.fields, epsBeat: f(null), guidanceRaised: f(null) } }).action).toBe("WATCH");
@@ -127,14 +141,14 @@ describe("actions from data only, no portfolio", () => {
     expect(one({ ...base, technicals: { ...base.technicals!, stabilisedHigherLow: false, vsMa20Percent: 0.01 } }).action).toBe("ADD");
   });
   it("uses SPY when no sector peer has a complete window", () => {
-    const s = sym("DROP", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 0, benchmarkDrawdown52wPercent: 11, benchmarkDrawdown63Percent: 0, benchmarkKind52w: "SPY", stabilisedHigherLow: true }) });
+    const s = sym("DROP", { score: { total: 15, state: "Watch" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 0, benchmarkDrawdown52wPercent: 11, benchmarkDrawdown63Percent: 0, benchmarkKind52w: "SPY", stabilisedHigherLow: true }) });
     expect(one(s).reasons.join(" ")).toContain("SPY comparison");
     const unknown = one({ ...s, technicals: { ...s.technicals!, benchmarkDrawdown52wPercent: null, benchmarkKind52w: null } });
     expect(unknown.action).toBe("WATCH");
     expect(unknown.ruleHits.find((hit) => hit.id === "drawdown-relative")?.unknown).toBe(true);
   });
   it("needs fresh positive facts, known non-declining revenue and two confirmed key fields", () => {
-    const base = sym("QUALITY", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, benchmarkDrawdown52wPercent: 10, stabilisedHigherLow: true }) });
+    const base = sym("QUALITY", { score: { total: 15, state: "Watch" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, benchmarkDrawdown52wPercent: 10, stabilisedHigherLow: true }) });
     expect(one(base).action).toBe("ADD");
     expect(one({ ...base, held: { valueEur: 100 } }).action).toBe("ADD");
     expect(one({ ...base, fields: { ...base.fields, revenueDeclining: f(null) } }).action).toBe("WATCH");
@@ -144,7 +158,7 @@ describe("actions from data only, no portfolio", () => {
     expect(one({ ...base, fields: { ...base.fields, guidanceCut: f(null), earningsMissAndGuidanceCut: f(null) } }).action).toBe("ADD");
   });
   it("counts stable positive growth within five points and accepts an exact relative boundary", () => {
-    const base = sym("QUALITY", { score: { total: 5, state: "Ignore" }, revenueGrowthCurrent: 25, revenueGrowthPrior: 30, fields: { ...sym("QUALITY").fields, revenueAccelerating: f(false), guidanceRaised: f(null) }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 16.51, belowHigh63Percent: 15, benchmarkDrawdown63Percent: 5, stabilisedHigherLow: true }) });
+    const base = sym("QUALITY", { score: { total: 15, state: "Watch" }, revenueGrowthCurrent: 25, revenueGrowthPrior: 30, fields: { ...sym("QUALITY").fields, revenueAccelerating: f(false), guidanceRaised: f(null) }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 16.51, belowHigh63Percent: 15, benchmarkDrawdown63Percent: 5, stabilisedHigherLow: true }) });
     expect(one(base).action).toBe("ADD");
     expect(one({ ...base, revenueGrowthCurrent: 24.99 }).action).toBe("WATCH");
     expect(one({ ...base, revenueGrowthCurrent: 1, revenueGrowthPrior: -1 }).action).toBe("ADD");

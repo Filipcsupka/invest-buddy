@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildJudgeInput, collectEvidence, MAX_EVIDENCE_PER_SYMBOL, pickSymbols, shapeSymbol, signalsFor } from "./judge-input";
+import { buildJudgeInput, collectEvidence, MAX_EVIDENCE_PER_SYMBOL, pickSymbols, shapeSymbol, signalInputFor, signalsFor } from "./judge-input";
 import { baselineSchema } from "./portfolio-baseline";
 import { sampleBaseline } from "../ideas/fixtures";
 import { SIGNAL_RULES } from "../engine/signals";
@@ -12,6 +12,13 @@ const c = (field: string, over: object = {}) => ({ symbol: "X", field, value: tr
 afterEach(() => vi.unstubAllEnvs());
 
 describe("judge input", () => {
+  it("preserves missing evidence through the score to signal handoff", () => {
+    const ruleHits = [{ id: "revenue-acceleration", points: 4, matched: true }, { id: "earnings", points: 3, matched: false, unknown: true }];
+    const shaped = shapeSymbol(row("X", "Watch", 4, { evidencedMax: 19, ruleHits }), [], null, 0, null);
+    expect(signalInputFor(shaped).score.evidencedMax).toBe(19);
+    const legacy = shapeSymbol(row("X", "Watch", 4, { ruleHits }), [], null, 0, null);
+    expect(signalInputFor(legacy).score.evidencedMax).toBe(4);
+  });
   it("sends held names, names with an earlier idea and Setup or Watch names only", () => {
     const rows = [row("A", "Setup met (>=18)", 19), row("B", "Ignore", 5), row("C", "Wait", 13), row("D", "Watch", 16), row("E", "Ignore", 4), row("F", "Criteria broken", 0)];
     expect(pickSymbols(rows, new Set(["E"]), new Set(["F"])).map((r) => r.ticker)).toEqual(["E", "A", "D", "F"]);

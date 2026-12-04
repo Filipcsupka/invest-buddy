@@ -158,8 +158,27 @@ export async function runEodhdPrices(client: EodhdPricesClient, repository: Pric
 
 export async function runEodhdPricesWithCallLog(db: Pick<pg.Pool, "query">, client: EodhdPricesClient, repository: PriceRepository,
   symbols: PriceSymbol[], options: EodhdPriceOptions): Promise<EodhdPriceResult> {
-  try { return await runEodhdPrices(client, repository, symbols, options); }
-  finally {
+  try {
+    if (options.mode !== "daily") return await runEodhdPrices(client, repository, symbols, options);
+    const coverage = await Promise.all(symbols.map(async (symbol) => ({ symbol, count: await repository.countSince(symbol.ticker, "1970-01-01") })));
+    const missing = coverage.filter((entry) => entry.count < 200).map((entry) => entry.symbol);
+    if (!missing.length) return await runEodhdPrices(client, repository, symbols, options);
+    const history = await runEodhdPrices(client, repository, missing, { ...options, mode: "backfill", unmapped: [] });
+    const covered = coverage.filter((entry) => entry.count >= 200).map((entry) => entry.symbol);
+    if (!covered.length && !options.unmapped?.length) return history;
+    const daily = await runEodhdPrices(client, repository, covered, options);
+    return {
+      ...daily,
+      startedAt: history.startedAt,
+      requested: history.requested + daily.requested,
+      succeeded: history.succeeded + daily.succeeded,
+      failed: history.failed + daily.failed,
+      barsWritten: history.barsWritten + daily.barsWritten,
+      barsRevised: history.barsRevised + daily.barsRevised,
+      failures: [...history.failures, ...daily.failures],
+      insufficientHistory: history.insufficientHistory,
+    };
+  } finally {
     const calls = Object.values(client.getCallCosts()).reduce((sum, cost) => sum + cost, 0);
     if (!options.dryRun && calls > 0) await logEodhdCalls(db, "eodhd-prices", calls);
   }

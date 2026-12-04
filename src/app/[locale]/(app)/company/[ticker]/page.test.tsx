@@ -240,7 +240,7 @@ describe("company page", () => {
     process.env.ADVICE_OUTPUT = advice;
     const [row] = await scoredUniverse();
     universe.mockResolvedValue([row.instrument]);
-    scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state: "Ignore", total: 5 } }], sample: false, lastUpdated: row.result.asOf, stale: false });
+    scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state: "Watch", total: 15 } }], sample: false, lastUpdated: row.result.asOf, stale: false });
     idea.mockResolvedValue(null);
     heldSignals.mockResolvedValue([{ symbol: row.instrument.ticker, action: "ADD", reasons: ["Drawdown entry: 252-session drop"] }]);
     portfolio.mockResolvedValue({ weights: [{ symbol: row.instrument.ticker, weightPercent: 12 }] });
@@ -251,6 +251,19 @@ describe("company page", () => {
     expect(html).not.toContain("no signal for another purchase");
     expect(html).toContain('data-verdict="buy"');
     expect(html).toContain('data-path="drawdown" data-check="met"');
+  });
+
+  it("shows a failed score check in the rule scan for a rejected drawdown", async () => {
+    const [row] = await scoredUniverse();
+    universe.mockResolvedValue([row.instrument]);
+    scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state: "Ignore", total: 7, evidencedMax: 25 } }], sample: false, lastUpdated: row.result.asOf, stale: false });
+    heldSignals.mockResolvedValue([{ symbol: row.instrument.ticker, action: "WATCH", ruleHits: ["drawdown-size", "drawdown-relative", "drawdown-fundamentals", "drawdown-stabilised"].map((id) => ({ id, points: 0, matched: true })) }]);
+    const html = renderToStaticMarkup(await Company(props(row.instrument.ticker)));
+    const scan = html.match(/<section class="kit-scan"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(scan).toContain('data-result="fail"');
+    expect(scan).toContain("Add: 15/25 share of evidenced points");
+    expect(scan).toContain("7/25");
+    expect(html).toContain('data-verdict="watch"');
   });
 
   describe("decision header", () => {
@@ -374,11 +387,11 @@ describe("company page", () => {
   describe("latest idea card", () => {
     const [add, watch] = sampleIdeas;
     const withIdea = (i: typeof add, extra = {}) => ({ idea: { ...i, ...extra }, sample: false });
-    it.each(["en", "sk"] as const)("shows the drawdown state and engine checks when the rule score is Ignore (%s)", async (locale) => {
+    it.each(["en", "sk"] as const)("shows the drawdown state and engine checks when the add score passes (%s)", async (locale) => {
       process.env.ADVICE_OUTPUT = "on";
       const [row] = await scoredUniverse();
       universe.mockResolvedValue([row.instrument]);
-      scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state: "Ignore", total: 5 } }], sample: false, lastUpdated: row.result.asOf, stale: false });
+      scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, state: "Watch", total: 15 } }], sample: false, lastUpdated: row.result.asOf, stale: false });
       idea.mockResolvedValue({ ...withIdea(add), drawdownEntry: true });
       heldSignals.mockResolvedValue([{ symbol: row.instrument.ticker, action: "ADD", reasons: ["Drawdown entry: 252-session drop"], ruleHits: [
         { id: "drawdown-size", points: 0, matched: true, metrics: { drop52: 25.5, drop63: 16 } },
@@ -404,7 +417,7 @@ describe("company page", () => {
       expect(scan).toContain(locale === "en" ? "Revenue confirmed not declining" : "Potvrdené neklesajúce tržby");
       expect(scan).toContain(locale === "en" ? "3 positive" : "3 kladné");
       expect(scan).toContain(locale === "en" ? "Higher low" : "Vyššie minimum");
-      expect(scan.match(/class="kit-scan-check-mark"/g)).toHaveLength(5);
+      expect(scan.match(/class="kit-scan-check-mark"/g)).toHaveLength(7);
       expect(scan.match(/data-result="pass"/g)?.length).toBeGreaterThanOrEqual(5);
     });
     it.each(["en", "sk"])("shows the holding badge beside a Buy signal (%s)", async (locale) => {

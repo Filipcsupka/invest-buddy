@@ -1,7 +1,7 @@
 import { currentSignals } from "@/data/held-signals";
-import { tickerDecision } from "@/engine/ticker-decision";
+import { tickerDecision, type TickerDecision } from "@/engine/ticker-decision";
 import { DecisionPanel } from "@/components/decision-panel";
-import { verdictLabel, pathLabel } from "@/i18n/ticker-decision";
+import { verdictLabel, pathLabel, decisionWords, checkLabel } from "@/i18n/ticker-decision";
 import { withPageLog } from "@/app/page-log";
 import { InstrumentIdentityLine } from "@/components/instrument-identity";
 import Link from "next/link";
@@ -55,7 +55,7 @@ import type { SignalRuleHit } from "@/engine/signals";
 
 type Params = { params: Promise<{ locale: string; ticker: string }> };
 
-function drawdownRowsFor(locale: Locale, hits: SignalRuleHit[]) {
+function drawdownRowsFor(locale: Locale, hits: SignalRuleHit[], decision: TickerDecision) {
   const m = getMessages(locale);
   const d = m.status.drawdownEntry;
   const hit = (id: string) => hits.find((item) => item.id === id);
@@ -74,6 +74,13 @@ function drawdownRowsFor(locale: Locale, hits: SignalRuleHit[]) {
     row("drawdown-revenue", d.revenue, yesNo("drawdown-fundamentals", "revenueKnown"), "drawdown-fundamentals"),
     row("drawdown-positives", d.positives, fill(d.positivesValue, { count: count("drawdown-fundamentals", "positives"), fields: count("drawdown-fundamentals", "confirmedFields") }), "drawdown-fundamentals"),
     row("drawdown-stabilised", d.stable, fill(d.stableValue, { higherLow: yesNo("drawdown-stabilised", "higherLow"), aboveMa20: percent("drawdown-stabilised", "aboveMa20") })),
+    ...decision.drawdown.checks.filter((check) => check.id === "add-share" || check.id === "drawdown-coverage").map((check) => ({
+      id: check.id,
+      name: decisionWords(locale).checks[check.id as "add-share" | "drawdown-coverage"],
+      value: check.id === "add-share" ? `${check.metrics?.earned ?? m.status.noData}/${check.metrics?.evidenced ?? m.status.noData}` : `${check.metrics?.evidenced ?? m.status.noData}/25`,
+      result: check.state === "met" ? "pass" as const : check.state === "not-met" ? "fail" as const : "none" as const,
+      word: checkLabel(locale, check.state),
+    })),
   ];
 }
 
@@ -171,7 +178,7 @@ async function Company({ params }: Params) {
   const displayIdentity = instrument.identity && brokerSymbol ? { ...instrument.identity, brokerSymbol } : instrument.identity;
   const decision = tickerDecision(result, currentSignal, held);
   const stateLabel = verdictLabel(locale, decision.verdict, adviceOutput);
-  const drawdownRows = currentSignal?.ruleHits?.length ? drawdownRowsFor(locale, currentSignal.ruleHits) : undefined;
+  const drawdownRows = currentSignal?.ruleHits?.length ? drawdownRowsFor(locale, currentSignal.ruleHits, decision) : undefined;
   // Flags read stored facts only and never feed the score. Short interest is not collected yet, so it shows no data.
   const flagResults = companyFlags({ bars: result.inputs.bars, shares, operatingIncome: interest.operatingIncome, interestExpense: interest.interestExpense, shortInterestPercent: null });
   const index = instruments.findIndex((item) => item.ticker === instrument.ticker);

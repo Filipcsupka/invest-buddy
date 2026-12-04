@@ -27,7 +27,7 @@ async function loadCurrentSignals(asOf: string, tickers: readonly string[], held
       };
       const fields = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { value, agreement: "data_rule", verified: value !== null, carriedFrom: null }]));
       const technicals = computeTechnicals(result.inputs.bars ?? []);
-      const signal = signalFor({ symbol: instrument.ticker, held: heldSet.has(instrument.ticker) ? { valueEur: 1 } : null, score: { total: result.total, state: result.state }, ruleHits: result.ruleHits, fields, expiredFields: result.expiredFields ?? [], technicals });
+      const signal = signalFor({ symbol: instrument.ticker, held: heldSet.has(instrument.ticker) ? { valueEur: 1 } : null, score: { total: result.total, state: result.state, evidencedMax: result.evidencedMax }, ruleHits: result.ruleHits, fields, expiredFields: result.expiredFields ?? [], technicals });
       return { ...signal, asOf: result.asOf, trendBroken: trendBroken(technicals) };
     });
   }

@@ -1,7 +1,7 @@
 import type { ScoreResult } from "./types";
 import { displayScore } from "./display-score";
 import { SIGNAL_RULES, type Signal, type SignalRuleHit } from "./signals";
-import { meetsGuidePoints, POINTS_MAX } from "./relative";
+import { evidencedMaxOf, meetsGuidePoints, POINTS_MAX } from "./relative";
 import { stateKey } from "../i18n/score-text";
 
 export type Verdict = "buy" | "watch" | "hold" | "thesis-broken" | "insufficient";
@@ -34,7 +34,11 @@ export function tickerDecision(result: Pick<ScoreResult, "ticker" | "asOf" | "st
   const score = displayScore(stateKey(result?.state ?? "Insufficient/invalid data"), result?.ruleHits ?? []);
   const hits = new Map((signal?.ruleHits ?? []).map((hit) => [hit.id, hit]));
   const drawdownChecks = drawdownIds.map((id) => ({ id, state: hitState(hits.get(id)), metrics: hits.get(id)?.metrics }));
-  const evidenced = result?.evidencedMax ?? POINTS_MAX;
+  const evidenced = result ? result.evidencedMax ?? evidencedMaxOf(result.ruleHits) : POINTS_MAX;
+  drawdownChecks.push(
+    { id: "add-share", state: result && evidenced ? meetsGuidePoints(result.total, evidenced, SIGNAL_RULES.minScoreForAdd) ? "met" : "not-met" : "no-data", metrics: { earned: result?.total ?? null, evidenced } },
+    { id: "drawdown-coverage", state: result ? evidenced >= SIGNAL_RULES.minEvidencedPoints ? "met" : "not-met" : "no-data", metrics: { evidenced } },
+  );
   const enoughFields = (signal?.confirmedFields?.length ?? 0) >= SIGNAL_RULES.minConfirmedKeyFields;
   const rating = (key: "company" | "entry") => signal?.ratings ? ratingRank.indexOf(signal.ratings[key]) >= ratingRank.indexOf("Good") : false;
   const trendChecks: DecisionCheck[] = [

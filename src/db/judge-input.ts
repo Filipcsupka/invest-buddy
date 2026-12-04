@@ -3,6 +3,7 @@ import type pg from "pg";
 import type { ScoreResult } from "../engine";
 import { computeSignals, SIGNAL_RULES, type Signal, type SignalSymbolInput } from "../engine/signals";
 import { computeTechnicals, type Bar, type Technicals } from "../data/technicals";
+import { evidencedMaxOf } from "../engine/relative";
 import { DRAWDOWN_ENTRY_52W, DRAWDOWN_ENTRY_63D, STABLE_GROWTH_DIP_PP } from "../engine/drawdown-config";
 import { loadSplitActions } from "./corporate-actions";
 import { splitAdjustedBars } from "../data/split-adjust";
@@ -32,7 +33,7 @@ export interface JudgeStructuredFact { source: "eodhd"; kind: "revenue" | "eps" 
 export interface JudgeSymbol {
   symbol: string; name: string; sector: string; tier: number | null;
   held: { valueEur: number; weightPercent: number } | null;
-  score: { total: number; technical: number; fundamentals: number; macro: number; state: string; pullbackInUptrend: boolean; asOf: string };
+  score: { total: number; technical: number; fundamentals: number; macro: number; state: string; evidencedMax?: number; pullbackInUptrend: boolean; asOf: string };
   invalidReasons: string[];
   macroInputs: { growthSectorRotation: boolean | null; dataTailwind: boolean | null } | null;
   ruleInputs: ScoreResult["inputs"]["fundamentals"] | null;
@@ -142,7 +143,7 @@ export function shapeSymbol(row: ScoreRow, consensus: ConsensusRow[], baseline: 
   return {
     symbol: row.ticker, name: row.name, sector: row.sector, tier: row.tier,
     held: pos ? { valueEur: pos.valueEur, weightPercent: invested > 0 ? round((pos.valueEur / invested) * 100, 1) : 0 } : null,
-    score: { total: a.total, technical: a.technical, fundamentals: a.fundamentals, macro: a.macro, state: a.state, pullbackInUptrend: a.pullbackInUptrend, asOf: a.asOf },
+    score: { total: a.total, technical: a.technical, fundamentals: a.fundamentals, macro: a.macro, state: a.state, evidencedMax: a.evidencedMax ?? evidencedMaxOf(a.ruleHits), pullbackInUptrend: a.pullbackInUptrend, asOf: a.asOf },
     invalidReasons: a.invalidReasons, macroInputs: a.inputs?.macro ?? null, ruleInputs: a.inputs?.fundamentals ?? null, technicals,
     matchedRules: a.ruleHits.filter((r) => r.matched).map((r) => r.id),
     ruleHits: a.ruleHits.map((r) => ({ id: r.id, points: r.points, matched: r.matched, ...(r.unknown ? { unknown: true } : {}) })),
@@ -151,7 +152,7 @@ export function shapeSymbol(row: ScoreRow, consensus: ConsensusRow[], baseline: 
   };
 }
 
-export const signalInputFor = (s: JudgeSymbol): SignalSymbolInput => ({ symbol: s.symbol, held: null, score: { total: s.score.total, state: s.score.state }, ruleHits: s.ruleHits, fields: Object.fromEntries(Object.entries(s.fields).map(([k, f]) => [k, { value: f.value, agreement: f.agreement, verified: f.verified, carriedFrom: f.carriedFrom }])), expiredFields: s.expiredFields, technicals: s.technicals, revenueGrowthCurrent: s.ruleInputs?.revenueGrowthCurrent ?? null, revenueGrowthPrior: s.ruleInputs?.revenueGrowthPrior ?? null });
+export const signalInputFor = (s: JudgeSymbol): SignalSymbolInput => ({ symbol: s.symbol, held: null, score: { total: s.score.total, state: s.score.state, evidencedMax: s.score.evidencedMax ?? evidencedMaxOf(s.ruleHits) }, ruleHits: s.ruleHits, fields: Object.fromEntries(Object.entries(s.fields).map(([k, f]) => [k, { value: f.value, agreement: f.agreement, verified: f.verified, carriedFrom: f.carriedFrom }])), expiredFields: s.expiredFields, technicals: s.technicals, revenueGrowthCurrent: s.ruleInputs?.revenueGrowthCurrent ?? null, revenueGrowthPrior: s.ruleInputs?.revenueGrowthPrior ?? null });
 
 /** Deterministic public signals. The owner's baseline is not an action or amount input; the private allocation page handles amounts. */
 export function signalsFor(symbols: JudgeSymbol[], portfolio: JudgeInput["portfolio"], eventNote: string | null = null): JudgeSignal[] {
