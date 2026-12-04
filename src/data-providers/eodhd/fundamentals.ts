@@ -69,7 +69,8 @@ export function parseEodhdFundamentals(data: Fundamentals, ticker: string, asOf:
     const filed = availabilityDate(item, end, reports.get(end));
     if (!filed || filed > asOf || filed < end) continue;
     // General.CurrencyCode is the quote currency, which may differ from the statement currency (for example HSBC GBX/USD).
-    const unit = typeof item.currency_symbol === "string" && /^[A-Z]{3}$/.test(item.currency_symbol) ? item.currency_symbol : null;
+    const statementCurrency = item.currency_symbol ?? income.currency_symbol;
+    const unit = typeof statementCurrency === "string" && /^[A-Z]{3}$/.test(statementCurrency) ? statementCurrency : null;
     if (!unit || !/^[A-Z]{3}$/.test(unit)) continue;
     rows.push({ ticker, taxonomy: "eodhd", concept: "Revenues", unit, periodStart: periodStart(ends, index), periodEnd: end,
       ...period(end), form: "EODHD", filed, accession: `eodhd:revenue:${end}:${filed}`, value, frame: null });
