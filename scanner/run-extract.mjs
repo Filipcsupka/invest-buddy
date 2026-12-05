@@ -119,8 +119,8 @@ export async function loadRuntimeUniverse(baseUrl, token) {
   const res = await fetch(`${baseUrl}/api/ingest/universe`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`universe HTTP ${res.status}`);
   const body = await res.json();
-  if (!Array.isArray(body.instruments)) throw new Error("invalid universe response");
-  return body.instruments;
+  if (!Array.isArray(body.instruments) || (body.endedMembers !== undefined && (!Array.isArray(body.endedMembers) || body.endedMembers.some((member) => typeof member?.symbol !== "string" || typeof member?.leftOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(member.leftOn))))) throw new Error("invalid universe response");
+  return { instruments: body.instruments, endedMembers: body.endedMembers ?? [] };
 }
 
 /** Posts one ticker as its own scan (macro=skip: no macro result here, so the daily macro finding stays). Returns true when stored. */
@@ -162,16 +162,21 @@ async function main(opts = parseArgs(process.argv.slice(2)), suppliedGate = null
   if (Array.isArray(wanted) && !wanted.length) { console.error("nothing changed; 0 model calls"); if (opts.gateFromDb && !opts.dryRun && !gate.consumed) await consumeGate(opts.baseUrl, token, "extract", gate.asOf, gate.revision); return; }
   if (!token && !(opts.bundleDir && opts.dryRun)) token = getToken();
   if (!token && !(opts.bundleDir && opts.dryRun)) { console.error("no INGEST_TOKEN; aborting"); stopJob(2); }
-  const universe = opts.bundleDir && opts.dryRun
-    ? JSON.parse(readFileSync(join(here, "universe.json"), "utf8")).instruments
+  const runtimeUniverse = opts.bundleDir && opts.dryRun
+    ? { instruments: JSON.parse(readFileSync(join(here, "universe.json"), "utf8")).instruments, endedMembers: [] }
     : await loadRuntimeUniverse(opts.baseUrl, token);
+  const universe = runtimeUniverse.instruments;
   const selected = wanted ? universe.filter((u) => wanted.includes(u.symbol)) : universe;
-  const unknown = (wanted ?? []).filter((s) => !universe.some((u) => u.symbol === s));
+  const leftMembers = new Map(runtimeUniverse.endedMembers.map((member) => [member.symbol, member.leftOn]));
+  const left = (wanted ?? []).filter((s) => !universe.some((u) => u.symbol === s) && leftMembers.has(s));
+  const unknown = (wanted ?? []).filter((s) => !universe.some((u) => u.symbol === s) && !leftMembers.has(s));
+  for (const symbol of left) console.error(`SKIP ${symbol}: left universe ${leftMembers.get(symbol)}`);
   for (const symbol of unknown) console.error(`WARN ${symbol}: not in instruments table`);
   if (!selected.length) {
-    console.error(`totals: ok 0, skipped 0, failed ${unknown.length}`);
+    console.error(`totals: ok 0, skipped ${left.length}, failed ${unknown.length}`);
     console.error("nothing to extract");
-    return { failures: unknown.length };
+    if (opts.gateFromDb && !opts.dryRun && !unknown.length) { assertCapacity(opts); await consumeGate(opts.baseUrl, token, "extract", gate.asOf, gate.revision); }
+    return { skipped: left.length, departed: left.length, failures: unknown.length };
   }
   const asOf = opts.asOf || (opts.gateFromDb ? gateTradingDay(gate.asOf) : lastUsTradingDay());
   if (opts.gateFromDb && asOf !== gateTradingDay(gate.asOf)) throw new Error("--as-of cannot change a database gate's market date");
@@ -185,7 +190,7 @@ async function main(opts = parseArgs(process.argv.slice(2)), suppliedGate = null
   const prompt = readFileSync(join(here, "prompts", "ticker-extract.md"), "utf8");
   const work = mkdtempSync(join(tmpdir(), "investbuddy-extract-"));
   let model = opts.model || "default";
-  const failed = unknown.map((symbol) => ({ symbol, reason: "not in instruments table" })), tickers = [], droppedAll = {}, skippedSymbols = [], postFailed = [], deferredSymbols = [];
+  const failed = unknown.map((symbol) => ({ symbol, reason: "not in instruments table" })), tickers = [], droppedAll = {}, skippedSymbols = [...left], postFailed = [], deferredSymbols = [];
   let totals = emptyUsage(), totalCost = 0, calls = 0, inputChars = 0, cutoff = null, softStop = null, ceilingStop = null, unknownLocalTokens = 0;
   let capacityFailure = null;
   let stored = 0;
@@ -279,7 +284,7 @@ async function main(opts = parseArgs(process.argv.slice(2)), suppliedGate = null
   });
   if (monitor) await monitor.end();
   if (!process.env.SCAN_KEEP_WORK) rmSync(work, { recursive: true, force: true });
-  const completedCounts = { succeeded: opts.dryRun ? tickers.length : stored, skipped: skippedSymbols.length, failures: failed.length + postFailed.length };
+  const completedCounts = { succeeded: opts.dryRun ? tickers.length : stored, skipped: skippedSymbols.length, departed: left.length, failures: failed.length + postFailed.length };
   if (capacityFailure) throw Object.assign(capacityFailure, { counts: completedCounts });
   if (cutoff) { log(cutoffLine(cutoff, tickers.length)); stopJob(CUTOFF_EXIT_CODE, completedCounts); }
   if (ceilingStop) { log(`DAILY TOKEN CEILING: ${ceilingStop.used}/${ceilingStop.ceiling} tokens after ${tickers.length} tickers; remaining work pending`); stopJob(CUTOFF_EXIT_CODE, completedCounts); }
@@ -289,20 +294,20 @@ async function main(opts = parseArgs(process.argv.slice(2)), suppliedGate = null
     macro: { sectorRotationIntoGrowth: null, dataTailwind: null, notes: "Macro not extracted in this script-first run; values unknown.", evidence: [], events: [] },
   };
   const errs = validatePayload(payload);
-  if (errs.length) { log(`assembled payload invalid: ${errs.join("; ")}`); stopJob(1, { failures: errs.length }); }
+  if (errs.length) { log(`assembled payload invalid: ${errs.join("; ")}`); stopJob(1, { skipped: skippedSymbols.length, departed: left.length, failures: errs.length }); }
   const payloadFile = join(OUT, `extract-payload-${asOf}-${opts.agent}-${runId.slice(0, 8)}.json`);
   writeFileSync(payloadFile, JSON.stringify({ ...payload, _droppedClaims: droppedAll }, null, 2) + "\n");
   log(`payload written ${payloadFile} (${tickers.length} tickers)`);
   const logTotals = () => log(`totals: ${calls} model calls, ${inputChars} input chars, tokens in ${totals.inputTokens ?? "?"} out ${totals.outputTokens ?? "?"} cache read ${totals.cacheReadTokens ?? "?"} cache created ${totals.cacheCreationTokens ?? "?"}, turns ${totals.turns ?? "?"}${totalCost ? `, cost $${totalCost.toFixed(4)}` : ""}; ok ${tickers.length}, skipped ${skippedSymbols.length}, failed ${failed.length}`);
   if (!opts.dryRun) {
-    if (!tickers.length) { logTotals(); log("no valid tickers; not posting"); assertCapacity(opts); if (opts.gateFromDb && !failed.length) await consumeGate(opts.baseUrl, token, "extract", gate.asOf, gate.revision); if (failed.length && !skippedSymbols.length) stopJob(1, { failures: failed.length }); return { skipped: skippedSymbols.length, failures: failed.length }; }
-    if (postFailed.length) { logTotals(); log(`not stored: ${postFailed.join(", ")}`); stopJob(3, { succeeded: tickers.length - postFailed.length, skipped: skippedSymbols.length, failures: postFailed.length }); }
+    if (!tickers.length) { logTotals(); log("no valid tickers; not posting"); assertCapacity(opts); if (opts.gateFromDb && !failed.length) await consumeGate(opts.baseUrl, token, "extract", gate.asOf, gate.revision); if (failed.length && skippedSymbols.length === left.length) stopJob(1, { skipped: skippedSymbols.length, departed: left.length, failures: failed.length }); return { skipped: skippedSymbols.length, departed: left.length, failures: failed.length }; }
+    if (postFailed.length) { logTotals(); log(`not stored: ${postFailed.join(", ")}`); stopJob(3, { succeeded: tickers.length - postFailed.length, skipped: skippedSymbols.length, departed: left.length, failures: postFailed.length }); }
   } else log("dry run: nothing posted, nothing recorded");
   logTotals();
-  if (failed.length && !tickers.length && !skippedSymbols.length) stopJob(1, { failures: failed.length });
+  if (failed.length && !tickers.length && skippedSymbols.length === left.length) stopJob(1, { skipped: skippedSymbols.length, departed: left.length, failures: failed.length });
   assertCapacity(opts);
   if (opts.gateFromDb && !opts.dryRun && !failed.length) await consumeGate(opts.baseUrl, token, "extract", gate.asOf, gate.revision);
-  return { succeeded: tickers.length, skipped: skippedSymbols.length, failures: failed.length };
+  return { succeeded: tickers.length, skipped: skippedSymbols.length, departed: left.length, failures: failed.length };
 }
 export async function runPendingGates(opts = parseArgs(process.argv.slice(2))) {
   return withCapacity("extract", opts, (options) => options.gateFromDb && !options.asOf && !options.dryRun ? drainGateQueue("extract", options, main) : main(options));

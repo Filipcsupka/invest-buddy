@@ -115,6 +115,7 @@ export async function drainGateQueue(stage, options, run, dependencies = {}) {
   const advanceSymbols = dependencies.advanceSymbols ?? options.capacity?.advanceSymbols ?? (async () => {});
   const snapshot = await queue();
   const counts = { succeeded: 0, skipped: 0, failures: 0, gatesAttempted: 0, pagesAttempted: 0 };
+  let departed = 0;
   let stop = null;
   let failureExitCode = 0;
   try {
@@ -143,6 +144,7 @@ export async function drainGateQueue(stage, options, run, dependencies = {}) {
           }
           const outcome = await run(options, { ...fresh, symbols });
           for (const key of ["succeeded", "skipped", "failures"]) counts[key] += outcome?.[key] ?? 0;
+          departed += outcome?.departed ?? 0;
           if (outcome?.hadHardError) counts.failures++;
           log(`gate attempted: stage=${stage} gate=${fresh.asOf} marketDate=${gateTradingDay(fresh.asOf)} symbols=${symbols.length}`);
         } catch (error) {
@@ -150,6 +152,7 @@ export async function drainGateQueue(stage, options, run, dependencies = {}) {
           counts.failures++;
           counts.succeeded += error.counts?.succeeded ?? 0;
           counts.skipped += error.counts?.skipped ?? 0;
+          departed += error.counts?.departed ?? 0;
           failureExitCode ||= error.scannerExitCode ?? 1;
           log(`gate failure: ${fresh.asOf}: ${error.message}; failed work stays pending`);
         }
@@ -160,12 +163,13 @@ export async function drainGateQueue(stage, options, run, dependencies = {}) {
   } catch (error) {
     stop = error;
     for (const key of ["succeeded", "skipped", "failures"]) counts[key] += error.counts?.[key] ?? 0;
+    departed += error.counts?.departed ?? 0;
   }
   const pending = await queue();
   Object.assign(counts, { pendingGates: pending.pendingGates, pendingSymbols: pending.pendingSymbols, stop: stop?.capacityStop ?? (stop?.scannerExitCode === 5 || stop?.exitCode === 5 ? "budget" : stop || counts.failures ? "failure" : pending.pendingGates ? "partial" : "complete"), hadHardError: Boolean(stop || counts.failures || pending.pendingGates) });
   log(`capacity: ${JSON.stringify(counts)}`);
   if (stop) { log(`capacity stop: ${stop.message}`); throw Object.assign(stop, { counts }); }
-  if (counts.failures && !counts.succeeded && !counts.skipped && failureExitCode) throw Object.assign(new Error("gate failures; work remains pending"), { scannerExitCode: failureExitCode, counts });
+  if (counts.failures && !counts.succeeded && !(counts.skipped - departed) && failureExitCode) throw Object.assign(new Error("gate failures; work remains pending"), { scannerExitCode: failureExitCode, counts });
   return counts;
 }
 
