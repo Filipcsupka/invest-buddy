@@ -178,11 +178,16 @@ jobs:
           persist-credentials: false
       - if: steps.changed.outputs.build == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v3
+      - name: Set web image version
+        if: steps.changed.outputs.build == 'true'
+        id: image
+        run: echo "version=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: Build web image
         if: steps.changed.outputs.build == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          build-args: APP_VERSION=${{ steps.image.outputs.version }}
           push: false
           cache-from: type=gha,scope=web
           cache-to: type=gha,scope=web,mode=max
@@ -218,12 +223,14 @@ jobs:
       - name: Set image tags
         id: image
         run: |
+          echo "version=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "tag=ghcr.io/filipcsupka/invest-buddy:sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "scanner_tag=ghcr.io/filipcsupka/invest-buddy-scanner:sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - name: Publish web image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          build-args: APP_VERSION=${{ steps.image.outputs.version }}
           push: true
           tags: |
             ${{ steps.image.outputs.tag }}

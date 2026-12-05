@@ -7,7 +7,8 @@ import { Footer, Nav } from "./nav";
 
 const originalMode = process.env.DATA_MODE;
 const originalAdvice = process.env.ADVICE_OUTPUT;
-afterEach(() => { scores.mockReset(); process.env.DATA_MODE = originalMode; if (originalAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = originalAdvice; });
+const originalVersion = process.env.APP_VERSION;
+afterEach(() => { scores.mockReset(); process.env.DATA_MODE = originalMode; if (originalAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = originalAdvice; if (originalVersion === undefined) delete process.env.APP_VERSION; else process.env.APP_VERSION = originalVersion; });
 
 it.each(["en", "sk"] as const)("hides sizing navigation while advice is off (%s)", (locale) => {
   process.env.ADVICE_OUTPUT = "off";
@@ -82,4 +83,13 @@ it.each(["en", "sk"] as const)("renders the static %s footer without reading sco
   expect(scores).not.toHaveBeenCalled();
   expect(html).toContain(`href="/${locale}/legal/privacy"`);
   expect(html).not.toMatch(/SAMPLE DATA|UKÁŽKOVÉ ÚDAJE/);
+});
+
+it.each(["en", "sk"] as const)("renders the web image version in the %s footer", async (locale) => {
+  process.env.APP_VERSION = "sha-123abcd";
+  const html = renderToStaticMarkup(await Footer({ locale, data: false }));
+  expect(html).toContain('<p class="footer-version">sha-123abcd</p>');
+  delete process.env.APP_VERSION;
+  const fallback = renderToStaticMarkup(await Footer({ locale, data: false }));
+  expect(fallback).toContain('<p class="footer-version">dev</p>');
 });
