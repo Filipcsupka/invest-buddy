@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { extractJson, fill, getToken, lastUsTradingDay, runCli } from "./run-scan.mjs";
-import { callAgentNoTools, addUsage } from "./run-extract.mjs";
+import { callAgentNoTools, addUsage, loadRuntimeUniverse } from "./run-extract.mjs";
 import { canonical, usageFromEnvelope } from "./extraction-log.mjs";
 import { reserveBudget, finishBudget, dailyTokenCeiling, dailyTokens } from "./ai-budget.mjs";
 import { checkMonthlyBudget, expectedTokens } from "./monthly-budget.mjs";
@@ -370,7 +370,7 @@ export function usableJudgeSymbols(input, asOf) {
   }).map((symbol) => symbol.symbol));
 }
 
-async function main(o = parseArgs(process.argv.slice(2)), suppliedGate = null) {
+async function main(o = parseArgs(process.argv.slice(2)), suppliedGate = null, endedMembers = null) {
   assertCapacity(o);
   let asOf = o.asOf || lastUsTradingDay();
   const offline = Boolean(o.inputFile) && o.dryRun && !o.gateFromDb;
@@ -392,6 +392,12 @@ async function main(o = parseArgs(process.argv.slice(2)), suppliedGate = null) {
   if (!offline && process.env.EODHD_PRIVATE_USE !== "on") throw new Error("judge requires EODHD_PRIVATE_USE=on in an owner-private environment");
 
   const page = gate ? { ...gate, symbols: gate.symbols.slice(0, o.maxSymbols) } : null;
+  const leftMembers = endedMembers ?? (o.gateFromDb && page ? new Map((await loadRuntimeUniverse(o.baseUrl, token)).endedMembers.map((member) => [member.symbol, member.leftOn])) : new Map());
+  const leftSymbols = page?.symbols.filter((symbol) => leftMembers.has(symbol)) ?? [];
+  for (const symbol of leftSymbols) log(`SKIP ${symbol}: left universe ${leftMembers.get(symbol)}`);
+  if (o.gateFromDb && leftSymbols.length && !o.dryRun) await consumeGate(o.baseUrl, token, "judge", gate.asOf, gate.revision, leftSymbols);
+  if (page) page.symbols = page.symbols.filter((symbol) => !leftMembers.has(symbol));
+  if (page && !page.symbols.length) return { skipped: leftSymbols.length };
   const input = await loadInput(o, token, asOf, page);
   if (!input.portfolio) log("no portfolio baseline: signals come from data alone; owner EUR bands stay 0");
   const usable = o.gateFromDb ? usableJudgeSymbols(input, asOf) : null;
@@ -401,14 +407,14 @@ async function main(o = parseArgs(process.argv.slice(2)), suppliedGate = null) {
   if (page && missingSignals.length === page.symbols.length) {
     if (!input.signals?.length) {
       log(`judge input has no signals; ${page.symbols.length} requested symbols remain pending`);
-      return { hadHardError: true };
+      return { skipped: leftSymbols.length, hadHardError: true };
     }
     log(`all ${missingSignals.length} requested symbols are absent from judge input`);
-    return { hadHardError: true };
+    return { skipped: leftSymbols.length, hadHardError: true };
   }
   const news = o.force ? gatedSignals : changedSignals(gatedSignals, input.previousIdeas);
   log(`signals ${input.signals?.length ?? 0} (rules ${input.ruleConfigVersion}), changed ${news.length}${news.length ? `: ${news.map((s) => `${s.symbol} ${s.action} ${s.sizeTier}`).join(", ")}` : ""}`);
-  if (!news.length) { log("no signal changed since the last stored idea; no model call"); if (o.gateFromDb && !o.dryRun) await consumeGate(o.baseUrl, token, "judge", gate.asOf, gate.revision, gatedSignals.map((signal) => signal.symbol)); return { skipped: gatedSignals.length, failures: missingSignals.length }; }
+  if (!news.length) { log("no signal changed since the last stored idea; no model call"); if (o.gateFromDb && !o.dryRun) await consumeGate(o.baseUrl, token, "judge", gate.asOf, gate.revision, gatedSignals.map((signal) => signal.symbol)); return { skipped: gatedSignals.length + leftSymbols.length, failures: missingSignals.length }; }
   const prompt = readFileSync(join(here, "prompts", "judge.md"), "utf8");
   const hash = judgeHash({ input, prompt, model: o.model, agent: o.agent, agentMode: o.agentMode });
   log(`judge input hash ${hash}; gate accessions ${JSON.stringify(gate?.accessions ?? {})}`);
@@ -533,11 +539,19 @@ async function main(o = parseArgs(process.argv.slice(2)), suppliedGate = null) {
     const completedSymbols = page?.symbols.filter((symbol) => !skipped.has(symbol) && !missingSignals.includes(symbol));
     if (o.gateFromDb && completedSymbols.length) await consumeGate(o.baseUrl, token, "judge", gate.asOf, gate.revision, completedSymbols);
     if (skipped.size || missingSignals.length) log(`WARN skipped ${[...skipped.keys(), ...missingSignals].join(", ")}; reasons recorded in the judge run`);
-    if (o.gateFromDb) return { succeeded: finalResult.ideas.length, failures: skipped.size + missingSignals.length };
+    if (o.gateFromDb) return { succeeded: finalResult.ideas.length, skipped: leftSymbols.length, failures: skipped.size + missingSignals.length };
   } catch (e) { if (e.capacityStop) throw e; log(`POST failed: ${e.message}; ${totals}`); stopJob(3, { failures: 1 }); }
 }
 export async function runPendingGates(options = parseArgs(process.argv.slice(2))) {
-  return withCapacity("judge", options, (o) => o.gateFromDb && !o.asOf && !o.dryRun ? drainGateQueue("judge", o, main) : main(o));
+  return withCapacity("judge", options, (o) => {
+    if (!o.gateFromDb || o.asOf || o.dryRun) return main(o);
+    let endedMembers;
+    return drainGateQueue("judge", o, async (pageOptions, gate) => {
+      if (!gate.symbols.length) return main(pageOptions, gate);
+      endedMembers ??= new Map((await loadRuntimeUniverse(o.baseUrl, getToken())).endedMembers.map((member) => [member.symbol, member.leftOn]));
+      return main(pageOptions, gate, endedMembers);
+    });
+  });
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const options = parseArgs(process.argv.slice(2));

@@ -744,6 +744,7 @@ for (const mode of ["partial", "all-fail", "omitted", "partial-omitted", "hard-e
         for (const symbol of page) remaining.splice(remaining.indexOf(symbol), 1);
         return send({ recorded: true });
       }
+      if (url.pathname === "/api/ingest/universe") return send({ instruments: [], endedMembers: [] });
       if (url.pathname === "/api/ingest/judge-input") {
         const page = url.searchParams.get("symbols").split(",");
         return send(input({ symbols: page.map((symbol) => ctx(symbol, [U1, U2])), signals: page.map((symbol) => sig(symbol)) }));
@@ -783,6 +784,7 @@ for (const invalid of [false, true]) test(`a failed ideas POST (${invalid ? "all
     res.setHeader("content-type", "application/json");
     if (url.pathname === "/api/ingest/gate" && req.method === "GET") return res.end(JSON.stringify({ asOf: "2026-10-05", symbols: ["NVDA"], reasons: {}, accessions: {}, revision: 1, consumed: false }));
     if (url.pathname === "/api/ingest/gate" && req.method === "POST") consumed = true;
+    if (url.pathname === "/api/ingest/universe") return res.end(JSON.stringify({ instruments: [], endedMembers: [] }));
     if (url.pathname === "/api/ingest/judge-input") return res.end(JSON.stringify(input({ symbols: [ctx("NVDA", [U1, U2])], signals: [sig("NVDA")] })));
     if (url.pathname === "/api/ingest/ai-budget" && req.method === "GET") return res.end(JSON.stringify({ tokensPerDayUtcByKind: {} }));
     if (url.pathname === "/api/ingest/ideas") { res.statusCode = 500; return res.end(JSON.stringify({ error: "unavailable" })); }
@@ -794,6 +796,38 @@ for (const invalid of [false, true]) test(`a failed ideas POST (${invalid ? "all
     assert.equal(r.code, 3, r.err);
     assert.equal(consumed, false);
     assert.match(r.err, /POST failed: ideas HTTP 500/);
+  } finally { await new Promise((resolve) => server.close(resolve)); }
+});
+
+for (const symbols of [["ROKU"], ["ROKU", "ZZZZ"]]) test(`judge removes ended members from a gate with ${symbols.length} symbols`, async () => {
+  const s = stub();
+  const remaining = [...symbols];
+  const completed = [];
+  const server = gateFixtureServer(async (req, res) => {
+    const url = new URL(req.url, "http://local");
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const send = (value) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(value)); };
+    if (url.pathname === "/api/ingest/gate" && req.method === "GET") return send({ asOf: "2026-10-05", symbols: remaining, reasons: {}, accessions: {}, revision: 1, consumed: remaining.length === 0 });
+    if (url.pathname === "/api/ingest/gate" && req.method === "POST") {
+      const page = JSON.parse(body).completedSymbols;
+      completed.push(page);
+      for (const symbol of page) remaining.splice(remaining.indexOf(symbol), 1);
+      return send({ recorded: true });
+    }
+    if (url.pathname === "/api/ingest/universe") return send({ instruments: [], endedMembers: [{ symbol: "ROKU", leftOn: "2026-11-09" }] });
+    if (url.pathname === "/api/ingest/judge-input") return send(input({ symbols: [], signals: [] }));
+    return send({ recorded: true });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const result = await runJudge(["--gate-from-db", "--base-url", `http://127.0.0.1:${server.address().port}`], { s });
+    assert.equal(result.code, 0, result.err);
+    assert.deepEqual(completed, [["ROKU"]]);
+    assert.deepEqual(remaining, symbols.length === 1 ? [] : ["ZZZZ"]);
+    assert.match(result.err, /SKIP ROKU: left universe 2026-11-09/);
+    assert.match(result.err, symbols.length === 1 ? /"stop":"complete"/ : /"stop":"failure"/);
+    assert.equal(s.calls().length, 0);
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });
 
@@ -812,6 +846,7 @@ for (const mode of ["preceding-score", "ten-day-score", "old-score", "future-sco
     const send = (body) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(body)); };
     if (url.pathname === "/api/ingest/gate" && req.method === "GET") return send({ asOf: "2026-10-05", symbols: ["NVDA"], consumed, revision: 1, reasons: {}, accessions: {} });
     if (url.pathname === "/api/ingest/gate") { consumed = true; return send({ recorded: true }); }
+    if (url.pathname === "/api/ingest/universe") return send({ instruments: [], endedMembers: [] });
     if (url.pathname === "/api/ingest/judge-input") return send(input({ symbols: [context], signals: [sig("NVDA")] }));
     if (url.pathname === "/api/ingest/ai-budget" && req.method === "GET") return send({ tokensPerDayUtcByKind: {} });
     if (url.pathname === "/api/ingest/ideas") posts.push(JSON.parse(text));
@@ -849,6 +884,7 @@ test("a 69-symbol gate advances one page at a time and stops at the monthly cap"
   const remaining = [...symbols];
   const completed = [];
   const requested = [];
+  let universeCalls = 0;
   let unchanged = false;
   const s = stub();
   s.respond(envelope(JSON.stringify({ ideas: symbols.slice(0, 12).map((symbol) => words(symbol)) })));
@@ -864,6 +900,7 @@ test("a 69-symbol gate advances one page at a time and stops at the monthly cap"
         remaining.splice(0, page.length);
         return send({ recorded: true });
       }
+      if (url.pathname === "/api/ingest/universe") { universeCalls++; return send({ instruments: [], endedMembers: [] }); }
       if (url.pathname === "/api/ingest/judge-input") {
         const page = url.searchParams.get("symbols").split(",");
         requested.push(page);
@@ -881,6 +918,7 @@ test("a 69-symbol gate advances one page at a time and stops at the monthly cap"
     const result = await runJudge(["--gate-from-db", "--base-url", base], { s, env: { AI_JUDGE_MONTHLY_TOKEN_CAP: "50000", CLAUDE_CODE_OAUTH_TOKEN: "" } });
     assert.equal(result.code, 5, result.err);
     assert.deepEqual(requested.map((page) => page.length), [12, 12]);
+    assert.equal(universeCalls, 1);
     assert.deepEqual(completed, [symbols.slice(0, 12)]);
     assert.deepEqual(remaining, symbols.slice(12));
     assert.equal(s.calls().length, 1);
@@ -889,6 +927,7 @@ test("a 69-symbol gate advances one page at a time and stops at the monthly cap"
     unchanged = true;
     const resumed = await runJudge(["--gate-from-db", "--base-url", base], { s, env: { AI_JUDGE_MONTHLY_TOKEN_CAP: "50000", CLAUDE_CODE_OAUTH_TOKEN: "" } });
     assert.equal(resumed.code, 0, resumed.err);
+    assert.equal(universeCalls, 2);
     assert.deepEqual(completed.map((page) => page.length), [12, 12, 12, 12, 12, 9]);
     assert.deepEqual(remaining, []);
     assert.equal(s.calls().length, 1);

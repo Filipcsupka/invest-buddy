@@ -114,9 +114,9 @@ test("the live extractor accepts an instrument supplied by the database universe
     globalThis.fetch = async (url, options) => {
       assert.equal(url, "http://web/api/ingest/universe");
       assert.equal(options.headers.Authorization, "Bearer token");
-      return Response.json({ instruments: [{ symbol: "F7ZZ", name: "New Company", sector: "Biotech", tier: null }] });
+      return Response.json({ instruments: [{ symbol: "F7ZZ", name: "New Company", sector: "Biotech", tier: null }], endedMembers: [{ symbol: "ROKU", leftOn: "2026-11-09" }] });
     };
-    assert.deepEqual((await loadRuntimeUniverse("http://web", "token")).map((row) => row.symbol), ["F7ZZ"]);
+    assert.deepEqual(await loadRuntimeUniverse("http://web", "token"), { instruments: [{ symbol: "F7ZZ", name: "New Company", sector: "Biotech", tier: null }], endedMembers: [{ symbol: "ROKU", leftOn: "2026-11-09" }] });
   } finally { globalThis.fetch = previous; }
 });
 
@@ -186,7 +186,7 @@ test("an all-stale gate warns, counts the symbol and exits cleanly", () => {
   assert.match(allFailed.stderr, /ok 0, skipped 0, failed 1/);
 });
 
-test("the database extract gate retains failed and unknown symbols", async () => {
+test("the database extract gate skips ended members and retains other failures", async () => {
   const dir = mkdtempSync(join(tmpdir(), "extract-db-gate-"));
   const bundles = join(dir, "bundles"); mkdirSync(bundles);
   writeFileSync(join(bundles, "AMD.json"), JSON.stringify({ symbol: "AMD", documents: [], facts: [] }));
@@ -196,7 +196,7 @@ test("the database extract gate retains failed and unknown symbols", async () =>
     res.setHeader("content-type", "application/json");
     if (url.pathname === "/api/ingest/gate" && req.method === "GET") return res.end(JSON.stringify({ asOf: "2026-10-05", symbols: gateSymbols, revision: 1, reasons: {}, accessions: {}, consumed: false }));
     if (url.pathname === "/api/ingest/gate" && req.method === "POST") { consumed++; return res.end(JSON.stringify({ recorded: true })); }
-    if (url.pathname === "/api/ingest/universe") return res.end(JSON.stringify({ instruments: [{ symbol: "AMD", name: "AMD", sector: "Tech" }, { symbol: "NVDA", name: "Nvidia", sector: "Tech" }] }));
+    if (url.pathname === "/api/ingest/universe") return res.end(JSON.stringify({ instruments: [{ symbol: "AMD", name: "AMD", sector: "Tech" }, { symbol: "NVDA", name: "Nvidia", sector: "Tech" }], endedMembers: [{ symbol: "ROKU", leftOn: "2026-11-09" }] }));
     if (url.pathname === "/api/ingest/extraction-runs") return res.end(JSON.stringify({ skip: true }));
     res.statusCode = 404;
     res.end(JSON.stringify({ error: "not found" }));
@@ -214,12 +214,67 @@ test("the database extract gate retains failed and unknown symbols", async () =>
     const partial = await run();
     assert.equal(partial.code, 0, partial.stderr);
     assert.equal(consumed, 0);
-    assert.match(partial.stderr, /WARN ROKU: not in instruments table/);
+    assert.match(partial.stderr, /SKIP ROKU: left universe 2026-11-09/);
     assert.match(partial.stderr, /NVDA: WARN/);
+    gateSymbols = ["AMD", "ROKU"];
+    const completed = await run();
+    assert.equal(completed.code, 0, completed.stderr);
+    assert.match(completed.stderr, /skipped 2, failed 0/);
+    assert.equal(consumed, 1);
+    gateSymbols = ["ROKU", "ZZZZ"];
+    const mixed = await run();
+    assert.equal(mixed.code, 0, mixed.stderr);
+    assert.match(mixed.stderr, /SKIP ROKU: left universe 2026-11-09/);
+    assert.match(mixed.stderr, /WARN ZZZZ: not in instruments table/);
+    assert.match(mixed.stderr, /skipped 1, failed 1/);
+    assert.equal(consumed, 1);
+    gateSymbols = ["ZZZZ"];
+    const unknown = await run();
+    assert.equal(unknown.code, 0, unknown.stderr);
+    assert.match(unknown.stderr, /WARN ZZZZ: not in instruments table/);
+    assert.match(unknown.stderr, /skipped 0, failed 1/);
+    assert.equal(consumed, 1);
     gateSymbols = ["ROKU"];
-    const stale = await run();
-    assert.equal(stale.code, 0, stale.stderr);
-    assert.equal(consumed, 0);
+    const allLeft = await run();
+    assert.equal(allLeft.code, 0, allLeft.stderr);
+    assert.match(allLeft.stderr, /skipped 1, failed 0/);
+    assert.equal(consumed, 2);
+  } finally { await new Promise((resolve) => server.close(resolve)); }
+});
+
+test("a departed symbol does not hide a failed extraction in manual or database gate mode", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "extract-left-failure-"));
+  const bundles = join(dir, "bundles"); mkdirSync(bundles);
+  const symbolsFile = join(dir, "gate.json");
+  writeFileSync(symbolsFile, JSON.stringify({ symbols: ["ROKU", "AMD"] }));
+  let completed = 0;
+  const server = gateFixtureServer((req, res) => {
+    const url = new URL(req.url, "http://local");
+    res.setHeader("content-type", "application/json");
+    if (url.pathname === "/api/ingest/gate" && req.method === "GET") return res.end(JSON.stringify({ asOf: "2026-10-05", symbols: ["ROKU", "AMD"], revision: 1, reasons: {}, accessions: {}, consumed: false }));
+    if (url.pathname === "/api/ingest/gate" && req.method === "POST") { completed++; return res.end(JSON.stringify({ recorded: true })); }
+    if (url.pathname === "/api/ingest/universe") return res.end(JSON.stringify({ instruments: [{ symbol: "AMD", name: "AMD", sector: "Tech" }], endedMembers: [{ symbol: "ROKU", leftOn: "2026-11-09" }] }));
+    return res.end(JSON.stringify({ recorded: true }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const script = new URL("../run-extract.mjs", import.meta.url).pathname;
+    const run = (args) => new Promise((resolve) => {
+      const child = spawn(process.execPath, [script, "--agent", "codex", "--bundle-dir", bundles, "--base-url", base, ...args], { env: { ...process.env, INGEST_TOKEN: "test", SCAN_OUT_DIR: dir } });
+      let stderr = "";
+      child.stderr.on("data", (chunk) => { stderr += chunk; });
+      child.on("close", (code) => resolve({ code, stderr }));
+    });
+    const manual = await run(["--symbols-file", symbolsFile, "--as-of", "2026-10-05"]);
+    assert.equal(manual.code, 1, manual.stderr);
+    assert.match(manual.stderr, /SKIP ROKU: left universe 2026-11-09/);
+    assert.match(manual.stderr, /skipped 1, failed 1/);
+    const queued = await run(["--gate-from-db"]);
+    assert.equal(queued.code, 1, queued.stderr);
+    assert.match(queued.stderr, /"skipped":1,"failures":1/);
+    assert.match(queued.stderr, /gate failures; work remains pending|"stop":"failure"/);
+    assert.equal(completed, 0);
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });
 

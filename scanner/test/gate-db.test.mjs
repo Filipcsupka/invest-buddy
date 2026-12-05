@@ -5,7 +5,30 @@ import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gateTradingDay } from "../gate-db.mjs";
+import { drainGateQueue, gateTradingDay } from "../gate-db.mjs";
+
+const failedGateWithSkip = (departed) => {
+  const gate = { asOf: "2026-10-05", revision: 1, symbols: ["AMD", "ROKU"], consumed: false };
+  const queue = async () => ({ gates: [gate], pendingGates: 1, pendingSymbols: 2 });
+  const read = async () => gate;
+  const run = async () => { throw Object.assign(new Error("model failed"), { scannerExitCode: 1, counts: { skipped: 1, departed } }); };
+  return drainGateQueue("extract", {}, run, { queue, read, log: () => {} });
+};
+
+test("an unchanged skip keeps a failed gate drain from throwing", async () => {
+  const counts = await failedGateWithSkip(0);
+  assert.equal(counts.skipped, 1);
+  assert.equal(counts.failures, 1);
+});
+
+test("a departed skip does not keep a failed gate drain from throwing", async () => {
+  await assert.rejects(failedGateWithSkip(1), (error) => {
+    assert.equal(error.scannerExitCode, 1);
+    assert.equal(error.counts.skipped, 1);
+    assert.equal(error.counts.failures, 1);
+    return true;
+  });
+});
 
 test("a pending scheduled gate keeps its original market date on a later retry", () => {
   // Summer time: detect runs at 23:35 UTC, so the gate date is the session day.

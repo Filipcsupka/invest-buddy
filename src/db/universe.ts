@@ -47,6 +47,17 @@ export async function loadUniverse(db: Pick<pg.Pool, "query">, asOf?: string, op
   return result.rows.map((row) => ({ symbol: row.ticker, name: row.name, sector: row.sector, tier: row.tier }));
 }
 
+export async function loadEndedUniverseMembers(db: Pick<pg.Pool, "query">): Promise<{ symbol: string; leftOn: string }[]> {
+  const result = await db.query<{ ticker: string; left_on: string }>(
+    `SELECT m.ticker,max(m.valid_to)::text AS left_on FROM universe_membership m
+     WHERE ${scoredMember()} AND m.valid_to <= CURRENT_DATE
+       AND NOT EXISTS (SELECT 1 FROM universe_membership current_m WHERE current_m.ticker=m.ticker
+         AND ${scoredMember("current_m")} AND current_m.valid_from <= CURRENT_DATE AND (current_m.valid_to IS NULL OR current_m.valid_to > CURRENT_DATE))
+     GROUP BY m.ticker ORDER BY m.ticker`,
+  );
+  return result.rows.map((row) => ({ symbol: row.ticker, leftOn: row.left_on }));
+}
+
 /** True when the ticker is currently scored and shown (benchmarks and the collect-only list excluded). */
 export async function isKnownInstrument(db: Pick<pg.Pool, "query">, symbol: string): Promise<boolean> {
   const result = await db.query("SELECT 1 FROM universe_membership WHERE ticker=$1 AND list NOT IN ('benchmark', 'extended') AND valid_from <= CURRENT_DATE AND (valid_to IS NULL OR valid_to > CURRENT_DATE) LIMIT 1", [symbol]);
