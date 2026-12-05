@@ -42,6 +42,86 @@ test("a failed ETF symbol is skipped while the batch posts the others", async ()
   } finally { rmSync(outDir, { recursive: true, force: true }); }
 });
 
+test("a batch with only unmapped listings posts incomplete rows without failing", async () => {
+  const outDir = mkdtempSync(join(tmpdir(), "etf-enrich-unmapped-"));
+  const items = ["IE000J5KZO06", "IE000N4P5QK5"].map((isin) => ({ listingKey: isin, isin, symbol: null, exchange: "XETR" }));
+  const posts = []; const logs = [];
+  const request = async (url, init = {}) => {
+    if (String(url).endsWith("/calls")) return { ok: true, json: async () => ({ accountCallsToday: 0, enrichCallsToday: 0, accountBudget: 70000 }) };
+    if (String(url).includes("/pending?")) return { ok: true, json: async () => ({ items }) };
+    if (String(url).endsWith("/etf-catalog") && init.method === "POST") { posts.push(JSON.parse(init.body)); return { ok: true }; }
+    throw new Error(`unexpected request ${url}`);
+  };
+  try {
+    const result = await execute(parseArgs(["--out-dir", outDir]), { env: { INGEST_TOKEN: "test", EODHD_API_KEY: "test" }, request, log: (message) => logs.push(message) });
+    assert.deepEqual(result, { batches: 1, failed: 0, calls: 0, budget: 15000, estimatedCalls: 0, deferred: 0 });
+    assert.deepEqual(posts[0].items.map((item) => [item.listingKey, item.sourceUrl, item.issuer]), items.map((item) => [item.listingKey, null, null]));
+    assert.equal(posts.length, 1);
+    for (const item of items) assert.ok(logs.includes(`etf-enrich ${item.listingKey}: no EODHD vendor symbol; marked incomplete`));
+  } finally { rmSync(outDir, { recursive: true, force: true }); }
+});
+
+test("a mixed batch posts unmapped and fetched rows while counting fetch failures", async () => {
+  const outDir = mkdtempSync(join(tmpdir(), "etf-enrich-mixed-"));
+  const unmapped = { listingKey: "IE000J5KZO06", isin: "IE000J5KZO06", symbol: null, exchange: "XETR" };
+  const failed = { ...first, listingKey: "NYSEARCA:BAD", symbol: "BAD" };
+  const items = [unmapped, failed, first];
+  const posts = []; const details = []; const vendorCalls = []; const logs = [];
+  const request = async (url, init = {}) => {
+    if (String(url).endsWith("/calls")) return init.method === "POST" ? { ok: true } : { ok: true, json: async () => ({ accountCallsToday: 0, enrichCallsToday: 0, accountBudget: 70000 }) };
+    if (String(url).includes("/pending?")) return { ok: true, json: async () => ({ items }) };
+    if (String(url).endsWith("/etf-catalog") && init.method === "POST") { posts.push(JSON.parse(init.body)); return { ok: true }; }
+    if (String(url).endsWith("/etf-detail") && init.method === "POST") { details.push(JSON.parse(init.body)); return { ok: true }; }
+    vendorCalls.push(String(url));
+    return String(url).includes("BAD.US") ? { ok: false, status: 500 } : { ok: true, json: async () => fixture };
+  };
+  try {
+    const result = await execute(parseArgs(["--out-dir", outDir]), { env: { INGEST_TOKEN: "test", EODHD_API_KEY: "test" }, request, log: (message) => logs.push(message) });
+    assert.deepEqual(result, { batches: 1, failed: 1, calls: 20, budget: 15000, estimatedCalls: 20, deferred: 0 });
+    assert.deepEqual(posts[0].items.map((item) => item.listingKey), [unmapped.listingKey, first.listingKey]);
+    assert.deepEqual(details.map((item) => item.listingKey), [first.listingKey]);
+    assert.equal(vendorCalls.length, 2);
+    assert.ok(logs.some((message) => message.includes("BAD.US: EODHD fundamentals BAD.US: HTTP 500")));
+  } finally { rmSync(outDir, { recursive: true, force: true }); }
+});
+
+test("a mixed batch fails when every vendor fetch fails", async () => {
+  const outDir = mkdtempSync(join(tmpdir(), "etf-enrich-mixed-failed-"));
+  const unmapped = { listingKey: "IE000J5KZO06", isin: "IE000J5KZO06", symbol: null, exchange: "XETR" };
+  const items = [unmapped, first, { ...first, listingKey: "NYSEARCA:BAD", symbol: "BAD" }];
+  const posts = []; const vendorCalls = []; const reports = [];
+  const request = async (url, init = {}) => {
+    if (String(url).endsWith("/calls")) {
+      if (init.method === "POST") { reports.push(JSON.parse(init.body).totalCalls); return { ok: true }; }
+      return { ok: true, json: async () => ({ accountCallsToday: 0, enrichCallsToday: 0, accountBudget: 70000 }) };
+    }
+    if (String(url).includes("/pending?")) return { ok: true, json: async () => ({ items }) };
+    if (String(url).endsWith("/etf-catalog") && init.method === "POST") { posts.push(JSON.parse(init.body)); return { ok: true }; }
+    vendorCalls.push(String(url));
+    return { ok: false, status: 500 };
+  };
+  try {
+    await assert.rejects(execute(parseArgs(["--out-dir", outDir]), { env: { INGEST_TOKEN: "test", EODHD_API_KEY: "test" }, request, log: () => {} }), /all ETF symbols failed/);
+    assert.deepEqual(posts[0].items.map((item) => item.listingKey), [unmapped.listingKey]);
+    assert.equal(vendorCalls.length, 2);
+    assert.deepEqual(reports, [20]);
+  } finally { rmSync(outDir, { recursive: true, force: true }); }
+});
+
+test("a batch with only fetch failures still fails", async () => {
+  const outDir = mkdtempSync(join(tmpdir(), "etf-enrich-failed-")); const posts = [];
+  const request = async (url, init = {}) => {
+    if (String(url).endsWith("/calls")) return init.method === "POST" ? { ok: true } : { ok: true, json: async () => ({ accountCallsToday: 0, enrichCallsToday: 0, accountBudget: 70000 }) };
+    if (String(url).includes("/pending?")) return { ok: true, json: async () => ({ items: [first] }) };
+    if (init.method === "POST") { posts.push(JSON.parse(init.body)); return { ok: true }; }
+    return { ok: false, status: 500 };
+  };
+  try {
+    await assert.rejects(execute(parseArgs(["--out-dir", outDir]), { env: { INGEST_TOKEN: "test", EODHD_API_KEY: "test" }, request, log: () => {} }), /all ETF symbols failed/);
+    assert.deepEqual(posts, []);
+  } finally { rmSync(outDir, { recursive: true, force: true }); }
+});
+
 test("a missing EODHD key fails the batch without an ingest write", async () => {
   const outDir = mkdtempSync(join(tmpdir(), "etf-enrich-test-")); const posts = [];
   const request = async (url, init = {}) => String(url).endsWith("/calls")

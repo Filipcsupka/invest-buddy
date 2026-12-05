@@ -109,7 +109,8 @@ export async function execute(opts, { env = process.env, request = fetch, log = 
     } catch (error) { throw new Error(`etf-enrich batch ${index+1}/${batches.length}: ${error.message}`); }
     finally { if (!opts.dryRun && vendorRequests) await reportCalls(); }
   }
-  if (selected.length && failed === selected.length) throw new Error("all ETF symbols failed");
+  const fetchable = selected.filter((row) => vendorSymbol(row)).length;
+  if (fetchable && failed === fetchable) throw new Error("all ETF symbols failed");
   return { batches: batches.length, failed, calls: vendorRequests * 10, budget: callBudget, estimatedCalls: symbols.size * 10, deferred: items.length - selected.length };
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) execute(parseArgs(process.argv.slice(2))).then((result) => { console.log(JSON.stringify({ job: "etf-enrich", ...result })); }).catch((error) => { console.error(error.message); process.exitCode = 1; });
