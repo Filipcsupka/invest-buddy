@@ -10,6 +10,7 @@ export interface RuleScanRow {
   result: "pass" | "fail" | "none";
   /** Spoken result, for example "Met", "Not met" or "No data". */
   word: string;
+  partialEvidence?: { label: string; description: string };
 }
 
 export interface RuleScanProps {
@@ -27,33 +28,35 @@ export interface RuleScanProps {
   noDataLabel: string;
   describedBy?: string;
   state?: string;
+  hideHeadline?: boolean;
 }
 
 /**
  * A scan plate: a sweep passes over the nine core rules once on load and a sonar ring pings each rule that is met.
  * Every row keeps its name, points and result as text, so the plate is the full rule list in small, not only marks.
  */
-export function RuleScan({ rows, drawdownRows, drawdownTitle, percent, locale, stateLabel, caption, title, noDataLabel, describedBy, state }: RuleScanProps) {
+export function RuleScan({ rows, drawdownRows, drawdownTitle, percent, locale, stateLabel, caption, title, noDataLabel, describedBy, state, hideHeadline = false }: RuleScanProps) {
   return (
     <section className="kit-scan" aria-label={title} aria-describedby={describedBy} data-state={state}>
       <span className="kit-scan-sweep" aria-hidden="true" />
       <header className="kit-scan-head">
         <p className="kit-scan-title">{title}</p>
-        <p className="kit-scan-score">
+        {hideHeadline ? null : <p className="kit-scan-score">
           {percent === null ? <span className="kit-scan-none">{noDataLabel}</span> : <CountUp value={Math.round(percent)} locale={locale} format="percent" motion="load" />}
           <span className="kit-scan-state">{stateLabel}</span>
-        </p>
-        <p className="kit-scan-caption">{caption}</p>
+        </p>}
+        {hideHeadline ? null : <p className="kit-scan-caption">{caption}</p>}
       </header>
       <ol className="kit-scan-list">
         {rows.map((row, index) => (
           <li key={row.id} data-result={row.result} style={{ "--i": index } as CSSProperties}>
-            <a href={`#rule-${row.id}`}>
+            <a href={`#rule-${row.id}`} aria-label={row.result === "none" && row.partialEvidence ? `${row.name}: ${row.partialEvidence.description}` : undefined}>
               <span className="kit-scan-ping" aria-hidden="true"><i /></span>
               <span className="kit-scan-name">{row.name}</span>
-              <span className="kit-scan-pts num">{row.result === "none" ? noDataLabel : row.result === "pass" ? `+${row.max}` : `0 / ${row.max}`}</span>
+              <span className="kit-scan-pts num">{row.result === "none" ? row.partialEvidence?.label ?? noDataLabel : row.result === "pass" ? `+${row.max}` : `0 / ${row.max}`}</span>
               <span className="visually-hidden">{row.word}</span>
             </a>
+            {row.result === "none" && row.partialEvidence ? <p className="small muted">{row.partialEvidence.description}</p> : null}
           </li>
         ))}
       </ol>

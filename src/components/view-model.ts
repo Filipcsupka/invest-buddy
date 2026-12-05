@@ -1,16 +1,19 @@
+import { dualScore, type DualScore } from "@/engine/dual-score";
 import type { ScoreResult } from "@/engine";
+import { ACCUMULATION_UPDOWN_RATIO, volumeAccumulation } from "@/engine/indicators";
 import type { Instrument } from "@/data/providers";
 import type { InstrumentIdentity } from "@/db/instrument-identities";
 import { flags } from "@/config/flags";
 import { statusView } from "@/engine/status";
 import { displayScore } from "@/engine/display-score";
 import { httpsUrl, type SourceItem, type SourceKind } from "@/data/sources";
-import { fill, formatDate, formatScorePercent, getMessages, type Locale } from "@/i18n";
+import { fill, formatDate, formatNumber, formatScorePercent, getMessages, type Locale } from "@/i18n";
 import { reasonsFor, sectorLabel, stateKey } from "@/i18n/score-text";
 import { type StateKey } from "@/i18n/rules";
 import type { Signal } from "@/engine/signals";
 import { tickerDecision, type TickerDecision } from "@/engine/ticker-decision";
 import { decisionSentence, verdictLabel, pathLabel } from "@/i18n/ticker-decision";
+import { dualWords } from "@/i18n/dual-score";
 
 const BUY_ACTIONS: readonly Signal["action"][] = ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"];
 
@@ -24,6 +27,7 @@ export function withCurrentSignal(locale: Locale, row: ScreenRow, signal?: Signa
 /** Everything a table row needs, already localized and serializable for client components. */
 export type ScreenRow = {
   decision?: TickerDecision;
+  scores?: DualScore;
   decisionSentence?: string;
   ticker: string;
   identity?: InstrumentIdentity;
@@ -78,11 +82,14 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
   const label = m.status.labels[display.state];
   const aria = display.state === "insufficient" ? m.status.summaryAriaNone : display.state === "broken" ? m.status.summaryAriaBroken : m.status.summaryAria;
   const decision = held === undefined ? undefined : tickerDecision(result, signal, held);
+  const scores = signal?.scores ?? dualScore(result.ruleHits);
+  const words = dualWords(locale);
   const verdict = decision ? verdictLabel(locale, decision.verdict, adviceOutput) : label;
   const verdictPath = decision?.path ? `${verdict} · ${pathLabel(locale, decision.path)}` : verdict;
   const decisionState = decision?.verdict === "buy" ? "setup" : decision?.verdict === "thesis-broken" ? "broken" : decision?.verdict === "hold" ? "wait" : decision?.verdict === "watch" ? "watch" : decision?.verdict === "insufficient" ? "insufficient" : display.state;
   return {
     decision,
+    scores,
     decisionSentence: decision ? decisionSentence(locale, decision) : undefined,
     ticker: instrument.ticker,
     identity: instrument.identity,
@@ -93,8 +100,8 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
     date: result.asOf,
     dateLabel: formatDate(locale, result.asOf),
     total: result.total,
-    percent: display.percent,
-    percentLabel: display.percent === null ? null : formatScorePercent(locale, display.percent),
+    percent: scored ? scores.data.percent : null,
+    percentLabel: scored ? formatScorePercent(locale, scores.data.percent) : null,
     coreTotal: display.coreTotal,
     bonusLabel: display.bonus.map(({ id, hit }) => `${m.status.ruleShort[id]}: ${hit?.matched ? m.common.met : !hit || hit.unknown ? m.status.noData : m.common.notMet}`).join(", "),
     fundamentals: result.fundamentals,
@@ -105,13 +112,13 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
     drawdownEntry: decision?.path === "drawdown",
     pullbackLabel: decision ? null : display.state === "watch" && result.pullbackInUptrend ? m.states.pullback : null,
     matched: scored ? result.ruleHits.filter((hit) => hit.matched).map((hit) => hit.id) : null,
-    markLabel: scored ? formatScorePercent(locale, display.percent ?? 0) : m.mark.none,
+    markLabel: scored ? formatScorePercent(locale, scores.data.percent) : m.mark.none,
     reasons: reasonsFor(locale, result),
     agreementLabel: result.agreement ? agreementSummary(m.agreement, Object.values(result.agreement)) : null,
-    position: display.state === "insufficient" ? null : ["broken", "ignore", "wait", "watch", "setup"].indexOf(display.state),
+    position: decisionState === "insufficient" ? null : ["broken", "ignore", "wait", "watch", "setup"].indexOf(decisionState),
     pointsKnown: display.coreKnown,
     noDataRules: display.unknownCore.map((id) => m.status.ruleShort[id]).join(", "),
-    statusAria: fill(aria, { label, step: (["broken", "ignore", "wait", "watch", "setup"].indexOf(display.state) + 1), percent: formatScorePercent(locale, display.percent ?? 0), known: display.coreKnown, total: display.coreTotal }),
+    statusAria: scored ? `${verdictPath}. ${words.data}: ${formatScorePercent(locale, scores.data.percent)} (${scores.data.earned}/10), ${words.coverage}: ${scores.data.evidenced}/10. ${words.technical}: ${formatScorePercent(locale, scores.technical.percent)} (${scores.technical.earned}/10), ${words.coverage}: ${scores.technical.evidenced}/10.` : fill(aria, { label, step: 0, percent: "", known: display.coreKnown, total: display.coreTotal }),
     pointsNote: display.state === "broken" ? m.status.pointsNotCountedPlain : null,
   };
 }
@@ -211,6 +218,24 @@ export type SourceNote = { key: string; text: string; href: string | null; linkL
 const READING_KEYS = { single: "readingSingle", verified_single: "readingChecked", agree: "readingTwo", xbrl_override: "readingSec" } as const;
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
+export function rulePartialEvidence(locale: Locale, result: ScoreResult, ruleId: string): { label: string; description: string } | undefined {
+  if (!result.ruleHits.find((hit) => hit.id === ruleId)?.unknown || (ruleId !== "accumulation" && ruleId !== "earnings")) return undefined;
+  const m = getMessages(locale).sources;
+  const fundamentals = result.inputs.fundamentals;
+  const volume = ruleId === "accumulation" ? volumeAccumulation(result.inputs.bars) : null;
+  const first = volume ? volume.matched : fundamentals.epsBeat;
+  const second = volume ? fundamentals.insiderOrInstitutionalAccumulation : fundamentals.guidanceRaised;
+  if (!nn(first) && !nn(second)) return undefined;
+  const state = (value: boolean | null | undefined) => value === true ? m.conditionMet : value === false ? m.conditionNotMet : m.conditionUnknown;
+  const description = volume ? fill(m.partialAccumulation, {
+    volume: state(first),
+    ratio: volume.ratio === null ? m.conditionUnknown : formatNumber(locale, volume.ratio, 2),
+    threshold: formatNumber(locale, ACCUMULATION_UPDOWN_RATIO, 2),
+    insider: state(second),
+  }) : fill(m.partialEarnings, { eps: state(first), guidance: state(second) });
+  return { label: m.partialEvidence, description };
+}
+
 /**
  * Honest label under a rule row. Computed rules say where the numbers come from, an insider flag without a purchase
  * names the Form 4 check and its date range, model readings say how many readings back them, and unknown rows say
@@ -221,6 +246,8 @@ export function ruleSourceNotes(locale: Locale, result: ScoreResult, ruleId: str
   const methodology = { href: `/${locale}/methodology#source-labels`, linkLabel: m.methodology };
   const spec = RULE_SPECS[ruleId];
   const computed = ruleId === "rotation" ? m.computedPrices : ruleId === "macro-data" ? m.computedMacro : null;
+  const partial = unknown ? rulePartialEvidence(locale, result, ruleId) : undefined;
+  if (partial) return { notes: [{ key: "partial", text: partial.description, href: null, linkLabel: null }], replacesSources: true };
   if (unknown) return { notes: [{ key: "unknown", text: spec?.fixed ? m.unknownComputed : m.unknownReview, href: null, linkLabel: null }], replacesSources: true };
   if (computed) return { notes: [{ key: "computed", text: computed, ...methodology }], replacesSources: true };
   const notes: SourceNote[] = [];

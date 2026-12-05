@@ -44,6 +44,14 @@ beforeEach(() => {
 afterEach(() => { process.env = { ...env }; vi.clearAllMocks(); });
 
 describe("dashboard overview", () => {
+  it.each(["en", "sk"])("shows both scores and separate coverage in the primary stock summary (%s)", async (locale) => {
+    const [row] = await scoredUniverse();
+    scores.mockResolvedValue({ rows: [row], sample: false, lastUpdated: row.result.asOf, stale: false });
+    const html = renderToStaticMarkup(await Dashboard(props(locale)));
+    expect(html).toContain(locale === "en" ? "Company data" : "Údaje o firme");
+    expect(html).toContain(locale === "en" ? "Technical score" : "Technické skóre");
+    expect(html).toContain(locale === "en" ? "Evidence coverage" : "Pokrytie dôkazmi");
+  });
   it.each(["en", "sk"])("shows current held Buy and Thesis broken ideas only behind the action flag (%s)", async (locale) => {
     const [row] = await scoredUniverse();
     scores.mockResolvedValue({ rows: [row], sample: false, lastUpdated: row.result.asOf, stale: false });

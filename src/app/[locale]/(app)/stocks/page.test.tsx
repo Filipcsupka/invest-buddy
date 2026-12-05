@@ -8,7 +8,7 @@ vi.mock("@/data/store", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/data/store")>();
   return { ...real, latestScores: async () => {
     const data = await real.latestScores();
-    return current.live ? { ...data, sample: false, rows: data.rows.map((row) => row.instrument.ticker === "NVDA" ? { ...row, result: { ...row.result, state: current.ordinarySetup ? "Setup met (>=18)" : "Ignore", total: current.ordinarySetup ? 25 : 5, ruleHits: row.result.ruleHits.map((hit) => ({ ...hit, matched: current.ordinarySetup, unknown: false })) } } : row) } : data;
+    return current.live ? { ...data, sample: false, rows: data.rows.map((row) => row.instrument.ticker === "NVDA" ? { ...row, result: { ...row.result, state: current.ordinarySetup ? "Setup met (>=18)" : "Watch", total: current.ordinarySetup ? 25 : 15, ruleHits: row.result.ruleHits.map((hit) => ({ ...hit, matched: current.ordinarySetup || ["revenue-acceleration", "earnings"].includes(hit.id), unknown: false })) } } : row) } : data;
   } };
 });
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -72,6 +72,9 @@ describe("scanner route", () => {
         return html.slice(html.lastIndexOf("<tr", ticker), html.indexOf("</tr>", ticker) + 5);
       };
       expect(await renderRow()).toContain(locale === "en" ? "Drawdown entry" : "Vstup po poklese");
+      expect(await renderRow()).toContain(locale === "en" ? "Company data" : "Údaje o firme");
+      expect(await renderRow()).toContain(locale === "en" ? "Technical score" : "Technické skóre");
+      expect(await renderRow()).toContain(locale === "en" ? "Evidence coverage" : "Pokrytie dôkazmi");
       current.reason = "Ordinary score threshold";
       current.ordinarySetup = true;
       expect(await renderRow()).toContain(locale === "en" ? "Trend setup" : "Trendové nastavenie");

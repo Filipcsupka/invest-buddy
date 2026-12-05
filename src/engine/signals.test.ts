@@ -30,10 +30,98 @@ const one = (s: SignalSymbolInput, p: SignalPortfolio | null = null) => computeS
 /** Range regime, healthy RSI, no relative strength: entry Good, not Strong, no pullback. */
 const flatEntry = tech({ regime: "range", rsi14: 50, relativeStrength20: null, relativeStrength60: null });
 /** No fresh execution, so no conviction: a good entry gives ADD. */
-const noExec = { ...sym("X").fields, epsBeat: f(null), guidanceRaised: f(null) };
+const noExec = { ...sym("X").fields, epsBeat: f(false), guidanceRaised: f(false), insiderOrInstitutionalBuying: f(false) };
 /** Carried revenue data: company capped at Good, so a start stays a STARTER. */
 const starterFields = { ...sym("X").fields, revenueAccelerating: f(true, { carriedFrom: "2026-09-20" }) };
 const decision = (s: { action: string; sizeTier: string; ratings: unknown; unconfirmed: boolean; reasons: string[] }) => ({ action: s.action, sizeTier: s.sizeTier, ratings: s.ratings, unconfirmed: s.unconfirmed, reasons: s.reasons });
+
+describe("independent Data and Technical eligibility", () => {
+  const asml = () => sym("ASML", {
+    score: { total: 7, state: "Ignore", evidencedMax: 24 },
+    fields: { revenueAccelerating: f(true), revenueDeclining: f(false), epsBeat: f(true), guidanceRaised: f(null), guidanceCut: f(false), productCatalyst: f(false), insiderOrInstitutionalBuying: f(null) },
+    technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, stabilisedHigherLow: true }),
+  });
+  const input = () => {
+    const s = asml();
+    s.ruleHits = s.ruleHits.map((hit) => hit.id === "accumulation" ? { ...hit, matched: false, unknown: true, detail: "up/down volume 0.65; insider buying: unknown" } : hit);
+    return s;
+  };
+  it("permits Data 7/10, Technical 0/10 only through confirmed quality drawdown", () => {
+    const s = input();
+    expect(one(s)).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD", scores: { data: { earned: 7, evidenced: 9, percent: 70 }, technical: { earned: 0, evidenced: 10, percent: 0 } } });
+    expect(one({ ...s, technicals: { ...s.technicals!, stabilisedHigherLow: false } }).action).toBe("WATCH");
+    expect(one({ ...s, held: { valueEur: 1 }, technicals: { ...s.technicals!, stabilisedHigherLow: false } }).action).toBe("HOLD");
+    expect(one({ ...s, technicals: { ...s.technicals!, benchmarkDrawdown52wPercent: null } }).action).toBe("WATCH");
+    expect(one({ ...s, expiredFields: ["epsBeat"] }).action).toBe("WATCH");
+  });
+  it("does not let strong Technicals compensate for Data 4/10", () => {
+    const s = sym("RALLY", { fields: { ...sym("X").fields, epsBeat: f(false), guidanceRaised: f(false), productCatalyst: f(false) } });
+    expect(one(s)).toMatchObject({ action: "WATCH", scores: { data: { earned: 4 }, technical: { earned: 10 } } });
+  });
+  it("does not turn 2/10 core Technicals into ordinary entry using filters", () => {
+    const s = sym("FILTER");
+    s.ruleHits = s.ruleHits.map((hit) => ["above-ma", "uptrend", "dip"].includes(hit.id) ? { ...hit, matched: false } : hit);
+    expect(ratings(s).points.entry).toBe(5);
+    expect(one(s)).toMatchObject({ action: "WATCH", scores: { technical: { earned: 2 } } });
+  });
+  it("keeps unknown evidence out of both earned points and the coverage guard", () => {
+    const s = input();
+    s.fields.productCatalyst = f(null);
+    s.ruleHits = s.ruleHits.map((hit) => hit.id === "catalyst" ? { ...hit, matched: true, unknown: true } : hit);
+    expect(one(s)).toMatchObject({ action: "WATCH", scores: { data: { earned: 7, evidenced: 7, percent: 70 } } });
+  });
+  it("preserves a current EPS positive when guidance expires, without mutating the audit", () => {
+    const s = input();
+    const before = JSON.stringify(s);
+    expect(one({ ...s, expiredFields: ["guidanceRaised"] })).toMatchObject({ action: "ADD", scores: { data: { earned: 7, evidenced: 9 } } });
+    expect(JSON.stringify(s)).toBe(before);
+  });
+  it("does not infer a passing volume proxy from a rounded threshold when insiders expire", () => {
+    const s = input();
+    s.ruleHits = s.ruleHits.map((hit) => hit.id === "accumulation" ? { ...hit, matched: true, unknown: false, detail: "up/down volume 1.25; insider buying: true" } : hit);
+    const signal = one({ ...s, expiredFields: ["insiderOrInstitutionalBuying"] });
+    expect(signal.scores?.data).toMatchObject({ earned: 7, evidenced: 9 });
+  });
+  it.each([f(null), f(true, { verified: false }), f(true, { agreement: "disputed" })])("reconciles all Data rules with current confirmation without expiry (%j)", (replacement) => {
+    const s = sym("REPLACED");
+    s.ruleHits = WEIGHTS.map(([id, points]) => ({ id, points, matched: true }));
+    for (const field of ["revenueAccelerating", "epsBeat", "guidanceRaised", "productCatalyst", "insiderOrInstitutionalBuying"]) s.fields[field] = replacement;
+    const saved = JSON.stringify(s);
+    expect(one(s)).toMatchObject({ action: "WATCH", scores: { data: { earned: 0, evidenced: 0, coverage: 0 } } });
+    expect(one({ ...s, held: { valueEur: 100 } })).toMatchObject({ action: "HOLD" });
+    expect(JSON.stringify(s)).toBe(saved);
+  });
+  it.each(["epsBeat", "guidanceRaised"])("keeps the independently confirmed earnings branch %s", (field) => {
+    const s = sym("OR");
+    s.fields.epsBeat = f(null);
+    s.fields.guidanceRaised = f(true, { agreement: "disputed" });
+    s.fields[field] = f(true);
+    expect(one(s).scores?.data.earned).toBe(9);
+  });
+  it.each(["epsBeat", "guidanceRaised"])("keeps fresh catalyst points from %s beside a carried earnings branch", (field) => {
+    const s = sym("FRESH");
+    s.fields.epsBeat = f(true, { carriedFrom: "2026-09-01" });
+    s.fields.guidanceRaised = f(true, { carriedFrom: "2026-09-01" });
+    s.fields[field] = f(true);
+    expect(one(s).points.catalyst).toBe(5);
+  });
+  it("keeps a measured volume proxy when current insider consensus is missing", () => {
+    const s = sym("VOLUME");
+    s.ruleHits = s.ruleHits.map((hit) => hit.id === "accumulation" ? { ...hit, matched: true, detail: "up/down volume 2.00; insider buying: true" } : hit);
+    s.fields.insiderOrInstitutionalBuying = f(null);
+    expect(one(s).scores?.data).toMatchObject({ earned: 10, evidenced: 10 });
+  });
+  it.each(["expired", "null", "unverified", "disputed"])("derives Macro context from effective current inputs (%s)", (state) => {
+    const s = sym("MACRO");
+    s.ruleHits = s.ruleHits.map((hit) => ["rotation", "macro-data"].includes(hit.id) ? { ...hit, matched: true } : hit);
+    s.fields.dataTailwind = f(state === "null" ? null : true, { verified: state !== "unverified", agreement: state === "disputed" ? "disputed" : "data_rule" });
+    s.fields.sectorRotationIntoGrowth = s.fields.dataTailwind;
+    if (state === "expired") s.expiredFields = ["dataTailwind", "sectorRotationIntoGrowth"];
+    const saved = JSON.stringify(s);
+    expect(one(s).scores?.macro).toMatchObject({ earned: 0, evidenced: 0, coverage: 0 });
+    expect(JSON.stringify(s)).toBe(saved);
+  });
+});
 
 describe("ratings (EN5: derived from the Guide score rule hits)", () => {
   it("company comes from the fundamentals rule hits", () => {
@@ -87,9 +175,9 @@ describe("ratings (EN5: derived from the Guide score rule hits)", () => {
     for (const agreement of CONFIRMED_FUNDAMENTAL_AGREEMENTS) expect(confirmed(sym("A", { fields: { productCatalyst: f(true, { agreement }) } }), "productCatalyst"), agreement).toBe(true);
     for (const agreement of ["single", "disputed", "none"]) expect(confirmed(sym("A", { fields: { productCatalyst: f(true, { agreement }) } }), "productCatalyst"), agreement).toBeNull();
   });
-  it("carried data caps the company rating at Good and adds nothing to the catalyst", () => {
-    const carried = sym("A", { fields: { ...sym("A").fields, productCatalyst: f(true, { carriedFrom: "2026-09-20" }), epsBeat: f(true, { carriedFrom: "2026-09-20" }) } });
-    expect(ratings(carried).ratings.company).toBe("Good");
+  it("in-window carried data retains company points and adds nothing to fresh catalyst", () => {
+    const carried = sym("A", { fields: { ...sym("A").fields, productCatalyst: f(true, { carriedFrom: "2026-09-20" }), epsBeat: f(true, { carriedFrom: "2026-09-20" }), guidanceRaised: f(true, { carriedFrom: "2026-09-20" }) } });
+    expect(ratings(carried).ratings.company).toBe("Very strong");
     expect(ratings(carried).points.catalyst).toBe(0);
   });
   it("entry is the Guide technical points plus the named filters", () => {
@@ -108,7 +196,7 @@ describe("ratings (EN5: derived from the Guide score rule hits)", () => {
 
 describe("actions from data only, no portfolio", () => {
   it("buys a qualifying drawdown at both threshold windows and records each condition", () => {
-    const base = sym("DROP", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkDrawdown63Percent: 5, benchmarkKind52w: "sector", stabilisedHigherLow: true }) });
+    const base = sym("DROP", { score: { total: 15, state: "Watch" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkDrawdown63Percent: 5, benchmarkKind52w: "sector", stabilisedHigherLow: true }) });
     const at52 = one(base);
     expect(at52).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
     expect(at52.ruleHits.map((hit) => hit.matched)).toEqual([true, true, true, true]);
@@ -118,8 +206,16 @@ describe("actions from data only, no portfolio", () => {
     expect(at63.reasons.join(" ")).toContain("63-session");
     expect(one({ ...base, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 19.99, belowHigh63Percent: 14.99, benchmarkDrawdown52wPercent: 0, benchmarkDrawdown63Percent: 5, benchmarkKind63d: "sector", stabilisedHigherLow: true }) }).action).toBe("WATCH");
   });
+  it("uses Data eligibility instead of the legacy combined floor for drawdown buys", () => {
+    const base = sym("DROP", { technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, benchmarkDrawdown52wPercent: 10, stabilisedHigherLow: true }) });
+    const at = (total: number, evidencedMax: number, held: SignalSymbolInput["held"] = null) => one({ ...base, held, score: { total, evidencedMax, state: "Watch" } });
+    for (const [total, evidenced] of [[7, 25], [14, 25], [11, 20], [18, 19]]) {
+      expect(at(total, evidenced)).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
+      expect(at(total, evidenced, { valueEur: 100 }).action).toBe("ADD");
+    }
+  });
   it("rejects drawdown size, relative loss, unknown fundamentals and missing stabilisation at their boundaries", () => {
-    const base = sym("DROP", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkDrawdown63Percent: 0, benchmarkKind52w: "sector", stabilisedHigherLow: true }) });
+    const base = sym("DROP", { score: { total: 15, state: "Watch" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkDrawdown63Percent: 0, benchmarkKind52w: "sector", stabilisedHigherLow: true }) });
     expect(one({ ...base, technicals: { ...base.technicals!, belowHigh52wPercent: 19.99 } }).action).toBe("WATCH");
     expect(one({ ...base, technicals: { ...base.technicals!, benchmarkDrawdown52wPercent: 9.99 } }).action).toBe("WATCH");
     expect(one({ ...base, fields: { ...base.fields, epsBeat: f(null), guidanceRaised: f(null) } }).action).toBe("WATCH");
@@ -127,14 +223,14 @@ describe("actions from data only, no portfolio", () => {
     expect(one({ ...base, technicals: { ...base.technicals!, stabilisedHigherLow: false, vsMa20Percent: 0.01 } }).action).toBe("ADD");
   });
   it("uses SPY when no sector peer has a complete window", () => {
-    const s = sym("DROP", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 0, benchmarkDrawdown52wPercent: 11, benchmarkDrawdown63Percent: 0, benchmarkKind52w: "SPY", stabilisedHigherLow: true }) });
+    const s = sym("DROP", { score: { total: 15, state: "Watch" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 0, benchmarkDrawdown52wPercent: 11, benchmarkDrawdown63Percent: 0, benchmarkKind52w: "SPY", stabilisedHigherLow: true }) });
     expect(one(s).reasons.join(" ")).toContain("SPY comparison");
     const unknown = one({ ...s, technicals: { ...s.technicals!, benchmarkDrawdown52wPercent: null, benchmarkKind52w: null } });
     expect(unknown.action).toBe("WATCH");
     expect(unknown.ruleHits.find((hit) => hit.id === "drawdown-relative")?.unknown).toBe(true);
   });
   it("needs fresh positive facts, known non-declining revenue and two confirmed key fields", () => {
-    const base = sym("QUALITY", { score: { total: 5, state: "Ignore" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, benchmarkDrawdown52wPercent: 10, stabilisedHigherLow: true }) });
+    const base = sym("QUALITY", { score: { total: 15, state: "Watch" }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 20, benchmarkDrawdown52wPercent: 10, stabilisedHigherLow: true }) });
     expect(one(base).action).toBe("ADD");
     expect(one({ ...base, held: { valueEur: 100 } }).action).toBe("ADD");
     expect(one({ ...base, fields: { ...base.fields, revenueDeclining: f(null) } }).action).toBe("WATCH");
@@ -143,12 +239,13 @@ describe("actions from data only, no portfolio", () => {
     expect(one({ ...base, fields: { ...base.fields, epsBeat: f(true, { carriedFrom: "2026-09-01" }), guidanceRaised: f(true, { carriedFrom: "2026-09-01" }), revenueAccelerating: f(null) } }).action).toBe("WATCH");
     expect(one({ ...base, fields: { ...base.fields, guidanceCut: f(null), earningsMissAndGuidanceCut: f(null) } }).action).toBe("ADD");
   });
-  it("counts stable positive growth within five points and accepts an exact relative boundary", () => {
-    const base = sym("QUALITY", { score: { total: 5, state: "Ignore" }, revenueGrowthCurrent: 25, revenueGrowthPrior: 30, fields: { ...sym("QUALITY").fields, revenueAccelerating: f(false), guidanceRaised: f(null) }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 16.51, belowHigh63Percent: 15, benchmarkDrawdown63Percent: 5, stabilisedHigherLow: true }) });
+  it("requires strong Data with stable growth and accepts an exact relative boundary", () => {
+    const base = sym("QUALITY", { score: { total: 15, state: "Watch" }, revenueGrowthCurrent: 25, revenueGrowthPrior: 30, fields: { ...sym("QUALITY").fields, revenueAccelerating: f(false), guidanceRaised: f(null), insiderOrInstitutionalBuying: f(true) }, technicals: tech({ regime: "downtrend", belowHigh52wPercent: 16.51, belowHigh63Percent: 15, benchmarkDrawdown63Percent: 5, stabilisedHigherLow: true }) });
     expect(one(base).action).toBe("ADD");
-    expect(one({ ...base, revenueGrowthCurrent: 24.99 }).action).toBe("WATCH");
+    expect(one({ ...base, revenueGrowthCurrent: 24.99 }).action).toBe("ADD");
     expect(one({ ...base, revenueGrowthCurrent: 1, revenueGrowthPrior: -1 }).action).toBe("ADD");
-    expect(one({ ...base, revenueGrowthCurrent: 0, revenueGrowthPrior: 1 }).action).toBe("WATCH");
+    expect(one({ ...base, revenueGrowthCurrent: 0, revenueGrowthPrior: 1 }).action).toBe("ADD")
+    expect(one(sym("WEAK", { ...base, fields: { ...base.fields, insiderOrInstitutionalBuying: f(false) }, ruleHits: undefined })).action).toBe("WATCH");;
     const edge = one({ ...base, technicals: { ...base.technicals!, belowHigh63Percent: 16.51, benchmarkDrawdown63Percent: 6.51 } });
     expect(edge.action).toBe("ADD");
   });
@@ -184,49 +281,20 @@ describe("actions from data only, no portfolio", () => {
   });
   it("ADD with tier ADD_THIRD on a good entry without conviction", () => {
     expect(one(sym("A", { fields: noExec, score: { total: 18, state: "Setup met (>=18)" } }))).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
-    expect(one(sym("A", { fields: { ...sym("A").fields, epsBeat: f(null), guidanceRaised: f(null) } }))).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
+    expect(one(sym("A", { fields: { ...sym("A").fields, epsBeat: f(null), guidanceRaised: f(null) } }))).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
   });
   it("START_POSITION on an average entry, with the tier by strength", () => {
     expect(one(sym("S", { technicals: flatEntry }))).toMatchObject({ action: "START_POSITION", sizeTier: "FULL" });
-    const noExecution = { ...sym("S").fields, epsBeat: f(null), guidanceRaised: f(null), insiderOrInstitutionalBuying: f(true) };
+    const noExecution = { ...sym("S").fields, epsBeat: f(false), guidanceRaised: f(false), insiderOrInstitutionalBuying: f(true) };
     expect(one(sym("S", { technicals: flatEntry, fields: noExecution }))).toMatchObject({ action: "START_POSITION", sizeTier: "STANDARD" });
     expect(one(sym("S", { technicals: flatEntry, fields: starterFields, score: { total: 18, state: "Setup met (>=18)" } }))).toMatchObject({ action: "START_POSITION", sizeTier: "STARTER" });
   });
-  it("relative thresholds (EN45): shares of the evidenced points and a 20-point guard for a start", () => {
-    expect(SIGNAL_RULES.minEvidencedPoints).toBe(20);
-    const at = (total: number, evidencedMax: number, over: Partial<SignalSymbolInput> = {}) => one(sym("R", { score: { total, state: "x", evidencedMax }, ...over }));
-    // 15 of 20 is 75%, at least 18 of 25: a start on an average entry.
-    expect(at(15, 20, { technicals: flatEntry })).toMatchObject({ action: "START_POSITION", sizeTier: "FULL" });
-    // 14 of 20 is 70%: an add (at least 15 of 25), not a start.
-    expect(at(14, 20, { technicals: flatEntry }).reasons.join()).toMatch(/Score 14 of 20 evidenced points is below the start share of 18 of 25; an add needs a strong entry or pullback\.$/);
-    expect(at(14, 20)).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
-    // 11 of 20 is 55%: below the add share.
-    expect(at(11, 20)).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
-    expect(at(11, 20).reasons.join()).toMatch(/Score 11 of 20 evidenced points is below the add share of 15 of 25\.$/);
-    // 19 evidenced points: under the guard, so no start and no conviction, an add still possible.
-    expect(at(18, 19, { technicals: flatEntry })).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
-    expect(at(18, 19, { technicals: flatEntry }).reasons.join()).toMatch(/Only 19 of 25 points have data, under the 20 needed to start/);
-    expect(at(18, 19)).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
-    // evidencedMax 25 or absent behaves as before.
-    expect(decision(at(17, 25, { technicals: flatEntry }))).toEqual(decision(one(sym("R", { score: { total: 17, state: "x" }, technicals: flatEntry }))));
-  });
-  it("score boundary: START needs 18, ADD needs 15 (Guide s6, s8), below 15 is WATCH", () => {
-    expect(SIGNAL_RULES.minScoreForBuy).toBe(18);
-    expect(SIGNAL_RULES.minScoreForAdd).toBe(15);
-    const at = (total: number, over: Partial<SignalSymbolInput> = {}) => one(sym("B", { score: { total, state: "x" }, ...over }));
-    expect(at(14)).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
-    expect(at(14, { technicals: flatEntry })).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
-    expect(at(14).reasons.join()).toMatch(/Score 14 is below the add threshold of 15\.$/);
-    for (const total of [15, 17]) {
-      expect(at(total, { technicals: flatEntry })).toMatchObject({ action: "WATCH", sizeTier: "NONE" });
-      expect(at(total, { technicals: flatEntry }).reasons.join()).toMatch(new RegExp(`Score ${total} is below the start threshold of 18; an add needs a strong entry or pullback`));
-      expect(at(total)).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
+  it("keeps the legacy total and evidenced maximum out of new entry eligibility", () => {
+    for (const total of [7, 14, 15, 17, 18]) {
+      for (const evidencedMax of [19, 20, 25]) {
+        expect(one(sym("R", { score: { total, evidencedMax, state: "Watch" }, technicals: flatEntry }))).toMatchObject({ action: "START_POSITION", sizeTier: "FULL" });
+      }
     }
-    expect(at(18, { technicals: flatEntry })).toMatchObject({ action: "START_POSITION" });
-    expect(at(18, { fields: { ...sym("B").fields, epsBeat: f(null), guidanceRaised: f(null) } })).toMatchObject({ action: "ADD", sizeTier: "ADD_THIRD" });
-    expect(at(18)).toMatchObject({ action: "HIGH_CONVICTION_ADD" });
-    expect(at(14, { held: { valueEur: 100 } })).toMatchObject({ action: "HOLD", sizeTier: "NONE" });
-    expect(at(16, { technicals: flatEntry, held: { valueEur: 100 } })).toMatchObject({ action: "HOLD", sizeTier: "NONE" });
   });
   it("unconfirmed or carried data keeps a start to a starter", () => {
     const carried = sym("S", { technicals: flatEntry, fields: { ...sym("S").fields, revenueAccelerating: f(true, { carriedFrom: "2026-09-20" }) } });

@@ -32,13 +32,14 @@ function fakePool(table: Row[], scans: { symbol: string; run_id: string; runner:
     if (sql.includes("FROM daily_bars")) return { rows: fixtureBars("AMD").map((b) => ({ bar_date: b.date, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume })) };
     if (sql.includes("FROM instruments")) return { rows: [{ ...instruments[0], ticker: "AMD" }] };
     if (sql.includes("FROM consensus_findings")) {
-      const asOf = params.at(-1) as string | null;
+      const asOf = (sql.includes("value IS NOT NULL") ? params[2] : params.at(-1)) as string | null;
       const macroOnly = sql.includes("field IN ('sectorRotationIntoGrowth','dataTailwind')");
       const lt = sql.includes("as_of < $1");
       const latest = new Map<string, Row>();
       for (const r of [...table].sort((a, b) => b.as_of.localeCompare(a.as_of))) {
         const symbolMatch = lt || r.symbol === params[0];
         const dateOk = lt ? r.as_of < (params[0] as string) : asOf === null || r.as_of <= asOf;
+        if (sql.includes("value IS NOT NULL") && (r.value === null || !r.verified || !(params[1] as string[]).includes(r.field))) continue;
         const fieldOk = !macroOnly || ["sectorRotationIntoGrowth", "dataTailwind"].includes(r.field);
         const key = lt ? `${r.symbol}:${r.field}` : r.field;
         if (symbolMatch && dateOk && fieldOk && !latest.has(key)) latest.set(key, r);
@@ -126,6 +127,14 @@ describe("daily carry-forward", () => {
     const { provider: p } = provider(table, "2026-10-05", true);
     await p.fundamentals("AMD");
     expect(p.provenance.get("AMD")!.carriedFrom).not.toHaveProperty("epsBeat");
+  });
+  it("retains dated positive and negative facts after null scans without scoring them", async () => {
+    const table = [base("guidanceRaised", { as_of: "2026-07-15", evidence_refs: [{ url: "https://sec.gov/old", publishedAt: "2026-07-15" }] }), base("guidanceCut", { as_of: "2026-07-15" }), base("epsBeat", { as_of: "2026-07-15", value: false }), ...["guidanceRaised", "guidanceCut", "epsBeat"].map((field) => base(field, { as_of: "2026-12-03", value: null, verified: false }))];
+    const saved = JSON.stringify(table);
+    const { provider: p } = provider(table, "2026-12-03", true);
+    expect(await p.fundamentals("AMD")).toMatchObject({ guidanceRaised: null, epsBeat: null, earningsMissAndGuidanceCut: null });
+    expect(p.provenance.get("AMD")).toMatchObject({ expiredFields: ["epsBeat", "guidanceCut", "guidanceRaised"], lastKnown: { guidanceRaised: { value: true, basisDate: "2026-07-15", verifiedAt: "2026-07-15" }, guidanceCut: { value: true }, epsBeat: { value: false } } });
+    expect(JSON.stringify(table)).toBe(saved);
   });
   it("flag on reads CARRY_FORWARD from the environment by default", async () => {
     const { pool } = fakePool(history());

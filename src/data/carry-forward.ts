@@ -31,9 +31,9 @@ export function basisDate(row: Pick<ConsensusRow, "as_of" | "carried_from" | "va
 
 /** Fresh: scanned on the requested date. Otherwise carried while inside the field's window (same windows as evidence), then expired. */
 export function carryState(row: ConsensusRow, asOf: string): CarryState {
-  if (!row.carried_from && row.as_of.slice(0, 10) === asOf) return { state: "fresh" };
   const windowDays = freshnessDays[row.field] ?? 30;
   const carriedFrom = originOf(row);
+  if (ageDays(basisDate(row), asOf) <= windowDays && !row.carried_from && row.as_of.slice(0, 10) === asOf) return { state: "fresh" };
   return ageDays(basisDate(row), asOf) > windowDays ? { state: "expired", carriedFrom, windowDays } : { state: "carried", carriedFrom, windowDays };
 }
 

@@ -33,7 +33,7 @@ Verified on official pages on 2026-10-05 unless marked unverified.
 | Twelve Data free plan | Prices (already fed) | 8 credits per minute, 800 per day, **internal testing and evaluation only, not for display to users**. `earnings` needs Grow plan, `earnings_estimate` needs Ultra. Neither is on the free plan. |
 | EPS consensus (estimate) | `epsBeat` | **No free verified source.** Actual EPS can come from the 8-K exhibit or XBRL. Until a source exists, `epsBeat` stays unknown unless an agent cites a page. |
 
-Foreign private issuers (for example ASML, SE, MELI) file 20-F and 6-K, not 10-Q, 8-K or Form 4. The collector must store what exists and leave the unsupported facts unknown. It must not guess.
+Foreign-filer metadata reflects the forms in the collected filing window. When the window contains 20-F or 6-K but no domestic forms, the collector records the SEC route limitations. If no Form 4 is found in that window, insider activity is unknown from this source. A window without Form 4 does not establish that an issuer never files it; mixed foreign-form and Form 4 collections retain their insider data. The collector stores what exists and leaves unsupported facts unknown.
 
 ## Storage
 

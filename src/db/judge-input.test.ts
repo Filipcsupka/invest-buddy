@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildJudgeInput, collectEvidence, MAX_EVIDENCE_PER_SYMBOL, pickSymbols, shapeSymbol, signalsFor } from "./judge-input";
+import { buildJudgeInput, collectEvidence, MAX_EVIDENCE_PER_SYMBOL, pickSymbols, shapeSymbol, signalInputFor, signalsFor } from "./judge-input";
 import { baselineSchema } from "./portfolio-baseline";
 import { sampleBaseline } from "../ideas/fixtures";
 import { SIGNAL_RULES } from "../engine/signals";
@@ -12,6 +12,13 @@ const c = (field: string, over: object = {}) => ({ symbol: "X", field, value: tr
 afterEach(() => vi.unstubAllEnvs());
 
 describe("judge input", () => {
+  it("preserves missing evidence through the score to signal handoff", () => {
+    const ruleHits = [{ id: "revenue-acceleration", points: 4, matched: true }, { id: "earnings", points: 3, matched: false, unknown: true }];
+    const shaped = shapeSymbol(row("X", "Watch", 4, { evidencedMax: 19, ruleHits }), [], null, 0, null);
+    expect(signalInputFor(shaped).score.evidencedMax).toBe(19);
+    const legacy = shapeSymbol(row("X", "Watch", 4, { ruleHits }), [], null, 0, null);
+    expect(signalInputFor(legacy).score.evidencedMax).toBe(4);
+  });
   it("sends held names, names with an earlier idea and Setup or Watch names only", () => {
     const rows = [row("A", "Setup met (>=18)", 19), row("B", "Ignore", 5), row("C", "Wait", 13), row("D", "Watch", 16), row("E", "Ignore", 4), row("F", "Criteria broken", 0)];
     expect(pickSymbols(rows, new Set(["E"]), new Set(["F"])).map((r) => r.ticker)).toEqual(["E", "A", "D", "F"]);
@@ -30,7 +37,7 @@ describe("judge input", () => {
     expect(s.expiredFields).toEqual(["epsBeat"]);
     expect(s.held).toEqual({ valueEur: 300, weightPercent: 25 });
     expect(s.technicals).toBeNull();
-    expect(s.evidence.map((e) => e.url)).toEqual(["https://sec.gov/epsBeat", "https://sec.gov/guidanceRaised"]);
+    expect(s.evidence.map((e) => e.url)).toEqual(["https://sec.gov/guidanceRaised"]);
     expect(s.matchedRules).toEqual(["above_ma"]);
   });
   it("builds the input from the database rows", async () => {
@@ -64,6 +71,35 @@ describe("judge input", () => {
     const sig = input.signals.find((x) => x.symbol === "NVDA")!;
     expect(sig.action).toBe("WATCH");
     expect(sig.signature).toMatch(/^WATCH\|/);
+  });
+  it.each(["null", "disputed", "unverified"])("uses newer %s consensus over a stored positive audit at the build boundary", async (replacement) => {
+    const ruleHits = [["revenue-acceleration", 4], ["earnings", 3], ["catalyst", 2], ["accumulation", 1], ["rotation", 2], ["macro-data", 3]].map(([id, points]) => ({ id, points, matched: true }));
+    const stored = row("X", "Watch", 15, { ruleHits, asOf: "2026-12-02" });
+    const saved = JSON.stringify(stored);
+    const latest = [c("revenueAccelerating"), c("revenueDeclining", { value: false }), c("guidanceCut", { value: false }), ...["epsBeat", "guidanceRaised", "productCatalyst", "insiderOrInstitutionalBuying"].map((field) => c(field, { as_of: "2026-12-03", evidence_refs: [], value: replacement === "null" ? null : true, agreement: replacement === "disputed" ? "disputed" : "agree", verified: replacement !== "unverified" })), c("dataTailwind", { as_of: "2026-07-15" }), c("sectorRotationIntoGrowth", { as_of: "2026-07-15" })];
+    const pool = { query: async (sql: string) => {
+      if (sql.includes("FROM score_results")) return { rows: [stored] };
+      if (sql.includes("FROM consensus_findings")) return { rows: latest };
+      return { rows: [] };
+    } };
+    vi.stubEnv("CARRY_FORWARD", "on");
+    const input = await buildJudgeInput(pool as never, "2026-12-03");
+    expect(input.signals[0]).toMatchObject({ action: "WATCH", scores: { data: { earned: 4, evidenced: 4, coverage: 40 }, macro: { earned: 0, evidenced: 0, coverage: 0 } } });
+    expect(input.symbols[0].expiredFields).toEqual(["dataTailwind", "sectorRotationIntoGrowth"]);
+    expect(JSON.stringify(stored)).toBe(saved);
+  });
+  it.each([1.249, 1.25, 1.251])("uses measured volume at the judge boundary rather than a rounded audit ratio (%s)", async (ratio) => {
+    const ruleHits = [{ id: "revenue-acceleration", points: 4, matched: true }, { id: "accumulation", points: 1, matched: true, detail: "up/down volume 1.25; insider buying: true" }];
+    const prices = Array.from({ length: 51 }, (_, index) => ({ ticker: "X", bar_date: new Date(Date.UTC(2026, 9, 1) + index * 86400000).toISOString().slice(0, 10), open: "100", high: "102", low: "99", close: index % 2 ? "101" : "100", volume: String(index % 2 ? ratio * 100 : 100) }));
+    const pool = { query: async (sql: string) => {
+      if (sql.includes("FROM score_results")) return { rows: [row("X", "Watch", 5, { ruleHits })] };
+      if (sql.includes("FROM consensus_findings")) return { rows: [c("revenueAccelerating"), c("revenueDeclining", { value: false }), c("insiderOrInstitutionalBuying", { value: null })] };
+      if (sql.includes("FROM daily_bars")) return { rows: prices };
+      return { rows: [] };
+    } };
+    const input = await buildJudgeInput(pool as never, "2026-12-03");
+    expect(input.symbols[0].accumulationVolume).toBe(ratio >= 1.25);
+    expect(input.signals[0].scores?.data).toMatchObject({ earned: ratio >= 1.25 ? 5 : 4, evidenced: ratio >= 1.25 ? 5 : 4 });
   });
   it.each(["Unknown", "", "   ", null])("falls back to SPY for sector %s in requested-only mode", async (sector) => {
     const calls: { sql: string; args: unknown[] }[] = [];
@@ -169,9 +205,10 @@ describe("judge input", () => {
     expect(signalsFor([...rows].reverse(), p)).toEqual(signalsFor(rows, p));
   });
   it("changes the signature on the first qualifying drawdown even at the same ADD tier", () => {
-    const facts = [c("revenueDeclining", { value: false }), c("revenueAccelerating"), c("epsBeat"), c("guidanceRaised")];
+    const facts = [c("revenueDeclining", { value: false }), c("revenueAccelerating"), c("epsBeat"), c("guidanceRaised"), c("productCatalyst", { value: false })];
     const technicals = { date: "2026-10-05", regime: "downtrend", belowHigh52wPercent: 20, belowHigh63Percent: 14, benchmarkDrawdown52wPercent: 10, benchmarkKind52w: "sector", stabilisedHigherLow: true, vsMa20Percent: -1 } as never;
-    const symbol = shapeSymbol(row("X", "Watch", 16), facts, null, 0, technicals);
+    const ruleHits = [["revenue-acceleration", 4], ["earnings", 3], ["catalyst", 2], ["accumulation", 1]].map(([id, points]) => ({ id, points, matched: id === "revenue-acceleration" || id === "earnings" }));
+    const symbol = shapeSymbol(row("X", "Watch", 16, { ruleHits }), facts, null, 0, technicals);
     const signal = signalsFor([symbol], null)[0];
     expect(signal.action).toBe("ADD");
     expect(signal.signature).toMatch(/\|drawdown$/);

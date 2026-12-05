@@ -1,5 +1,6 @@
+import { DualScores } from "./dual-scores";
 import Link from "next/link";
-import { fill, getMessages, type Locale } from "@/i18n";
+import { getMessages, type Locale } from "@/i18n";
 import { StatusCell } from "./status-slider";
 import type { ScreenRow } from "./view-model";
 import { InstrumentIdentityLine } from "./instrument-identity";
@@ -52,7 +53,7 @@ export function ScreenTable({ locale, rows, columns, caption, disclaimerId, labe
                 <InstrumentIdentityLine identity={row.identity} locale={locale} compact />
               </th>
               {has("sector") ? <td className="col-sector muted">{row.sector}</td> : null}
-              {has("score") ? <td className="col-score num" aria-describedby={disclaimerId}>{row.percent === null ? <span className="muted">{m.common.noScore}</span> : <>{row.percentLabel}<span className="small muted"> {row.bonusLabel}</span><span className="small muted">{` · ${fill(m.status.coreData, { known: row.pointsKnown, total: row.coreTotal })}`}</span></>}</td> : null}
+              {has("score") ? <td className="col-score num" aria-describedby={disclaimerId}>{row.scores ? <DualScores locale={locale} scores={row.scores} drawdown={row.drawdownEntry} compact /> : <span className="muted">{m.common.noScore}</span>}</td> : null}
               {has("state") ? (
                 <td>
                   <StatusCell state={row.state} position={row.position} label={row.stateLabel} ariaLabel={row.statusAria} pullbackLabel={row.pullbackLabel} describedBy={disclaimerId} />

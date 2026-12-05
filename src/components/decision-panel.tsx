@@ -1,6 +1,7 @@
+import { dualWords } from "@/i18n/dual-score";
 import type { TickerDecision, DecisionCheck } from "@/engine/ticker-decision";
 import { decisionSentence, decisionWords, checkLabel, pathLabel, verdictLabel } from "@/i18n/ticker-decision";
-import { formatScorePercent, type Locale } from "@/i18n";
+import { type Locale } from "@/i18n";
 import { flags } from "@/config/flags";
 
 export function DecisionPanel({ locale, decision, drawdownRows }: { locale: Locale; decision: TickerDecision; drawdownRows?: { id: string; name: string; value: string; word: string }[] }) {
@@ -24,7 +25,6 @@ export function DecisionPanel({ locale, decision, drawdownRows }: { locale: Loca
     {decision.held && (decision.verdict === "hold" || decision.verdict === "thesis-broken") ? <div data-held-status=""><h3>{w.held}</h3><p>{w.trendBreak}: {checkLabel(locale, decision.reason === "trend-break" ? "met" : decision.trend.checks.find((check) => check.id === "trend")?.state === "met" ? "not-met" : "no-data")}. {w.damageLabel}: {checkLabel(locale, decision.verdict === "thesis-broken" ? "met" : "not-met")}.</p></div> : null}
     {path("trend", decision.trend.checks)}
     {path("drawdown", decision.drawdown.checks)}
-    {decision.score.percent !== null ? <p>{w.core}: {formatScorePercent(locale, decision.score.percent)} ({decision.score.earned}/{decision.score.evidencedMax} {w.points}). {w.coreMet}: {decision.coreMet}/{decision.score.coreTotal}. {w.data}: {decision.score.coreKnown}/{decision.score.coreTotal}, {decision.score.evidencedMax}/23 {w.points}.</p> : null}
-    <p>{w.bonus}</p>
+    <p className="small muted">{dualWords(locale).provenance}</p>
   </section>;
 }

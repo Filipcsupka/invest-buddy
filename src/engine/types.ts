@@ -1,3 +1,5 @@
+import type { SourceItem } from "../data/sources";
+
 export interface OHLCV { date: string; open: number; high: number; low: number; close: number; volume: number }
 export interface Fundamentals {
   revenueGrowthCurrent: number | null;
@@ -51,4 +53,5 @@ export interface ScoreResult {
   /** Only with CARRY_FORWARD=on: field to the scan date its value was carried from, and fields that expired to unknown. */
   carriedFrom?: Record<string, string>;
   expiredFields?: string[];
+  lastKnown?: Record<string, { value: boolean; verifiedAt: string; basisDate: string; sources: SourceItem[] }>;
 }
