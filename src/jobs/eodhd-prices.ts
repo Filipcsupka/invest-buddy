@@ -125,25 +125,33 @@ export async function runEodhdPrices(client: EodhdPricesClient, repository: Pric
         for (const symbol of group) await single(symbol);
         continue;
       }
+      let rows: BulkLastDayBar[];
+      let splitRows: BulkSplit[];
+      let byCode: Map<string, BulkLastDayBar>;
       try {
-        const rows = await client.eodBulkLastDay(exchange, { filter: "extended" });
+        rows = await client.eodBulkLastDay(exchange, { filter: "extended" });
         if (!Array.isArray(rows) || rows.length === 0) throw new Error(`empty EODHD bulk response for ${exchange}`);
-        const splitRows = await client.eodBulkLastDay(exchange, { type: "splits", date: rows[0].date });
+        splitRows = await client.eodBulkLastDay(exchange, { type: "splits", date: rows[0].date });
         if (!Array.isArray(splitRows)) throw new Error(`invalid EODHD bulk splits response for ${exchange}`);
-        const byCode = new Map<string, BulkLastDayBar>();
+        byCode = new Map<string, BulkLastDayBar>();
         for (const row of rows) {
           if (byCode.has(row.code)) throw new Error(`duplicate EODHD bulk code ${row.code}`);
           byCode.set(row.code, row);
         }
-        const missing: PriceSymbol[] = [];
-        for (const symbol of group) {
-          const row = byCode.get(symbol.code);
-          if (!row) missing.push(symbol);
-          else await save(symbol, [row], splitRows.filter((split) => split.code === symbol.code && split.exchange === exchange && split.date === row.date));
-        }
-        // The bulk file can omit a listed symbol; its own EOD and splits requests (2 calls) fill the gap.
-        for (const symbol of missing) await single(symbol);
-      } catch (error) { if (fatal(error)) throw error; for (const symbol of group) failures.push({ ticker: symbol.ticker, reason: error instanceof Error ? error.message : "bulk request failed" }); }
+      } catch (error) {
+        if (fatal(error)) throw error;
+        process.stderr.write(`WARN ${exchange}: bulk fallback to individual EOD and splits: ${error instanceof Error ? error.message : "bulk request failed"}\n`);
+        for (const symbol of group) await single(symbol);
+        continue;
+      }
+      const missing: PriceSymbol[] = [];
+      for (const symbol of group) {
+        const row = byCode.get(symbol.code);
+        if (!row) missing.push(symbol);
+        else await save(symbol, [row], splitRows.filter((split) => split.code === symbol.code && split.exchange === exchange && split.date === row.date));
+      }
+      // The bulk file can omit a listed symbol; its own EOD and splits requests (2 calls) fill the gap.
+      for (const symbol of missing) await single(symbol);
     }
   } else {
     for (const symbol of symbols) {

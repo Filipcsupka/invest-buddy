@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import bulkFixture from "../data-providers/eodhd/fixtures/bulk-eod.json";
@@ -89,6 +89,78 @@ describe("EODHD prices", () => {
     expect(single).toEqual(["T7.US"]);
     expect(result).toMatchObject({ requested: 100, succeeded: 100, failed: 0 });
     expect(repo.bars.get("T7")?.get(row.date)?.close).toBe(row.close);
+  });
+
+  it("fetches every symbol individually after bulk HTTP 500", async () => {
+    const tracked = Array.from({ length: 100 }, (_, i): PriceSymbol => ({ ticker: `T${i}`, vendorSymbol: `T${i}.US`, exchange: "US", code: `T${i}`, currency: "USD" }));
+    const row = bulkFixture[0] as EodBar;
+    const requested: string[] = [];
+    const callCosts = costs();
+    const warning = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const client = { eod: async (symbol: string) => { requested.push(`eod:${symbol}`); callCosts.eod++; return [row]; },
+        splits: async (symbol: string) => { requested.push(`splits:${symbol}`); callCosts.splits++; return [] as Split[]; },
+        eodBulkLastDay: async () => { callCosts["eod-bulk-last-day"] += 100; throw new EodhdHttpError(500, "eod-bulk-last-day"); },
+        getCallCosts: () => callCosts };
+      const repo = new MemoryPriceRepository();
+      const result = await runEodhdPrices(client, repo, tracked, { mode: "daily" });
+      expect(requested).toEqual(tracked.flatMap((symbol) => [`eod:${symbol.vendorSymbol}`, `splits:${symbol.vendorSymbol}`]));
+      expect(result).toMatchObject({ requested: 100, succeeded: 100, failed: 0, barsWritten: 100, callCost: 300 });
+      expect(repo.bars.size).toBe(100);
+      expect(warning).toHaveBeenCalledExactlyOnceWith("WARN US: bulk fallback to individual EOD and splits: EODHD eod-bulk-last-day: HTTP 500\n");
+    } finally { warning.mockRestore(); }
+  });
+
+  it("records only the failed symbol when an individual fallback request fails", async () => {
+    const tracked = Array.from({ length: 100 }, (_, i): PriceSymbol => ({ ticker: `T${i}`, vendorSymbol: `T${i}.US`, exchange: "US", code: `T${i}`, currency: "USD" }));
+    const row = bulkFixture[0] as EodBar;
+    const callCosts = costs();
+    const client = { eod: async () => { callCosts.eod++; return [row]; }, splits: async (symbol: string) => {
+      callCosts.splits++;
+      if (symbol === "T7.US") throw new Error("split unavailable");
+      return [] as Split[];
+    }, eodBulkLastDay: async () => { callCosts["eod-bulk-last-day"] += 100; throw new EodhdHttpError(500, "eod-bulk-last-day"); }, getCallCosts: () => callCosts };
+    const repo = new MemoryPriceRepository();
+    const warning = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const result = await runEodhdPrices(client, repo, tracked, { mode: "daily" });
+      expect(result).toMatchObject({ requested: 100, succeeded: 99, failed: 1, barsWritten: 99, callCost: 300 });
+      expect(result.failures).toEqual([{ ticker: "T7", reason: "split unavailable" }]);
+      expect(repo.bars.has("T7")).toBe(false);
+      expect(repo.bars.size).toBe(99);
+    } finally { warning.mockRestore(); }
+  });
+
+  it("falls back when bulk splits fails and when bulk EOD is empty", async () => {
+    const tracked = Array.from({ length: 100 }, (_, i): PriceSymbol => ({ ticker: `T${i}`, vendorSymbol: `T${i}.US`, exchange: "US", code: `T${i}`, currency: "USD" }));
+    const row = bulkFixture[0] as BulkLastDayBar;
+    for (const [bulkRows, bulkCalls, message] of [
+      [tracked.map((symbol) => ({ ...row, code: symbol.code })), 2, "EODHD eod-bulk-last-day: HTTP 500"],
+      [[], 1, "empty EODHD bulk response for US"],
+    ] as const) {
+      const requested: string[] = [];
+      const callCosts = costs();
+      const client = { eod: async (symbol: string) => { requested.push(symbol); callCosts.eod++; return [row as EodBar]; }, splits: async () => { callCosts.splits++; return [] as Split[]; },
+        eodBulkLastDay: async (_exchange: string, options: { type?: string }) => {
+          callCosts["eod-bulk-last-day"] += 100;
+          if (options.type === "splits") throw new EodhdHttpError(500, "eod-bulk-last-day");
+          return bulkRows;
+        }, getCallCosts: () => callCosts };
+      const warning = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+      try {
+        const result = await runEodhdPrices(client as never, new MemoryPriceRepository(), tracked, { mode: "daily" });
+        expect(requested).toEqual(tracked.map((symbol) => symbol.vendorSymbol));
+        expect(result).toMatchObject({ requested: 100, succeeded: 100, failed: 0, callCost: bulkCalls * 100 + 200 });
+        expect(warning).toHaveBeenCalledExactlyOnceWith(`WARN US: bulk fallback to individual EOD and splits: ${message}\n`);
+      } finally { warning.mockRestore(); }
+    }
+  });
+
+  it("stops on a fatal bulk error without individual requests", async () => {
+    const tracked = Array.from({ length: 100 }, (_, i): PriceSymbol => ({ ticker: `T${i}`, vendorSymbol: `T${i}.US`, exchange: "US", code: `T${i}`, currency: "USD" }));
+    const client = { eod: async () => { throw new Error("individual EOD should not be called"); }, splits: async () => [] as Split[],
+      eodBulkLastDay: async () => { throw new EodhdHttpError(403, "eod-bulk-last-day"); }, getCallCosts: () => costs(0, 0, 100) };
+    await expect(runEodhdPrices(client, new MemoryPriceRepository(), tracked, { mode: "daily" })).rejects.toMatchObject({ status: 403 });
   });
 
   it("backfills history and refuses a shorter replacement", async () => {
