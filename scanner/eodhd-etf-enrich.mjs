@@ -125,13 +125,12 @@ export async function enrichEodhd(items, { apiKey, request = fetch, dryRun = fal
       log(`WARN ${symbol}: ${error.message}`);
     }
   }
-  const results = mapped.filter(({ row, symbol }) => {
-    if (symbol && !failedSymbols.has(symbol)) return true;
-    failedSymbols.add(symbol ?? row.listingKey);
-    if (!symbol) log(`WARN ${row.listingKey}: no EODHD vendor symbol`);
-    return false;
-  }).flatMap(({ row, symbol }) => {
+  const results = mapped.filter(({ symbol }) => !symbol || !failedSymbols.has(symbol)).flatMap(({ row, symbol }) => {
     try {
+      if (!symbol) {
+        log(`etf-enrich ${row.listingKey}: no EODHD vendor symbol; marked incomplete`);
+        return [mapFundamentals(row, null, undefined)];
+      }
       const returned = text(cache.get(symbol)?.ETF_Data?.ISIN) ?? text(cache.get(symbol)?.General?.ISIN);
       const type = text(cache.get(symbol)?.General?.Type);
       if (row.isin && returned && row.isin !== returned) {

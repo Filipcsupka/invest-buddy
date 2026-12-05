@@ -71,6 +71,17 @@ test("one invalid vendor identity does not discard valid rows", async () => {
   assert.deepEqual(validateBatch({ items: result.items }, rows), []);
 });
 
+test("a listing without a vendor symbol maps to an incomplete ingest row", async () => {
+  const row = { listingKey: "IE000J5KZO06", isin: "IE000J5KZO06", symbol: "NICO", exchange: "XETR", ucitsHint: true };
+  const logs = [];
+  const result = await enrichEodhd([row], { apiKey: "fixture", request: async () => { throw new Error("unexpected vendor request"); }, log: (message) => logs.push(message) });
+  assert.equal(result.calls, 0);
+  assert.deepEqual(result.failedSymbols, []);
+  assert.deepEqual(result.items.map((item) => [item.listingKey, item.sourceUrl, item.source, item.issuer, item.ucitsHint]), [[row.listingKey, null, "eodhd", null, true]]);
+  assert.deepEqual(validateBatch({ items: result.items }, [row]), []);
+  assert.deepEqual(logs, [`etf-enrich ${row.listingKey}: no EODHD vendor symbol; marked incomplete`]);
+});
+
 test("ambiguous or conflicting TER units remain incomplete", () => {
   const ambiguous = mapFundamentals(us, "VTI.US", { ...fixture, ETF_Data: { ...fixture.ETF_Data, NetExpenseRatio: "0.025" } });
   assert.equal(ambiguous.terPct, null);
