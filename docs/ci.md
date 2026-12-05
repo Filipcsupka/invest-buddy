@@ -10,7 +10,7 @@ GitHub Actions minutes are limited (free allowance used up, capped budget; owner
 | Pull request touching `Dockerfile`, `scanner/Dockerfile`, `package.json`, `package-lock.json` or `deploy/` | Build | the above plus `docker-build` (both images, buildx with GHA cache, no push, no scan) |
 | Pull request touching only `docs/*`, `docs/roadmap/**`, root `*.md` or `.github/ISSUE_TEMPLATE/**` | Build | `changes` and `secret-scan` run; `quality` and `e2e` are skipped and count as passed |
 | Pull request touching `package.json` or `package-lock.json` | Security | `dependency-review` (only when `GHAS_ENABLED=true`) |
-| Push to `main` | Build | `quality`, `secret-scan`, then `publish-images` (build once, push `sha-<7>` and `latest`), then `deploy-gitops` (only when `INFRA_BUMP=true`) |
+| Push to `main` | Build | `quality`, `secret-scan`, then `publish-images` (build once, push `sha-<7>` and `latest`; the web image shows its SHA in the footer and `/api/health`), then `deploy-gitops` (only when `INFRA_BUMP=true`) |
 | Nightly 03:15 UTC, manual | Security | `trivy` on the published `latest` web and scanner images, no rebuild |
 | Weekly Monday 03:23 UTC, manual | CodeQL | `analyze` (only when `GHAS_ENABLED=true`) |
 

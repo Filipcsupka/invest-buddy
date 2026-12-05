@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 FROM deps AS build
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
 COPY . .
 RUN npm run build
 RUN npm run build:jobs && test -f dist/jobs/etf-score.js && test -f dist/jobs/eodhd-market-bars.js && test -f dist/scripts/select-universe.js && test -f dist/scripts/universe-change.js \
@@ -27,6 +29,8 @@ COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/migrations ./migrations
 RUN npm pkg set 'scripts.migrate=node dist/migrate-runner.js'
+ARG APP_VERSION=dev
+ENV APP_VERSION=${APP_VERSION}
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

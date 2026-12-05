@@ -141,6 +141,7 @@ export async function Footer({ locale, data: withData = true }: { locale: Locale
           <Link href={`/${locale}/legal/disclaimer`}>{m.footer.disclaimer}</Link>
         </nav>
         <p className="disclaimer footer-disclaimer">{getLegalMessages(locale).short}</p>
+        <p className="footer-version">{process.env.APP_VERSION || "dev"}</p>
       </div>
     </footer>
   );

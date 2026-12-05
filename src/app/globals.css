@@ -841,6 +841,11 @@ td,
   border-top: 1px solid var(--rule);
   color: var(--ink-3);
 }
+.footer-version {
+  grid-column: 1;
+  color: var(--ink-3);
+  font-size: var(--t-xs);
+}
 @media (max-width: 640px) {
   .footer-inner {
     grid-template-columns: minmax(0, 1fr);
