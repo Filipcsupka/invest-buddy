@@ -21,13 +21,10 @@ import { fileURLToPath } from "node:url";
 import { extractJson, fill, getToken, lastUsTradingDay, runCli } from "./run-scan.mjs";
 import { callAgentNoTools, addUsage } from "./run-extract.mjs";
 import { canonical, usageFromEnvelope } from "./extraction-log.mjs";
-import { reserveBudget, finishBudget } from "./ai-budget.mjs";
+import { reserveBudget, finishBudget, dailyTokenCeiling, dailyTokens } from "./ai-budget.mjs";
 import { checkMonthlyBudget, expectedTokens } from "./monthly-budget.mjs";
-import { readGate, consumeGate as consumeGateRaw, gateTradingDay } from "./gate-db.mjs";
+import { readGate, consumeGate, gateTradingDay, drainGateQueue, withCapacity, assertCapacity, capacityTimeout } from "./gate-db.mjs";
 
-/** Date of the gate this run advanced, so the entry point can fetch the next page. */
-let consumedGateDate = null;
-const consumeGate = async (...args) => { await consumeGateRaw(...args); consumedGateDate = args[3]; };
 import { attachClaudeUsage, attachCliUsage, cutoffError, cutoffLine, CUTOFF_EXIT_CODE } from "./anthropic-cutoff.mjs";
 import { createUsageMonitor, earlyStopLine } from "./claude-usage.mjs";
 import { runScannerJob, stopJob } from "./job-run.mjs";
@@ -343,8 +340,8 @@ export function writeAgentFiles(dir, input, modelInput) {
 }
 async function callAgentReadOnly(o, prompt, work) {
   let out;
-  try { ({ out } = await runCli("claude", agentModeArgs(o), prompt, { timeoutMs: o.timeoutS * 1000, cwd: work })); }
-  catch (e) { throw cutoffError(e) ?? attachCliUsage(e); }
+  try { ({ out } = await runCli("claude", agentModeArgs(o), prompt, { timeoutMs: capacityTimeout(o) * 1000, cwd: work, ...(o.capacity ? { monitor: () => { assertCapacity(o); return { ok: true }; }, monitorIntervalMs: 1000 } : {}) })); }
+  catch (e) { assertCapacity(o); throw cutoffError(e) ?? attachCliUsage(e); }
   return parseAgentEnvelope(out, o.model, o.maxTurns);
 }
 
@@ -358,13 +355,29 @@ const loadInput = (o, token, asOf, gate) => (o.inputFile ? JSON.parse(readFileSy
 const checkSkip = async (o, token, params) => (await web(o.baseUrl, token, `ideas?${new URLSearchParams({ agent: o.agent, ...params })}`)).skip === true;
 const postRun = (o, token, body) => web(o.baseUrl, token, "ideas", { method: "POST", body: JSON.stringify(body) });
 
-async function main() {
-  const o = parseArgs(process.argv.slice(2));
+export function usableJudgeSymbols(input, asOf) {
+  if (input.asOf !== asOf) return new Set();
+  const first = new Date(`${asOf}T00:00:00Z`);
+  first.setUTCDate(first.getUTCDate() - 10);
+  const earliest = first.toISOString().slice(0, 10);
+  const datedBy = (value) => value == null || typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) && value.slice(0, 10) <= asOf;
+  return new Set((input.symbols ?? []).filter((symbol) => {
+    const date = symbol.score?.asOf;
+    return typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= earliest && date <= asOf && Number.isFinite(symbol.score.total)
+      && (symbol.evidence ?? []).every((evidence) => datedBy(evidence.publishedAt))
+      && (symbol.structuredFacts ?? []).every((fact) => datedBy(fact.asOf) && datedBy(fact.observedOn))
+      && datedBy(symbol.carriedFrom);
+  }).map((symbol) => symbol.symbol));
+}
+
+async function main(o = parseArgs(process.argv.slice(2)), suppliedGate = null) {
+  assertCapacity(o);
   let asOf = o.asOf || lastUsTradingDay();
   const offline = Boolean(o.inputFile) && o.dryRun && !o.gateFromDb;
   let token = o.gateFromDb ? getToken() : null;
-  const gate = o.symbolsFile ? JSON.parse(readFileSync(o.symbolsFile, "utf8")) : o.gateFromDb ? await readGate(o.baseUrl, token, "judge") : null;
+  const gate = suppliedGate ?? (o.symbolsFile ? JSON.parse(readFileSync(o.symbolsFile, "utf8")) : o.gateFromDb ? await readGate(o.baseUrl, token, "judge") : null);
   if (o.gateFromDb && !o.asOf) asOf = gateTradingDay(gate.asOf);
+  if (o.gateFromDb && asOf !== gateTradingDay(gate.asOf)) throw new Error("--as-of cannot change a database gate's market date");
   const runId = randomUUID();
   mkdirSync(OUT, { recursive: true });
   const logFile = join(OUT, `judge-${asOf}-${runId.slice(0, 8)}.log`);
@@ -381,22 +394,21 @@ async function main() {
   const page = gate ? { ...gate, symbols: gate.symbols.slice(0, o.maxSymbols) } : null;
   const input = await loadInput(o, token, asOf, page);
   if (!input.portfolio) log("no portfolio baseline: signals come from data alone; owner EUR bands stay 0");
-  const gatedSignals = (input.signals ?? []).filter((s) => !page || page.symbols.includes(s.symbol));
+  const usable = o.gateFromDb ? usableJudgeSymbols(input, asOf) : null;
+  const gatedSignals = (input.signals ?? []).filter((s) => (!page || page.symbols.includes(s.symbol)) && (!usable || usable.has(s.symbol)));
   const missingSignals = o.gateFromDb && page ? page.symbols.filter((symbol) => !gatedSignals.some((s) => s.symbol === symbol)) : [];
   for (const symbol of missingSignals) log(`WARN ${symbol}: absent from judge input`);
   if (page && missingSignals.length === page.symbols.length) {
     if (!input.signals?.length) {
       log(`judge input has no signals; ${page.symbols.length} requested symbols remain pending`);
-      process.exitCode = 1;
       return { hadHardError: true };
     }
     log(`all ${missingSignals.length} requested symbols are absent from judge input`);
-    if (!o.dryRun) await consumeGate(o.baseUrl, token, "judge", gate.asOf, gate.revision, page.symbols);
-    return;
+    return { hadHardError: true };
   }
   const news = o.force ? gatedSignals : changedSignals(gatedSignals, input.previousIdeas);
   log(`signals ${input.signals?.length ?? 0} (rules ${input.ruleConfigVersion}), changed ${news.length}${news.length ? `: ${news.map((s) => `${s.symbol} ${s.action} ${s.sizeTier}`).join(", ")}` : ""}`);
-  if (!news.length) { log("no signal changed since the last stored idea; no model call"); if (o.gateFromDb && !o.dryRun) await consumeGate(o.baseUrl, token, "judge", gate.asOf, gate.revision, page.symbols); return; }
+  if (!news.length) { log("no signal changed since the last stored idea; no model call"); if (o.gateFromDb && !o.dryRun) await consumeGate(o.baseUrl, token, "judge", gate.asOf, gate.revision, gatedSignals.map((signal) => signal.symbol)); return { skipped: gatedSignals.length, failures: missingSignals.length }; }
   const prompt = readFileSync(join(here, "prompts", "judge.md"), "utf8");
   const hash = judgeHash({ input, prompt, model: o.model, agent: o.agent, agentMode: o.agentMode });
   log(`judge input hash ${hash}; gate accessions ${JSON.stringify(gate?.accessions ?? {})}`);
@@ -428,14 +440,17 @@ async function main() {
     if (monitor) softStop = await monitor.check();
     if (softStop) break;
     try {
+      assertCapacity(o);
+      const ceiling = dailyTokenCeiling();
+      if (ceiling && await dailyTokens(o.baseUrl, token) >= ceiling) throw Object.assign(new Error("daily token ceiling reached; work remains pending"), { scannerExitCode: 5, exitCode: 5 });
       const sub = { ...modelInput, items: modelInput.items.filter((i) => pending.some((s) => s.symbol === i.signal.symbol)) };
       text = textFor(sub.items, attempt === 2 ? validationErrors : new Map());
       const expected = expectedTokens(text.length);
-      const monthly = await checkMonthlyBudget(o.baseUrl, token, expected);
+      const monthly = await checkMonthlyBudget(o.baseUrl, token, expected).catch((error) => { throw Object.assign(error, { scannerExitCode: 5, exitCode: 5 }); });
       log(`monthly tokens ${monthly.used}/${monthly.cap}; expected ${expected} for attempt ${attempt}`);
       const budgetId = token ? await reserveBudget(o.baseUrl, token, "judge", o.model) : null;
       let r, callError;
-      try { r = o.agentMode ? await callAgentReadOnly(o, text, work) : await callAgentNoTools({ agent: "claude", model: o.model, timeoutS: o.timeoutS }, text, work); }
+      try { r = o.agentMode ? await callAgentReadOnly(o, text, work) : await callAgentNoTools({ ...o, agent: "claude" }, text, work); }
       catch (e) { callError = e; throw e; }
       finally {
         if (budgetId) {
@@ -474,6 +489,7 @@ async function main() {
       if (pending.length) error = pending.map((s) => `${s.symbol}: ${merged.failed.get(s.symbol)}`).join("; ");
       for (const s of pending) skipped.set(s.symbol, merged.failed.get(s.symbol));
     } catch (e) {
+      if (e.capacityStop || e.scannerExitCode === 5) throw e;
       if (e.exitCode === CUTOFF_EXIT_CODE) { cutoff = e.cutoff; break; }
       error = e.message;
       for (const s of pending) { validationErrors.set(s.symbol, e.message); skipped.set(s.symbol, e.message); }
@@ -484,7 +500,6 @@ async function main() {
   for (const s of pending) if (!skipped.has(s.symbol)) skipped.set(s.symbol, error ?? "no result");
   for (const s of news) if (good.has(s.symbol)) skipped.delete(s.symbol);
   const result = good.size ? { ideas: news.filter((s) => good.has(s.symbol)).map((s) => good.get(s.symbol)), notes } : null;
-  const hardSkipped = [...skipped.keys()].filter((sym) => validationAttempts.get(sym) !== 2);
   for (const [sym, why] of skipped) {
     log(`SKIPPED ${sym}: ${String(why).replace(/[\r\n]+/g, " ")}`);
     if (why === "no idea in the output") log(`WARN ${sym} omitted from final model output; no idea produced after ${validationAttempts.get(sym) ?? 0} validation attempts`);
@@ -503,7 +518,6 @@ async function main() {
   }
   // Gate pages with no valid ideas still record their outcome before advancing.
   const status = result ? "ok" : "failed";
-  if (!result && o.gateFromDb) process.exitCode = 1;
   const finalResult = result ?? { ideas: [], notes: [] };
   for (const n of finalResult.notes) log(n);
   const downgraded = finalResult.ideas.filter((i) => i.downgradedFrom).length, conflicts = finalResult.ideas.filter((i) => i.conflictNote).length;
@@ -513,30 +527,19 @@ async function main() {
   log(`payload written ${file}`);
   if (o.dryRun) { log(`dry run: nothing posted, nothing recorded; ${totals}`); return; }
   try {
+    assertCapacity(o);
     const res = await postRun(o, token, { run: { ...runBase, status, ideaCount: finalResult.ideas.length, output: rawOutput, ...(skipReasons ? { error: skipReasons } : {}) }, ideas: finalResult.ideas });
     log(`POST ok: ${JSON.stringify(res)}; ${totals}`);
-    const completedSymbols = page?.symbols.filter((symbol) => !hardSkipped.includes(symbol));
-    if (o.gateFromDb && completedSymbols.length && result) await consumeGate(o.baseUrl, token, "judge", gate.asOf, gate.revision, completedSymbols);
+    const completedSymbols = page?.symbols.filter((symbol) => !skipped.has(symbol) && !missingSignals.includes(symbol));
+    if (o.gateFromDb && completedSymbols.length) await consumeGate(o.baseUrl, token, "judge", gate.asOf, gate.revision, completedSymbols);
     if (skipped.size || missingSignals.length) log(`WARN skipped ${[...skipped.keys(), ...missingSignals].join(", ")}; reasons recorded in the judge run`);
-    if (o.gateFromDb && hardSkipped.length) return { hadHardError: true };
-    if (o.gateFromDb && !result) return { hadHardError: true };
-  } catch (e) { log(`POST failed: ${e.message}; ${totals}`); stopJob(3, { failures: 1 }); }
+    if (o.gateFromDb) return { succeeded: finalResult.ideas.length, failures: skipped.size + missingSignals.length };
+  } catch (e) { if (e.capacityStop) throw e; log(`POST failed: ${e.message}; ${totals}`); stopJob(3, { failures: 1 }); }
 }
-/** With --gate-from-db one run advances pending gates in pages, oldest first, until the queue or budget stops it. */
-export async function runPendingGates(run = main, argv = process.argv.slice(2), peek = null) {
-  const drain = argv.includes("--gate-from-db") && !argv.includes("--as-of") && !argv.includes("--dry-run");
-  const next = peek ?? (async () => readGate(parseArgs(argv).baseUrl, getToken(), "judge"));
-  for (let i = 0; i < MAX_GATES_PER_RUN; i++) {
-    consumedGateDate = null;
-    const outcome = await run();
-    if (!drain || outcome?.hadHardError || process.exitCode || !consumedGateDate) return outcome;
-    // Only another gate that is still open is worth a run; a 404 or a consumed gate means the queue is empty.
-    const open = await next().catch(() => null);
-    if (!open || open.consumed || (open.asOf === consumedGateDate && open.symbols.length === 0)) return outcome;
-  }
+export async function runPendingGates(options = parseArgs(process.argv.slice(2))) {
+  return withCapacity("judge", options, (o) => o.gateFromDb && !o.asOf && !o.dryRun ? drainGateQueue("judge", o, main) : main(o));
 }
-const MAX_GATES_PER_RUN = 40;
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const options = parseArgs(process.argv.slice(2));
-  void runScannerJob("judge", options, runPendingGates);
+  void runScannerJob("judge", options, () => runPendingGates(options));
 }

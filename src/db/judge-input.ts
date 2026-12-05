@@ -2,10 +2,13 @@ import { eodhdPrivateUse } from "../data/eodhd-private-use";
 import type pg from "pg";
 import type { ScoreResult } from "../engine";
 import { computeSignals, SIGNAL_RULES, type Signal, type SignalSymbolInput } from "../engine/signals";
+import { volumeAccumulation } from "../engine/indicators";
 import { computeTechnicals, type Bar, type Technicals } from "../data/technicals";
+import { evidencedMaxOf } from "../engine/relative";
 import { DRAWDOWN_ENTRY_52W, DRAWDOWN_ENTRY_63D, STABLE_GROWTH_DIP_PP } from "../engine/drawdown-config";
 import { loadSplitActions } from "./corporate-actions";
 import { splitAdjustedBars } from "../data/split-adjust";
+import { carryForwardEnabled, carryState } from "../data/carry-forward";
 import { freshnessDays } from "../data/evidence";
 import { CITABLE_AGREEMENTS, SEC_PUBLIC_URL } from "../data/sources";
 import { eventNote, loadMacroEvents, upcomingMacroEvents } from "../data/macro-calendar";
@@ -32,10 +35,11 @@ export interface JudgeStructuredFact { source: "eodhd"; kind: "revenue" | "eps" 
 export interface JudgeSymbol {
   symbol: string; name: string; sector: string; tier: number | null;
   held: { valueEur: number; weightPercent: number } | null;
-  score: { total: number; technical: number; fundamentals: number; macro: number; state: string; pullbackInUptrend: boolean; asOf: string };
+  score: { total: number; technical: number; fundamentals: number; macro: number; state: string; evidencedMax?: number; pullbackInUptrend: boolean; asOf: string };
   invalidReasons: string[];
   macroInputs: { growthSectorRotation: boolean | null; dataTailwind: boolean | null } | null;
   ruleInputs: ScoreResult["inputs"]["fundamentals"] | null;
+  accumulationVolume?: boolean | null;
   /** Derived chart numbers only. The raw price series never leaves the database (Twelve Data free plan terms). */
   technicals: Technicals | null;
   matchedRules: string[];
@@ -64,7 +68,7 @@ export interface JudgeInput {
 
 const round = (v: number, d = 2) => Number(v.toFixed(d));
 
-interface ConsensusRow { symbol: string; field: string; value: boolean | null; agreement: string; verified: boolean; reason: string; carried_from: string | null; evidence_refs: { url?: string; claim?: string; publishedAt?: string; fiscalPeriod?: string; quote?: string }[] }
+interface ConsensusRow { as_of?: string; symbol: string; field: string; value: boolean | null; agreement: string; verified: boolean; reason: string; carried_from: string | null; evidence_refs: { url?: string; claim?: string; publishedAt?: string; fiscalPeriod?: string; quote?: string }[] }
 interface ScoreRow { ticker: string; name: string; sector: string; tier: number | null; audit: ScoreResult }
 
 type SectorBenchmark = Pick<Technicals, "benchmarkDrawdown52wPercent" | "benchmarkDrawdown63Percent" | "benchmarkKind52w" | "benchmarkKind63d">;
@@ -132,26 +136,31 @@ export function collectEvidence(consensus: ConsensusRow[], displayUrls: Set<stri
   return unique.map((e, i) => ({ e, i })).sort((a, b) => (b.e.publishedAt ?? "").localeCompare(a.e.publishedAt ?? "") || a.i - b.i).map((x) => x.e).slice(0, MAX_EVIDENCE_PER_SYMBOL);
 }
 
-export function shapeSymbol(row: ScoreRow, consensus: ConsensusRow[], baseline: Baseline | null, invested: number, technicals: Technicals | null, displayUrls: Set<string> = new Set(), primaryDocs: PrimaryDoc[] = [], researchFacts: JudgeResearchFact[] = [], structuredFacts: JudgeStructuredFact[] = []): JudgeSymbol {
+export function shapeSymbol(row: ScoreRow, consensus: ConsensusRow[], baseline: Baseline | null, invested: number, technicals: Technicals | null, displayUrls: Set<string> = new Set(), primaryDocs: PrimaryDoc[] = [], researchFacts: JudgeResearchFact[] = [], structuredFacts: JudgeStructuredFact[] = [], accumulationVolume = volumeAccumulation(row.audit.inputs?.bars ?? []).matched, evaluationDate = row.audit.asOf): JudgeSymbol {
   const a = row.audit;
   const pos = baseline?.positions.find((p) => p.symbol === row.ticker);
   const fields: Record<string, JudgeField> = {};
-  for (const c of consensus) fields[c.field] = { value: c.value, agreement: c.agreement, verified: c.verified, carriedFrom: c.carried_from, reason: c.reason.slice(0, 200) };
-  const evidence = collectEvidence(consensus, displayUrls, primaryDocs);
+  const expiredFields = new Set(a.expiredFields ?? []);
+  for (const c of consensus) {
+    const state = carryForwardEnabled() && c.as_of ? carryState({ ...c, as_of: c.as_of, agent_values: {}, evidence_refs: c.evidence_refs.map((ref) => ({ ...ref, url: ref.url ?? "" })) }, evaluationDate) : null;
+    if (state?.state === "expired") expiredFields.add(c.field);
+    fields[c.field] = { value: expiredFields.has(c.field) ? null : c.value, agreement: c.agreement, verified: !expiredFields.has(c.field) && c.verified, carriedFrom: state && state.state !== "fresh" ? state.carriedFrom : c.carried_from, reason: c.reason.slice(0, 200) };
+  }
+  const evidence = collectEvidence(consensus.filter((row) => !expiredFields.has(row.field)), displayUrls, primaryDocs);
   const carried = Object.values(fields).map((f) => f.carriedFrom).filter((d): d is string => !!d).sort();
   return {
     symbol: row.ticker, name: row.name, sector: row.sector, tier: row.tier,
     held: pos ? { valueEur: pos.valueEur, weightPercent: invested > 0 ? round((pos.valueEur / invested) * 100, 1) : 0 } : null,
-    score: { total: a.total, technical: a.technical, fundamentals: a.fundamentals, macro: a.macro, state: a.state, pullbackInUptrend: a.pullbackInUptrend, asOf: a.asOf },
-    invalidReasons: a.invalidReasons, macroInputs: a.inputs?.macro ?? null, ruleInputs: a.inputs?.fundamentals ?? null, technicals,
+    score: { total: a.total, technical: a.technical, fundamentals: a.fundamentals, macro: a.macro, state: a.state, evidencedMax: a.evidencedMax ?? evidencedMaxOf(a.ruleHits), pullbackInUptrend: a.pullbackInUptrend, asOf: a.asOf },
+    invalidReasons: a.invalidReasons, macroInputs: a.inputs?.macro ?? null, ruleInputs: a.inputs?.fundamentals ?? null, technicals, accumulationVolume,
     matchedRules: a.ruleHits.filter((r) => r.matched).map((r) => r.id),
-    ruleHits: a.ruleHits.map((r) => ({ id: r.id, points: r.points, matched: r.matched, ...(r.unknown ? { unknown: true } : {}) })),
-    fields, expiredFields: [...(a.expiredFields ?? [])].sort(), carriedFrom: carried[0] ?? null,
+    ruleHits: a.ruleHits.map((r) => ({ id: r.id, points: r.points, matched: r.matched, detail: r.detail, ...(r.unknown ? { unknown: true } : {}) })),
+    fields, expiredFields: [...expiredFields].sort(), carriedFrom: carried[0] ?? null,
     evidence, researchFacts, structuredFacts,
   };
 }
 
-export const signalInputFor = (s: JudgeSymbol): SignalSymbolInput => ({ symbol: s.symbol, held: null, score: { total: s.score.total, state: s.score.state }, ruleHits: s.ruleHits, fields: Object.fromEntries(Object.entries(s.fields).map(([k, f]) => [k, { value: f.value, agreement: f.agreement, verified: f.verified, carriedFrom: f.carriedFrom }])), expiredFields: s.expiredFields, technicals: s.technicals, revenueGrowthCurrent: s.ruleInputs?.revenueGrowthCurrent ?? null, revenueGrowthPrior: s.ruleInputs?.revenueGrowthPrior ?? null });
+export const signalInputFor = (s: JudgeSymbol): SignalSymbolInput => ({ symbol: s.symbol, held: null, score: { total: s.score.total, state: s.score.state, evidencedMax: s.score.evidencedMax ?? evidencedMaxOf(s.ruleHits) }, ruleHits: s.ruleHits, fields: Object.fromEntries(Object.entries(s.fields).map(([k, f]) => [k, { value: f.value, agreement: f.agreement, verified: f.verified, carriedFrom: f.carriedFrom }])), expiredFields: s.expiredFields, technicals: s.technicals, accumulationVolume: s.accumulationVolume, revenueGrowthCurrent: s.ruleInputs?.revenueGrowthCurrent ?? null, revenueGrowthPrior: s.ruleInputs?.revenueGrowthPrior ?? null });
 
 /** Deterministic public signals. The owner's baseline is not an action or amount input; the private allocation page handles amounts. */
 export function signalsFor(symbols: JudgeSymbol[], portfolio: JudgeInput["portfolio"], eventNote: string | null = null): JudgeSignal[] {
@@ -209,7 +218,7 @@ export async function buildJudgeInput(pool: Pick<pg.Pool, "query">, asOf: string
        AND as_of<=$2::date AND computed_at::date<=$2::date ORDER BY symbol,fact_key,as_of DESC`, [tickers, asOf]);
     for (const row of facts.rows) add(row.symbol, { source: "eodhd", kind: row.fact_key.includes("insider") ? "insider" : "catalyst", asOf: row.as_of, observedOn: row.observed_on, value: row.value, provenance: `collected_facts:${row.fact_key}` });
   }
-  const consensus = picked.length ? await pool.query<ConsensusRow>(`SELECT DISTINCT ON (symbol, field) symbol, field, value, agreement, verified, reason, carried_from::text, evidence_refs
+  const consensus = picked.length ? await pool.query<ConsensusRow>(`SELECT DISTINCT ON (symbol, field) symbol, field, as_of::text, value, agreement, verified, reason, carried_from::text, evidence_refs
     FROM consensus_findings WHERE symbol = ANY($1) AND as_of <= $2 ORDER BY symbol, field, as_of DESC`, [tickers, asOf]) : { rows: [] as ConsensusRow[] };
   const evidenceUrls = [...new Set(consensus.rows.flatMap((row) => row.evidence_refs ?? []).map((ref) => ref.url).filter((url): url is string => !!url))];
   const cleared = evidenceUrls.length ? await pool.query<{ url: string }>(`SELECT d.url FROM source_documents d
@@ -234,7 +243,7 @@ export async function buildJudgeInput(pool: Pick<pg.Pool, "query">, asOf: string
       if (benchmark.benchmarkKind52w === "sector") { technicals.benchmarkDrawdown52wPercent = benchmark.benchmarkDrawdown52wPercent; technicals.benchmarkKind52w = "sector"; }
       if (benchmark.benchmarkKind63d === "sector") { technicals.benchmarkDrawdown63Percent = benchmark.benchmarkDrawdown63Percent; technicals.benchmarkKind63d = "sector"; }
     }
-    return shapeSymbol(r, consensus.rows.filter((c) => c.symbol === r.ticker), baseline, invested, technicals, displayUrls, primaryFor(r.ticker), [], structured.get(r.ticker) ?? []);
+    return shapeSymbol(r, consensus.rows.filter((c) => c.symbol === r.ticker), baseline, invested, technicals, displayUrls, primaryFor(r.ticker), [], structured.get(r.ticker) ?? [], volumeAccumulation(bars.get(r.ticker) ?? []).matched, asOf);
   });
   return {
     asOf, generatedAt: now.toISOString(), ruleConfigVersion: SIGNAL_RULES.version, benchmark: BENCHMARK, portfolio, symbols,

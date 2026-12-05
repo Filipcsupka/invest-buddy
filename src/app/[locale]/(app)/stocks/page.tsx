@@ -1,3 +1,4 @@
+import { DualScores } from "@/components/dual-scores";
 import Link from "next/link";
 import { requireStockData } from "@/app/[locale]/(app)/owner/data/access";
 import type { Metadata } from "next";
@@ -12,7 +13,6 @@ import { PaywallSegment } from "@/components/paywall-segment";
 import { TierBadge } from "@/components/tier-lock";
 import { DataTable, DataTableEmpty } from "@/components/kit/data-table";
 import { IconLock } from "@/components/kit/kit-icons";
-import { ScoreBar } from "@/components/kit/score";
 import { StateChip } from "@/components/kit/state-chip";
 import { ScannerBento } from "@/components/scanner-bento";
 import { kitState } from "@/components/kit/types";
@@ -214,18 +214,16 @@ async function Scanner({ params, searchParams }: Props) {
           <DataTable label={`${stateLabels[state]} · ${m.scanner.title}`} density="compact" describedBy="scanner-disclaimer" stickyFirst className={styles.groupTable}>
         <caption className="visually-hidden">{stateLabels[state]}</caption>
         <colgroup><col className={styles.companyCol} /><col className={styles.sectorCol} /><col className={styles.scoreCol} /><col className={styles.rulesCol} /><col className={styles.stateCol} /></colgroup>
-        <thead><tr><th scope="col">{sc.rankShort} · {m.table.ticker}</th><th scope="col" className={`col-sector ${styles.colSector}`}>{m.table.sector}</th><th scope="col">{locale === "sk" ? "Skóre hlavných pravidiel" : "Core score"}</th><th scope="col">{locale === "sk" ? "Hlavné pravidlá · údaje" : "Core rules · data"}</th><th scope="col">{m.status.columns.status}</th></tr></thead>
+        <thead><tr><th scope="col">{sc.rankShort} · {m.table.ticker}</th><th scope="col" className={`col-sector ${styles.colSector}`}>{m.table.sector}</th><th scope="col">{locale === "sk" ? "Údaje o firme / technické skóre" : "Company data / Technical score"}</th><th scope="col">{locale === "sk" ? "Hlavné pravidlá · údaje" : "Core rules · data"}</th><th scope="col">{m.status.columns.status}</th></tr></thead>
         <tbody>{groupRows.length ? groupRows.map((row, index) => {
           const chipState = kitState(row.state, Boolean(row.pullbackLabel));
-          const scoreState = kitState(row.decision?.score.state ?? row.state);
           const stateText = row.pullbackLabel ?? row.stateLabel;
           return <tr key={row.ticker} data-state={groupState(row)}>
             <th scope="row" className={`col-company ${styles.company}`}><span className={styles.rank} aria-label={`${sc.rank} ${groupOffset + index + 1}`}>{groupOffset + index + 1}</span><span className={styles.who}><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link><span className="company-name">{row.name}{row.collectOnly ? <span className="tag">{m.common.extended}</span> : null}{floorState(floorData[row.ticker]) === "unknown" ? <span className="tag" title={fl.noDataNote}>{fl.noData}</span> : null}</span><InstrumentIdentityLine identity={row.identity} locale={locale} compact /></span></th>
             <td className={`col-sector muted ${styles.colSector}`}><span className={styles.mobileLabel}>{m.table.sector}</span>{row.sector}</td>
             <td className={styles.score}>
               <span className={styles.mobileLabel}>{m.table.score}</span>
-              <ScoreBar size="sm" percent={row.percent} state={scoreState} stateLabel={locale === "sk" ? "Skóre hlavných pravidiel" : "Core rule score"} locale={locale} label={row.ticker} describedBy="scanner-disclaimer" />
-              {row.percent === null ? null : <span className={`muted ${styles.coverage}`}>{`${locale === "sk" ? "Skóre hlavných pravidiel" : "Core score"} · ${fill(m.status.coreData, { known: row.pointsKnown, total: row.coreTotal })}`}</span>}
+              {row.scores ? <DualScores locale={locale} scores={row.scores} drawdown={row.drawdownEntry} compact /> : m.common.noScore}
             </td>
             <td className="num"><span className={styles.mobileLabel}>{locale === "sk" ? "Hlavné pravidlá · údaje" : "Core rules · data"}</span>{row.decision ? `${row.decision.coreMet}/${row.decision.score.coreTotal} · ${row.decision.score.coreKnown}/${row.decision.score.coreTotal}` : rulesMetCell(locale, row.matched, streaks[row.ticker])}</td>
             <td><span className={styles.mobileLabel}>{m.status.columns.status}</span><StateChip state={chipState} label={stateText} size="sm" describedBy="scanner-disclaimer" />{held.has(row.ticker) && <span className="tag">{m.portfolio.held}</span>}</td>

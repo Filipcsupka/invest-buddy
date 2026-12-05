@@ -1,9 +1,10 @@
+import { DualScores } from "./dual-scores";
 import Link from "next/link";
 import type { ShortlistData } from "@/data/shortlist";
 import { orderedRows, widenedThemes, type LensedRow, type ModelLens } from "@/engine/model-lens";
 import type { ShortlistRow } from "@/engine/shortlist";
 import { SHORTLIST_CONFIG } from "@/engine/shortlist-config";
-import { fill, formatDate, formatScorePercent, getMessages, intlTag, type Locale } from "@/i18n";
+import { fill, formatDate, getMessages, intlTag, type Locale } from "@/i18n";
 import { getShortlistTopMessages, themeLabel } from "@/i18n/shortlist-top-messages";
 import { rowMarkers, sectorGroupLabel, ShortlistView, tieBreakValue } from "./shortlist-view";
 import styles from "./shortlist-view.module.css";
@@ -75,7 +76,7 @@ export function ShortlistTopPicks({ locale, data, limit, variant }: { locale: Lo
         <span className={styles.rank}>{row.rank}.</span>
         <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link>
         <span className="company-name">{data.names[row.ticker] ?? ""}</span>
-        {row.percent === null ? null : <span className={styles.pickScore}>{formatScorePercent(locale, row.percent)}</span>}
+        {data.scores?.[row.ticker] ? <DualScores locale={locale} scores={data.scores[row.ticker]} compact /> : null}
       </div>
       <p className={styles.pickMeta}>{t.theme}: {themeLabel(locale, row.theme)} · {sectorGroupLabel(locale, row.sector)}</p>
       <InstrumentIdentityLine identity={data.identities?.[row.ticker]} locale={locale} compact />
@@ -99,7 +100,7 @@ export function ShortlistTopPicks({ locale, data, limit, variant }: { locale: Lo
           <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link>
           <InstrumentIdentityLine identity={data.identities?.[row.ticker]} locale={locale} compact />
           <span className="muted">{themeLabel(locale, row.theme)}</span>
-          {row.percent === null ? null : <span>{formatScorePercent(locale, row.percent)}</span>}
+          {data.scores?.[row.ticker] ? <DualScores locale={locale} scores={data.scores[row.ticker]} compact /> : null}
         </li>)}</ol>}
     </details> : null}
     {candidates.length ? <details className={styles.dropped} data-collapsed="setup">

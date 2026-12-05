@@ -56,7 +56,7 @@ flowchart LR
 
 ## 3. Scheduled run
 
-These are CronJob start times, not completion guarantees. Tuesday through Saturday jobs process the prior market day. Collect also runs on Monday at 01:00 and only stores documents, so weekend press releases are saved before the RSS feeds roll over; Tuesday's detect gates them. Detect, extract and judge do not run on Monday: extract reads one pending gate per run (oldest first), so a Monday gate would delay Tuesday's, and a Monday extract would be judged against Friday's scores. Detect gates extraction, and the judge also uses a change gate; both scanner jobs use the ingest API. The suspended earnings calendar writes snapshots but has no reader in reconcile or daily scoring yet. The diagram covers the requested path, while the table gives the other relevant schedules. Sources are the `*cronjob*.yaml` files and `cronjobs.yaml` in `deploy/gitops/gitops/apps/invest-buddy/base/`, plus `src/jobs/cronjob-order.test.ts`.
+These are CronJob start times, not completion guarantees. Tuesday through Saturday jobs process the prior market day. Collect also runs on Monday at 01:00 and only stores documents, so weekend press releases are saved before the RSS feeds roll over; Tuesday's detect gates them. The manifest calendar keeps detect, extract and judge on Tuesday through Saturday. The gate runners support catch-up every calendar day: current-session gates take priority, historical gates rotate in ascending date order from the last visited gate, wrapping to the oldest, and each invocation attempts at most 40 pages across 40 gates. Every gate keeps its market date. Judge waits for extraction, matching reconciliation completed after extraction, and usable judge inputs with scores in the existing preceding ten-day window. Detect gates extraction, and the judge also uses a change gate; both scanner jobs use the ingest API. The suspended earnings calendar writes snapshots but has no reader in reconcile or daily scoring yet. The diagram covers the requested path, while the table gives the other relevant schedules. Sources are the `*cronjob*.yaml` files and `cronjobs.yaml` in `deploy/gitops/gitops/apps/invest-buddy/base/`, plus `src/jobs/cronjob-order.test.ts`.
 
 ```mermaid
 flowchart LR
@@ -127,9 +127,11 @@ flowchart LR
   class sources,telegram ext
 ```
 
-## 5. Status model
+## 5. Current decisions and legacy score states
 
-The scorer has six states. A rejected criterion gives Broken; invalid input gives Insufficient. Otherwise it compares earned points with the evidenced maximum: Setup starts at 72%, Watch at 60%, Wait at 48%, and the rest is Ignore. Fewer than 20 of 25 evidenced points caps Setup at Watch. A missing or planned field is “no data”; a known unmet rule has zero earned points but still counts toward coverage. Confirmation chips for insider buying, EPS, guidance, catalyst and volume explain evidence without changing the band (`src/engine/{relative,score,status}.ts`, `docs/roadmap/lane-status.md`).
+Current stock decisions use two independent Guide groups: Company Data and Technical score, each out of ten with separate evidence coverage. Data needs at least 6/10 and 8/10 coverage before any Buy. Ordinary trend entry also needs 5/10 core Technical points and entry checks. A quality drawdown may qualify with weak Technicals only after the size, relative benchmark, fresh fundamentals and stabilisation checks pass. Macro fit is context out of five. `CARRY_FORWARD=on` applies the existing field windows; expired facts remain dated context outside the current score. `docs/adr-score-display.md` defines this model.
+
+The legacy 25-point scorer has six stored states. A rejected criterion gives Broken; invalid input gives Insufficient. Otherwise it compares earned points with the evidenced maximum: Setup starts at 72%, Watch at 60%, Wait at 48%, and the rest is Ignore. Fewer than 20 of 25 evidenced points caps Setup at Watch. A missing or planned field is “no data”; a known unmet rule has zero earned points but still counts toward coverage. These stored states and audits remain available for historical reads (`src/engine/{relative,score,status}.ts`, `docs/roadmap/lane-status.md`).
 
 ```mermaid
 flowchart TD
@@ -152,7 +154,7 @@ flowchart TD
   class insufficient,broken,green,blue,yellow,orange data
 ```
 
-On a fully evidenced ticker, the thresholds correspond to 18, 15 and 12 of 25 points. `ADVICE_OUTPUT` changes the green label from “Conditions met” to “Buy zone” where allowed; it does not change the score. The web uses `statusView`, while Telegram formats the stored state and points separately with matching band labels (`src/engine/status.ts`, `src/notify/format.ts`, `src/config/flags.ts`).
+On a fully evidenced ticker, the stored-score thresholds correspond to 18, 15 and 12 of 25 points. Current stock pages use `tickerDecision` and independent scores; `ADVICE_OUTPUT` controls action wording. Telegram retains its stored state and points format (`src/engine/{status,ticker-decision}.ts`, `src/notify/format.ts`, `src/config/flags.ts`).
 
 ## 6. Telegram delivery
 

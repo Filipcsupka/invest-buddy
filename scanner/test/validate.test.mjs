@@ -64,3 +64,15 @@ test("evidence without quote or fiscalPeriod is rejected", () => {
   assert.match(e, /quote: required/);
   assert.match(e, /fiscalPeriod: required/);
 });
+
+test("producer and consumer enforce fiscal-period labels of 1 through 40 characters", async () => {
+  const { fromJSONSchema } = await import("zod");
+  const producer = JSON.parse(readFileSync(new URL("../schema/ticker-output.schema.json", import.meta.url), "utf8"));
+  const output = fromJSONSchema(producer);
+  for (const [fiscalPeriod, valid] of [["", false], ["Q", true], ["Q2 FY2027", true], ["x".repeat(40), true], ["x".repeat(41), false], ["Fiscal quarter ended September 30, 2026 with supporting earnings discussion", false]]) {
+    const ticker = sample().tickers[0];
+    ticker.evidence = ticker.evidence.map((item) => ({ ...item, fiscalPeriod }));
+    assert.equal(output.safeParse(ticker).success, valid, `producer: ${fiscalPeriod}`);
+    assert.equal(validateTicker(ticker).length === 0, valid, `consumer: ${fiscalPeriod}`);
+  }
+});

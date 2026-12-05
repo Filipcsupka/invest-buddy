@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import http from "node:http";
+import { gateFixtureServer } from "./gate-fixture.mjs";
 import { spawn } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -380,9 +380,9 @@ test("the single call has no tools and the requested model", async () => {
   assert.ok(!args.some((a) => /WebSearch|WebFetch|allowedTools|Read|Bash/i.test(a)), "no tool is named");
 });
 
-function mockWeb({ skipDay = false, skipHash = false, inputOverride = null } = {}) {
+function mockWeb({ skipDay = false, skipHash = false, inputOverride = null, dailyTokens = 0 } = {}) {
   const seen = { posts: [], gets: [], auth: [], budgets: [], jobRuns: [] };
-  const server = http.createServer((req, res) => {
+  const server = gateFixtureServer((req, res) => {
     let body = ""; req.on("data", (c) => { body += c; });
     req.on("end", () => {
       seen.auth.push(req.headers.authorization);
@@ -390,6 +390,7 @@ function mockWeb({ skipDay = false, skipHash = false, inputOverride = null } = {
       if (req.method === "POST" && req.url === "/api/ingest/job-runs") { seen.jobRuns.push(JSON.parse(body)); return send({ recorded: true }); }
       if (req.method === "POST" && req.url === "/api/ingest/ideas") { seen.posts.push(JSON.parse(body)); return send({ recorded: true, stored: 1 }); }
       if (req.method === "GET" && req.url === "/api/ingest/ai-budget") return send({ tokensPerDayUtcByKind: {} });
+      if (req.method === "GET" && req.url === "/api/ingest/ai-budget?report=daily") return send({ tokens: dailyTokens });
       if (req.method === "POST" && req.url === "/api/ingest/ai-budget") { seen.budgets.push(JSON.parse(body)); return send({ allowed: true }); }
       if (req.url.startsWith("/api/ingest/judge-input")) { seen.gets.push(req.url); return send(inputOverride ?? input()); }
       if (req.url.startsWith("/api/ingest/ideas?")) { seen.gets.push(req.url); return send({ skip: req.url.includes("inputHash") ? skipHash : skipDay }); }
@@ -714,16 +715,6 @@ test("relative strength 60 and 20 are rule windows, not invented figures", () =>
   assert.deepEqual(inventedFigures(["Relative strength 61 vs SPY is positive."], { item: {} }), [61]);
 });
 
-test("run-judge goes on to the next pending gate only while one is open", async () => {
-  const { runPendingGates } = await import("../run-judge.mjs");
-  const gates = ["2026-10-13", "2026-10-14"];
-  let calls = 0;
-  const run = async () => { calls++; };
-  // run() consumes nothing here, so the loop stops after one run.
-  await runPendingGates(run, ["--gate-from-db"], async () => ({ asOf: gates[1], consumed: false }));
-  assert.equal(calls, 1);
-});
-
 for (const mode of ["partial", "all-fail", "omitted", "partial-omitted", "hard-error", "extra-valid", "extra-invalid"]) test(`the ${mode} gate page consumes only completed attempts and drains when safe`, async () => {
   const remaining = ["NVDA", "AMD", "TST"];
   const completed = [], posts = [];
@@ -741,7 +732,7 @@ for (const mode of ["partial", "all-fail", "omitted", "partial-omitted", "hard-e
     envelope(mode === "hard-error" ? "invalid JSON" : JSON.stringify({ ideas: retryIdeas })),
     envelope(JSON.stringify({ ideas: [words("TST")] })),
   ]);
-  const server = http.createServer((req, res) => {
+  const server = gateFixtureServer((req, res) => {
     let body = ""; req.on("data", (chunk) => { body += chunk; });
     req.on("end", () => {
       const send = (value) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(value)); };
@@ -769,11 +760,11 @@ for (const mode of ["partial", "all-fail", "omitted", "partial-omitted", "hard-e
     const r = await runJudge(["--gate-from-db", "--max-symbols", "2", "--base-url", base], { s });
     const hard = mode === "hard-error" || extra;
     const empty = mode === "all-fail" || mode === "omitted";
-    assert.equal(r.code, empty ? 1 : 0, r.err);
-    assert.equal(s.calls().length, empty || hard ? 2 : 3);
-    assert.deepEqual(completed, empty ? [] : hard ? [["AMD"]] : [["NVDA", "AMD"], ["TST"]]);
-    assert.deepEqual(remaining, empty ? ["NVDA", "AMD", "TST"] : hard ? ["NVDA", "TST"] : []);
-    assert.deepEqual(posts.map((p) => p.ideas.map((i) => i.symbol)), empty ? [[]] : hard ? [["AMD"]] : [["AMD"], ["TST"]]);
+    assert.equal(r.code, 0, r.err);
+    assert.equal(s.calls().length, 3);
+    assert.deepEqual(completed, empty ? [["TST"]] : [["AMD"], ["TST"]]);
+    assert.deepEqual(remaining, empty ? ["NVDA", "AMD"] : ["NVDA"]);
+    assert.deepEqual(posts.map((p) => p.ideas.map((i) => i.symbol)), empty ? [[], ["TST"]] : [["AMD"], ["TST"]]);
     assert.equal(posts[0].run.status, empty ? "failed" : "ok");
     assert.match(posts[0].run.error, omission ? /NVDA: no idea in the output/ : extra ? /which is not an item/ : hard ? /JSON/ : /NVDA: schema: .*longer than 300/);
     assert.match(r.err, /SKIPPED NVDA:/);
@@ -787,7 +778,7 @@ for (const mode of ["partial", "all-fail", "omitted", "partial-omitted", "hard-e
 for (const invalid of [false, true]) test(`a failed ideas POST (${invalid ? "all-fail" : "valid"} page) exits nonzero and leaves the gate pending`, async () => {
   const s = stub(); s.respond(envelope(JSON.stringify({ ideas: [words("NVDA", invalid ? { verdict: "x".repeat(241) } : {})] })));
   let consumed = false;
-  const server = http.createServer((req, res) => {
+  const server = gateFixtureServer((req, res) => {
     const url = new URL(req.url, "http://local");
     res.setHeader("content-type", "application/json");
     if (url.pathname === "/api/ingest/gate" && req.method === "GET") return res.end(JSON.stringify({ asOf: "2026-10-05", symbols: ["NVDA"], reasons: {}, accessions: {}, revision: 1, consumed: false }));
@@ -806,6 +797,53 @@ for (const invalid of [false, true]) test(`a failed ideas POST (${invalid ? "all
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });
 
+for (const mode of ["preceding-score", "ten-day-score", "old-score", "future-score", "future-evidence", "future-fact"]) test(`queued judge validates usable dated input: ${mode}`, async () => {
+  const s = stub(); s.respond(envelope(JSON.stringify({ ideas: [words("NVDA")] })));
+  const context = ctx("NVDA", [U1, U2]);
+  context.score.asOf = mode === "old-score" ? "2026-09-24" : mode === "future-score" ? "2026-10-06" : mode === "ten-day-score" ? "2026-09-25" : "2026-10-04";
+  if (mode === "future-evidence") context.evidence[0].publishedAt = "2026-10-06";
+  if (mode === "future-fact") context.structuredFacts = [{ asOf: "2026-10-01", observedOn: "2026-10-06" }];
+  let consumed = false;
+  const posts = [];
+  const server = gateFixtureServer(async (req, res) => {
+    const url = new URL(req.url, "http://local");
+    let text = "";
+    for await (const chunk of req) text += chunk;
+    const send = (body) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(body)); };
+    if (url.pathname === "/api/ingest/gate" && req.method === "GET") return send({ asOf: "2026-10-05", symbols: ["NVDA"], consumed, revision: 1, reasons: {}, accessions: {} });
+    if (url.pathname === "/api/ingest/gate") { consumed = true; return send({ recorded: true }); }
+    if (url.pathname === "/api/ingest/judge-input") return send(input({ symbols: [context], signals: [sig("NVDA")] }));
+    if (url.pathname === "/api/ingest/ai-budget" && req.method === "GET") return send({ tokensPerDayUtcByKind: {} });
+    if (url.pathname === "/api/ingest/ideas") posts.push(JSON.parse(text));
+    return send({ recorded: true });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const result = await runJudge(["--gate-from-db", "--base-url", `http://127.0.0.1:${server.address().port}`], { s });
+    assert.equal(result.code, 0, result.err);
+    const usable = mode === "preceding-score" || mode === "ten-day-score";
+    assert.equal(consumed, usable);
+    assert.equal(s.calls().length, usable ? 1 : 0);
+    if (usable) {
+      assert.equal(posts[0].run.asOf, "2026-10-05");
+      assert.ok(s.calls()[0].stdin.includes(`"asOf":"${context.score.asOf}"`));
+      assert.equal(context.score.asOf, mode === "ten-day-score" ? "2026-09-25" : "2026-10-04");
+    } else assert.match(result.err, /requested symbols are absent/);
+  } finally { await new Promise((resolve) => server.close(resolve)); }
+});
+
+test("the judge honors the configured daily token ceiling before a model call", async () => {
+  const s = stub();
+  const web = await mockWeb({ dailyTokens: 10 });
+  try {
+    const result = await runJudge(["--as-of", "2026-10-05", "--base-url", web.base], { s, env: { AI_DAILY_TOKEN_CEILING: "10" } });
+    assert.equal(result.code, 5, result.err);
+    assert.equal(s.calls().length, 0);
+    assert.equal(web.seen.posts.length, 0);
+    assert.equal(web.seen.budgets.length, 0);
+  } finally { await web.close(); }
+});
+
 test("a 69-symbol gate advances one page at a time and stops at the monthly cap", async () => {
   const symbols = Array.from({ length: 69 }, (_, i) => `S${String(i).padStart(2, "0")}`);
   const remaining = [...symbols];
@@ -814,7 +852,7 @@ test("a 69-symbol gate advances one page at a time and stops at the monthly cap"
   let unchanged = false;
   const s = stub();
   s.respond(envelope(JSON.stringify({ ideas: symbols.slice(0, 12).map((symbol) => words(symbol)) })));
-  const server = http.createServer((req, res) => {
+  const server = gateFixtureServer((req, res) => {
     let body = ""; req.on("data", (chunk) => { body += chunk; });
     req.on("end", () => {
       const send = (value) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(value)); };
@@ -841,7 +879,7 @@ test("a 69-symbol gate advances one page at a time and stops at the monthly cap"
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
     const result = await runJudge(["--gate-from-db", "--base-url", base], { s, env: { AI_JUDGE_MONTHLY_TOKEN_CAP: "50000", CLAUDE_CODE_OAUTH_TOKEN: "" } });
-    assert.equal(result.code, 1, result.err);
+    assert.equal(result.code, 5, result.err);
     assert.deepEqual(requested.map((page) => page.length), [12, 12]);
     assert.deepEqual(completed, [symbols.slice(0, 12)]);
     assert.deepEqual(remaining, symbols.slice(12));

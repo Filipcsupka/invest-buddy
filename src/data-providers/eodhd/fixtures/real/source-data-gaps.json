@@ -1,0 +1,245 @@
+{
+  "ACS.MC": {
+    "General": {
+      "CurrencyCode": "EUR"
+    },
+    "Financials": {
+      "Income_Statement": {
+        "currency_symbol": "EUR",
+        "quarterly": {
+          "2026-09-30": {
+            "date": "2026-09-30",
+            "filing_date": "2026-09-30",
+            "currency_symbol": "EUR",
+            "totalRevenue": "15094214000.00"
+          },
+          "2026-06-30": {
+            "date": "2026-06-30",
+            "filing_date": "2026-06-30",
+            "currency_symbol": "EUR",
+            "totalRevenue": "13823786000.00"
+          },
+          "2025-06-30": {
+            "date": "2025-06-30",
+            "filing_date": "2025-06-30",
+            "currency_symbol": "EUR",
+            "totalRevenue": "12318326000.00"
+          }
+        }
+      }
+    },
+    "Earnings": {
+      "History": {
+        "2026-09-30": {
+          "reportDate": "2026-11-12",
+          "date": "2026-09-30",
+          "epsActual": null,
+          "epsEstimate": null,
+          "surprisePercent": null
+        }
+      }
+    }
+  },
+  "AGS.BR": {
+    "General": {
+      "CurrencyCode": "EUR"
+    },
+    "Financials": {
+      "Income_Statement": {
+        "currency_symbol": "EUR",
+        "quarterly": {
+          "2026-06-30": {
+            "date": "2026-06-30",
+            "filing_date": "2026-06-30",
+            "currency_symbol": null,
+            "totalRevenue": "2816000000.00"
+          },
+          "2025-06-30": {
+            "date": "2025-06-30",
+            "filing_date": "2025-06-30",
+            "currency_symbol": null,
+            "totalRevenue": "2205500000.00"
+          }
+        }
+      }
+    },
+    "Earnings": {
+      "History": {
+        "2025-06-30": {
+          "reportDate": "2025-08-27",
+          "date": "2025-06-30",
+          "epsActual": 3.65,
+          "epsEstimate": 1.74,
+          "surprisePercent": 109.7701
+        }
+      }
+    }
+  },
+  "AUTO.LSE": {
+    "General": {
+      "CurrencyCode": "GBX"
+    },
+    "Financials": {
+      "Income_Statement": {
+        "currency_symbol": "GBP",
+        "quarterly": {
+          "2026-09-30": {
+            "date": "2026-09-30",
+            "filing_date": "2026-09-30",
+            "currency_symbol": null,
+            "totalRevenue": "313400000.00"
+          },
+          "2026-03-31": {
+            "date": "2026-03-31",
+            "filing_date": "2026-03-31",
+            "currency_symbol": null,
+            "totalRevenue": "306600000.00"
+          },
+          "2025-09-30": {
+            "date": "2025-09-30",
+            "filing_date": "2025-09-30",
+            "currency_symbol": null,
+            "totalRevenue": "317700000.00"
+          },
+          "2025-03-31": {
+            "date": "2025-03-31",
+            "filing_date": "2025-03-31",
+            "currency_symbol": null,
+            "totalRevenue": "298600000.00"
+          },
+          "2024-09-30": {
+            "date": "2024-09-30",
+            "filing_date": "2024-09-30",
+            "currency_symbol": null,
+            "totalRevenue": "302500000.00"
+          }
+        }
+      }
+    },
+    "Earnings": {
+      "History": {
+        "2026-09-30": {
+          "reportDate": "2026-11-05",
+          "date": "2026-09-30",
+          "epsActual": null,
+          "epsEstimate": null,
+          "surprisePercent": null
+        },
+        "2025-09-30": {
+          "reportDate": "2025-11-06",
+          "date": "2025-09-30",
+          "epsActual": 0.1721,
+          "epsEstimate": 0.1692,
+          "surprisePercent": 1.7139
+        },
+        "2025-03-31": {
+          "reportDate": "2025-06-27",
+          "date": "2025-03-31",
+          "epsActual": 0.16,
+          "epsEstimate": 28.8,
+          "surprisePercent": -99.4444
+        },
+        "2024-09-30": {
+          "reportDate": "2024-11-07",
+          "date": "2024-09-30",
+          "epsActual": 0.16,
+          "epsEstimate": 0.151,
+          "surprisePercent": 5.9603
+        }
+      }
+    }
+  },
+  "RHLD.US": {
+    "General": {
+      "CurrencyCode": "USD"
+    },
+    "Financials": {
+      "Income_Statement": {
+        "currency_symbol": "USD",
+        "quarterly": {}
+      }
+    },
+    "Earnings": {
+      "History": {
+        "2026-09-30": {
+          "reportDate": "2026-11-05",
+          "date": "2026-09-30",
+          "epsActual": -0.74,
+          "epsEstimate": null,
+          "surprisePercent": null
+        }
+      }
+    }
+  },
+  "STMPA.PA": {
+    "General": {
+      "CurrencyCode": "EUR"
+    },
+    "Financials": {
+      "Income_Statement": {
+        "currency_symbol": "USD",
+        "quarterly": {
+          "2026-06-30": {
+            "date": "2026-06-30",
+            "filing_date": "2026-06-30",
+            "currency_symbol": "USD",
+            "totalRevenue": "3487000000.00"
+          },
+          "2025-06-30": {
+            "date": "2025-06-30",
+            "filing_date": "2025-06-30",
+            "currency_symbol": "EUR",
+            "totalRevenue": "2766000000.00"
+          }
+        }
+      }
+    },
+    "Earnings": {
+      "History": {
+        "2026-06-30": {
+          "reportDate": "2026-07-23",
+          "date": "2026-06-30",
+          "epsActual": 0.31,
+          "epsEstimate": 0.29,
+          "surprisePercent": 6.8966
+        },
+        "2025-06-30": {
+          "reportDate": "2025-07-24",
+          "date": "2025-06-30",
+          "epsActual": 0.06,
+          "epsEstimate": 0.08,
+          "surprisePercent": -25
+        }
+      }
+    }
+  },
+  "XMTR.US": {
+    "General": {
+      "CurrencyCode": "USD"
+    },
+    "Financials": {
+      "Income_Statement": {
+        "currency_symbol": "USD",
+        "quarterly": {
+          "2026-09-30": {
+            "date": "2026-09-30",
+            "filing_date": "2026-11-03",
+            "currency_symbol": "USD",
+            "totalRevenue": "252439000.00"
+          }
+        }
+      }
+    },
+    "Earnings": {
+      "History": {
+        "2026-09-30": {
+          "reportDate": "2026-11-03",
+          "date": "2026-09-30",
+          "epsActual": 0.1,
+          "epsEstimate": 0,
+          "surprisePercent": null
+        }
+      }
+    }
+  }
+}

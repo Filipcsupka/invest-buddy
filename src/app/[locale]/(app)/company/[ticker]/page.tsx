@@ -1,7 +1,10 @@
+import { getKitMessages } from "@/i18n/kit-messages";
+import { DualScores } from "@/components/dual-scores";
+import { LastKnownEvidence } from "@/components/last-known-evidence";
 import { currentSignals } from "@/data/held-signals";
-import { tickerDecision } from "@/engine/ticker-decision";
+import { tickerDecision, type TickerDecision } from "@/engine/ticker-decision";
 import { DecisionPanel } from "@/components/decision-panel";
-import { verdictLabel, pathLabel } from "@/i18n/ticker-decision";
+import { verdictLabel, pathLabel, decisionWords, checkLabel } from "@/i18n/ticker-decision";
 import { withPageLog } from "@/app/page-log";
 import { InstrumentIdentityLine } from "@/components/instrument-identity";
 import Link from "next/link";
@@ -12,8 +15,6 @@ import { Chart } from "@/components/chart";
 import { ResultMark, RuleRow, RuleScan, RuleTable, SectionHead, StateChip, kitState } from "@/components/kit";
 import { SampleStamp } from "@/components/operator-disclosure";
 import { getCompanyMessages } from "@/i18n/company-messages";
-import { getKitMessages } from "@/i18n/kit-messages";
-import { CORE_RULES } from "@/engine/display-score";
 import { PaidPart } from "./paid-part";
 import { TabBar } from "./tab-bar";
 import "./company.css";
@@ -30,7 +31,7 @@ import { IconArrowLeft, IconArrowRight } from "@/components/icons";
 
 import { statusView } from "@/engine/status";
 import { SourceList, SourceNotes } from "@/components/source-list";
-import { inputSources, ruleSourceNotes, ruleSources, sourceSummary } from "@/components/view-model";
+import { inputSources, rulePartialEvidence, ruleSourceNotes, ruleSources, sourceSummary } from "@/components/view-model";
 import { companyIdea, companyReview } from "@/data/ideas-store";
 import { brokerSymbolsForOwner, instrumentForTicker, instrumentUniverse, latestPortfolio, scoreForTicker } from "@/data/store";
 import { DataStatus, DataStatusBlock } from "@/components/data-status";
@@ -49,13 +50,13 @@ import { pageMetadata } from "@/i18n/metadata";
 import { TickerSeoSummary } from "@/components/ticker-seo-summary";
 import { tickerSeoText } from "@/seo/ticker-text";
 import { ruleGroups } from "@/i18n/rules";
-import { BONUS_RULE_IDS, displayScore } from "@/engine/display-score";
+import { displayScore } from "@/engine/display-score";
 import { reasonsFor, rejectionChecks, ruleDetail, ruleThreshold, sectorLabel, stateKey } from "@/i18n/score-text";
 import type { SignalRuleHit } from "@/engine/signals";
 
 type Params = { params: Promise<{ locale: string; ticker: string }> };
 
-function drawdownRowsFor(locale: Locale, hits: SignalRuleHit[]) {
+function drawdownRowsFor(locale: Locale, hits: SignalRuleHit[], decision: TickerDecision) {
   const m = getMessages(locale);
   const d = m.status.drawdownEntry;
   const hit = (id: string) => hits.find((item) => item.id === id);
@@ -74,6 +75,13 @@ function drawdownRowsFor(locale: Locale, hits: SignalRuleHit[]) {
     row("drawdown-revenue", d.revenue, yesNo("drawdown-fundamentals", "revenueKnown"), "drawdown-fundamentals"),
     row("drawdown-positives", d.positives, fill(d.positivesValue, { count: count("drawdown-fundamentals", "positives"), fields: count("drawdown-fundamentals", "confirmedFields") }), "drawdown-fundamentals"),
     row("drawdown-stabilised", d.stable, fill(d.stableValue, { higherLow: yesNo("drawdown-stabilised", "higherLow"), aboveMa20: percent("drawdown-stabilised", "aboveMa20") })),
+    ...decision.drawdown.checks.filter((check) => check.id === "data-strength" || check.id === "data-coverage").map((check) => ({
+      id: check.id,
+      name: decisionWords(locale).checks[check.id as "data-strength" | "data-coverage"],
+      value: `${check.metrics?.earned ?? check.metrics?.evidenced ?? m.status.noData}/10`,
+      result: check.state === "met" ? "pass" as const : check.state === "not-met" ? "fail" as const : "none" as const,
+      word: checkLabel(locale, check.state),
+    })),
   ];
 }
 
@@ -171,7 +179,7 @@ async function Company({ params }: Params) {
   const displayIdentity = instrument.identity && brokerSymbol ? { ...instrument.identity, brokerSymbol } : instrument.identity;
   const decision = tickerDecision(result, currentSignal, held);
   const stateLabel = verdictLabel(locale, decision.verdict, adviceOutput);
-  const drawdownRows = currentSignal?.ruleHits?.length ? drawdownRowsFor(locale, currentSignal.ruleHits) : undefined;
+  const drawdownRows = currentSignal?.ruleHits?.length ? drawdownRowsFor(locale, currentSignal.ruleHits, decision) : undefined;
   // Flags read stored facts only and never feed the score. Short interest is not collected yet, so it shows no data.
   const flagResults = companyFlags({ bars: result.inputs.bars, shares, operatingIncome: interest.operatingIncome, interestExpense: interest.interestExpense, shortInterestPercent: null });
   const index = instruments.findIndex((item) => item.ticker === instrument.ticker);
@@ -183,7 +191,6 @@ async function Company({ params }: Params) {
   let rowIndex = 0;
 
   const lastBar = result.inputs.bars.at(-1);
-  const dialLabel = locale === "sk" ? "Skóre hlavných pravidiel" : "Core rule score";
   const sourceLabel = instrument.source === "sample extension" ? (data.sample ? m.common.extension : m.common.universe) : instrument.source === "discovery" ? m.common.discovery : m.common.guide;
   const facts: { label: string; value: ReactNode }[] = [
     { label: m.company.sector, value: sectorLabel(locale, instrument.sector) },
@@ -244,23 +251,8 @@ async function Company({ params }: Params) {
           <TickerSeoSummary locale={locale} ticker={instrument.ticker} name={instrument.name} result={result} decision={decision} />
         </div>
         <div className="co-hero-dial">
-          <RuleScan
-            title={getKitMessages(locale).scan.title}
-            rows={CORE_RULES.map((rule) => {
-              const hit = hits.get(rule.id);
-              const res = !hit || hit.unknown ? "none" : hit.matched ? "pass" : "fail";
-              return { id: rule.id, name: m.status.ruleShort[rule.id] ?? rule.id, max: rule.points, result: res, word: res === "pass" ? m.common.met : res === "fail" ? m.common.notMet : m.status.noData } as const;
-            })}
-            drawdownRows={drawdownRows}
-            drawdownTitle={m.status.drawdownEntry.checksTitle}
-            percent={view.display.state === "broken" || !scored ? null : view.display.percent ?? null}
-            locale={locale}
-            stateLabel={dialLabel}
-            caption={locale === "sk" ? "Skóre hlavných pravidiel" : "Core rule score"}
-            noDataLabel={m.status.noData}
-            describedBy="score-disclaimer"
-            state={kitState(view.display.state)}
-          />
+          <DualScores locale={locale} scores={decision.scores} drawdown={decision.path === "drawdown"} />
+
         </div>
         <div className="co-hero-foot">
           <DataStatus locale={locale} lastUpdated={data.lastUpdated} stale={data.stale} />
@@ -268,7 +260,29 @@ async function Company({ params }: Params) {
       </header>
 
       <div id="overview">
-        <DecisionPanel locale={locale} decision={decision} drawdownRows={drawdownRows} />
+        <div className="co-evidence-overview">
+          <DecisionPanel locale={locale} decision={decision} drawdownRows={drawdownRows} />
+          <RuleScan
+            title={getKitMessages(locale).scan.title}
+            rows={ruleGroups.flatMap((group) => group.rules).map((rule) => {
+              const hit = hits.get(rule.id);
+              const res = !hit || hit.unknown ? "none" : hit.matched ? "pass" : "fail";
+              const partialEvidence = rulePartialEvidence(locale, result, rule.id);
+              return { id: rule.id, name: m.status.ruleShort[rule.id] ?? rule.id, max: rule.points, result: res, word: res === "pass" ? m.common.met : res === "fail" ? m.common.notMet : partialEvidence?.label ?? m.status.noData, partialEvidence } as const;
+            })}
+            drawdownRows={drawdownRows}
+            drawdownTitle={m.status.drawdownEntry.checksTitle}
+            percent={null}
+            locale={locale}
+            stateLabel=""
+            caption=""
+            hideHeadline
+            noDataLabel={m.status.noData}
+            describedBy="score-disclaimer"
+            state={kitState(view.display.state)}
+          />
+        </div>
+        <LastKnownEvidence locale={locale} result={result} held={held} />
         <p className="disclaimer is-compact" id="score-disclaimer">{m.common.disclaimer}</p>
       </div>
 
@@ -306,7 +320,7 @@ async function Company({ params }: Params) {
                     const hit = hits.get(rule.id);
                     const unknown = unknownIds.has(rule.id);
                     const met = !unknown && Boolean(hit?.matched);
-                    const bonus = BONUS_RULE_IDS.includes(rule.id);
+                    const bonus = false;
                     const { notes, replacesSources } = ruleSourceNotes(locale, result, rule.id, unknown);
                     return (
                       <RuleRow
@@ -321,7 +335,7 @@ async function Company({ params }: Params) {
                         max={rule.points}
                         detail={
                           <>
-                            <span className="co-rule-kind" data-kind={bonus ? "bonus" : "core"}>{bonus ? m.status.bonusLabel : m.status.coreLabel}</span>
+                            <span className="co-rule-kind" data-kind={bonus ? "bonus" : "core"}>{group.group === "fundamentals" ? locale === "sk" ? "Údaje o firme" : "Company data" : m.groups[group.group]}</span>
                             {unknown ? <span className="co-rule-nodata">{m.status.noData}</span> : null}
                             {hit ? <span className="rule-src">{replacesSources ? null : <SourceList locale={locale} items={ruleSources(locale, result, rule.id)} />}{replacesSources || !notes.length ? null : " "}<SourceNotes notes={notes} /></span> : null}
                           </>

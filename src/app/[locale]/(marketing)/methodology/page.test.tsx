@@ -46,9 +46,9 @@ describe("methodology page", () => {
     expect(html).toContain(RULESET_DATE);
     for (const n of ["72", "60", "48"]) expect(html).toContain(n);
     expect(html).toContain("Twelve Data");
-    expect(html).toContain("17");
-    expect(html).toContain("74");
-    expect(html).toContain("82");
+    const worked = html.match(/<section[^>]*aria-labelledby="worked"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(worked).toMatch(/data-score="data"[\s\S]*?7\/10[\s\S]*?data-score="technical"[\s\S]*?0\/10/);
+    expect(worked).toMatch(/data-score="data"[\s\S]*?4\/10[\s\S]*?data-score="technical"[\s\S]*?10\/10/);
     const m = messages[locale].methodology;
     expect(html).toContain(m.limitsTitle);
     expect(html).toContain(m.workedTitle);

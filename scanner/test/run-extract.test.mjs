@@ -2,11 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseArgs, parseClaudeEnvelope, addUsage, postTicker, materialChange, loadRuntimeUniverse, callAgentNoTools } from "../run-extract.mjs";
 import { spawn, spawnSync } from "node:child_process";
-import http from "node:http";
+import { gateFixtureServer } from "./gate-fixture.mjs";
 import { chmodSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dailyTokenCeiling } from "../ai-budget.mjs";
+import { gateTradingDay, priorityGateDates } from "../gate-db.mjs";
 
 const envelope = (over = {}) => JSON.stringify({ type: "result", is_error: false, result: "{}", num_turns: 1, total_cost_usd: 0.012, usage: { input_tokens: 5, output_tokens: 6, cache_read_input_tokens: 7, cache_creation_input_tokens: 8 }, modelUsage: { "claude-haiku-4-5": {} }, permission_denials: [], ...over });
 
@@ -61,7 +62,7 @@ test("a live quiet gate records one completed extract run", async () => {
   const dir = mkdtempSync(join(tmpdir(), "extract-job-run-"));
   const file = join(dir, "gate.json"); writeFileSync(file, JSON.stringify({ symbols: [] }));
   const events = [];
-  const server = http.createServer((req, res) => {
+  const server = gateFixtureServer((req, res) => {
     let body = "";
     req.on("data", (chunk) => { body += chunk; });
     req.on("end", () => {
@@ -133,6 +134,7 @@ test("three gated tickers make three model calls and a partial database gate sta
   const gate = join(dir, "gate.json"); writeFileSync(gate, JSON.stringify({ symbols }));
   const cli = join(dir, "claude");
   writeFileSync(cli, `#!/usr/bin/env node
+if (require("fs").existsSync(${JSON.stringify(join(dir, "fake.cjs"))})) { require(${JSON.stringify(join(dir, "fake.cjs"))}); return; }
 const fs = require("fs"); const p = fs.readFileSync(0, "utf8"); const symbol = p.match(/Company: [^\\n]+ \\(([A-Z]+)\\)/)[1];
 fs.appendFileSync(${JSON.stringify(join(dir, "calls"))}, symbol + "\\n");
 const fundamentals = Object.fromEntries(["revenueAccelerating","revenueDeclining","epsBeat","guidanceRaised","guidanceCut","productCatalyst","insiderOrInstitutionalBuying","narrativeChanged"].map(k => [k, null]));
@@ -144,7 +146,7 @@ process.stdout.write(JSON.stringify({ is_error:false, result:JSON.stringify({ sy
   assert.deepEqual(readFileSync(join(dir, "calls"), "utf8").trim().split("\n"), symbols);
   assert.match(run.stderr, /totals: 3 model calls/);
   let consumed = 0;
-  const server = http.createServer((req, res) => {
+  const server = gateFixtureServer((req, res) => {
     const url = new URL(req.url, "http://local");
     res.setHeader("content-type", "application/json");
     if (url.pathname === "/api/ingest/gate" && req.method === "GET") return res.end(JSON.stringify({ asOf: "2026-10-05", symbols: ["NVDA", "MISSING", "ROKU"], revision: 1, reasons: {}, accessions: {}, consumed: false }));
@@ -170,6 +172,7 @@ process.stdout.write(JSON.stringify({ is_error:false, result:JSON.stringify({ sy
     assert.match(partial.stderr, /MISSING: WARN/);
     assert.match(partial.stderr, /ok 1, skipped 0, failed 2/);
   } finally { await new Promise((resolve) => server.close(resolve)); }
+  await checkPeriodRetries(dir, bundles);
 });
 
 test("an all-stale gate warns, counts the symbol and exits cleanly", () => {
@@ -183,12 +186,12 @@ test("an all-stale gate warns, counts the symbol and exits cleanly", () => {
   assert.match(allFailed.stderr, /ok 0, skipped 0, failed 1/);
 });
 
-test("the database extract gate stays pending after a real symbol failure and clears stale-only work", async () => {
+test("the database extract gate retains failed and unknown symbols", async () => {
   const dir = mkdtempSync(join(tmpdir(), "extract-db-gate-"));
   const bundles = join(dir, "bundles"); mkdirSync(bundles);
   writeFileSync(join(bundles, "AMD.json"), JSON.stringify({ symbol: "AMD", documents: [], facts: [] }));
   let gateSymbols = ["AMD", "NVDA", "ROKU"], consumed = 0;
-  const server = http.createServer((req, res) => {
+  const server = gateFixtureServer((req, res) => {
     const url = new URL(req.url, "http://local");
     res.setHeader("content-type", "application/json");
     if (url.pathname === "/api/ingest/gate" && req.method === "GET") return res.end(JSON.stringify({ asOf: "2026-10-05", symbols: gateSymbols, revision: 1, reasons: {}, accessions: {}, consumed: false }));
@@ -216,7 +219,7 @@ test("the database extract gate stays pending after a real symbol failure and cl
     gateSymbols = ["ROKU"];
     const stale = await run();
     assert.equal(stale.code, 0, stale.stderr);
-    assert.equal(consumed, 1);
+    assert.equal(consumed, 0);
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });
 
@@ -276,3 +279,137 @@ test("unknown token usage has a conservative local floor", async () => {
   assert.equal(unknownUsageTokens({ AI_UNKNOWN_USAGE_TOKENS: "24000" }), 24000);
   assert.throws(() => unknownUsageTokens({ AI_UNKNOWN_USAGE_TOKENS: "0" }));
 });
+
+test("the live queue prioritizes current evidence, retains a poison gate and skips applied inputs without billing", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "extract-capacity-"));
+  const currentDate = priorityGateDates()[0];
+  const gates = [
+    { asOf: "2026-11-05", symbols: ["FAIL"], revision: 1, consumed: false },
+    { asOf: "2026-11-07", symbols: ["AMD"], revision: 2, consumed: false },
+    { asOf: currentDate, symbols: ["NVDA"], revision: 3, consumed: false },
+  ];
+  const bundles = [], consumed = [], modelRequests = [];
+  const server = gateFixtureServer(async (req, res) => {
+    const url = new URL(req.url, "http://local");
+    let text = "";
+    for await (const chunk of req) text += chunk;
+    const body = text ? JSON.parse(text) : null;
+    const send = (value) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(value)); };
+    if (url.pathname === "/api/ingest/gate" && req.method === "GET") {
+      if (url.searchParams.get("pending") === "true") {
+        const priority = url.searchParams.get("priorityDates").split(",");
+        const pending = gates.filter((g) => !g.consumed).sort((a, b) => Number(priority.includes(b.asOf)) - Number(priority.includes(a.asOf)) || a.asOf.localeCompare(b.asOf));
+        return send({ gates: pending, pendingGates: pending.length, pendingSymbols: pending.reduce((sum, g) => sum + g.symbols.length, 0) });
+      }
+      return send({ ...gates.find((g) => g.asOf === url.searchParams.get("date")), reasons: { NVDA: ["catalyst review due"] }, accessions: {} });
+    }
+    if (url.pathname === "/api/ingest/gate" && req.method === "POST") {
+      const g = gates.find((item) => item.asOf === body.date);
+      assert.equal(body.revision, g.revision);
+      consumed.push(body.date);
+      g.consumed = true;
+      return send({ recorded: true });
+    }
+    if (url.pathname === "/api/ingest/universe") return send({ instruments: ["FAIL", "AMD", "NVDA"].map((symbol) => ({ symbol, name: symbol, sector: "Tech" })) });
+    if (url.pathname.startsWith("/api/ingest/bundle/")) {
+      const symbol = url.pathname.split("/").at(-1);
+      bundles.push({ symbol, asOf: url.searchParams.get("asOf") });
+      if (symbol === "FAIL") { res.statusCode = 404; return send({ error: "missing bundle" }); }
+      return send({ symbol, documents: [], facts: [] });
+    }
+    if (url.pathname === "/api/ingest/extraction-runs") return send({ skip: true });
+    if (["/api/ingest/ai-budget", "/api/ingest/scan"].includes(url.pathname)) modelRequests.push(url.pathname);
+    return send({ recorded: true });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const result = await new Promise((resolve) => {
+      const child = spawn(process.execPath, [new URL("../run-extract.mjs", import.meta.url).pathname, "--gate-from-db", "--base-url", `http://127.0.0.1:${server.address().port}`], { env: { ...process.env, INGEST_TOKEN: "fixture", ANTHROPIC_API_KEY: "fixture", SCAN_OUT_DIR: dir } });
+      let stderr = "";
+      child.stderr.on("data", (chunk) => { stderr += chunk; });
+      child.on("close", (code) => resolve({ code, stderr }));
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(consumed, [currentDate, "2026-11-07"]);
+    assert.equal(bundles[0].asOf, gateTradingDay(currentDate));
+    assert.equal(bundles.find((b) => b.symbol === "AMD").asOf, "2026-11-06");
+    assert.equal(bundles.filter((b) => b.symbol === "FAIL").length, 2);
+    assert.equal(gates[0].consumed, false);
+    assert.deepEqual(modelRequests, []);
+    assert.match(result.stderr, /"pendingGates":1,"pendingSymbols":1,"stop":"failure"/);
+  } finally { await new Promise((resolve) => server.close(resolve)); }
+});
+
+async function checkPeriodRetries(dir, bundles) {
+  const symbols = ["NVDA", "AMD"];
+  const quote = "EPS did not beat expectations.";
+  for (const symbol of symbols) writeFileSync(join(bundles, `${symbol}.json`), JSON.stringify({ symbol, documents: [{ url: "https://sec.gov/earnings", publishedAt: "2026-10-01", displayAllowed: true, excerpt: quote }], facts: [] }));
+  const fake = join(dir, "fake.cjs");
+  writeFileSync(fake, `
+const fs = require("fs");
+const prompt = fs.readFileSync(0, "utf8");
+const symbol = prompt.match(/Company: [^\\n]+ \\(([A-Z]+)\\)/)[1];
+fs.appendFileSync(${JSON.stringify(join(dir, "period-calls"))}, JSON.stringify({ symbol, prompt }) + "\\n");
+const fundamentals = Object.fromEntries(["revenueAccelerating","revenueDeclining","epsBeat","guidanceRaised","guidanceCut","productCatalyst","insiderOrInstitutionalBuying","narrativeChanged"].map(k => [k, null]));
+fundamentals.epsBeat = false;
+const fiscalPeriod = symbol === "AMD" || !prompt.includes("Correction:") ? "x".repeat(41) : "Q3 FY2026";
+const evidence = [{ claim: "fundamentals.epsBeat", url: "https://sec.gov/earnings", publishedAt: "2026-10-01", fiscalPeriod, quote: "EPS did not beat expectations." }];
+process.stdout.write(JSON.stringify({ is_error:false, result:JSON.stringify({ symbol, fundamentals, evidence, confidence:"low" }), num_turns:1, total_cost_usd:0.01, usage:{input_tokens:10,output_tokens:10}, modelUsage:{haiku:{}} }));
+`);
+  let consumed = 0;
+  const runs = [], scans = [], budgets = [], applied = new Set();
+  const skipKey = (entry) => JSON.stringify([entry.symbol, entry.agent, entry.inputHash]);
+  const server = gateFixtureServer(async (req, res) => {
+    const url = new URL(req.url, "http://local");
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const data = body ? JSON.parse(body) : null;
+    res.setHeader("content-type", "application/json");
+    if (url.pathname === "/api/ingest/gate" && req.method === "GET") return res.end(JSON.stringify({ asOf: "2026-10-05", symbols, revision: 1, reasons: {}, accessions: {}, consumed: false }));
+    if (url.pathname === "/api/ingest/gate") { consumed++; return res.end(JSON.stringify({ recorded: true })); }
+    if (url.pathname === "/api/ingest/universe") return res.end(JSON.stringify({ instruments: symbols.map((symbol) => ({ symbol, name: symbol, sector: "Tech" })) }));
+    if (url.pathname === "/api/ingest/extraction-runs" && req.method === "GET") return res.end(JSON.stringify({ skip: applied.has(skipKey(Object.fromEntries(url.searchParams))) }));
+    if (url.pathname === "/api/ingest/extraction-runs") {
+      runs.push(data);
+      if (data.status === "ok" && data.applied) applied.add(skipKey(data));
+      return res.end(JSON.stringify({ recorded: true }));
+    }
+    if (url.pathname === "/api/ingest/ai-budget") {
+      budgets.push(data);
+      return res.end(JSON.stringify({ id: `budget-${budgets.length}`, recorded: true }));
+    }
+    if (url.pathname === "/api/ingest/scan") { scans.push(data); return res.end(JSON.stringify({ recorded: true })); }
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: "not found" }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const run = () => new Promise((resolve) => {
+      const child = spawn(process.execPath, [new URL("../run-extract.mjs", import.meta.url).pathname, "--gate-from-db", "--bundle-dir", bundles, "--base-url", base], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, INGEST_TOKEN: "test", SCAN_OUT_DIR: dir, AI_DAILY_TOKEN_CEILING: "0" } });
+      let stderr = "";
+      child.stderr.on("data", (chunk) => { stderr += chunk; });
+      child.on("close", (code) => resolve({ code, stderr }));
+    });
+    const first = await run();
+    assert.equal(first.code, 0, first.stderr);
+    assert.match(first.stderr, /ok 1, skipped 0, failed 1/);
+    const second = await run();
+    assert.equal(second.code, 0, second.stderr);
+    assert.match(second.stderr, /ok 0, skipped 1, failed 1/);
+    assert.equal(consumed, 0);
+    const calls = readFileSync(join(dir, "period-calls"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    assert.equal(calls.filter((call) => call.symbol === "NVDA").length, 2);
+    assert.equal(calls.filter((call) => call.symbol === "AMD").length, 4);
+    for (const call of calls.filter((call) => call.prompt.includes("Correction:"))) {
+      assert.match(call.prompt, /fiscalPeriod must be 1–40 characters/);
+      assert.match(call.prompt, /Preserve evidence quotes exactly/);
+    }
+    assert.equal(scans.length, 1);
+    assert.equal(scans[0].asOf, "2026-10-05");
+    assert.equal(scans[0].tickers[0].evidence[0].fiscalPeriod, "Q3 FY2026");
+    assert.equal(scans[0].tickers[0].evidence[0].quote, quote);
+    assert.equal(runs.filter((run) => run.symbol === "AMD" && run.status === "failed" && !run.applied).length, 2);
+    assert.equal(budgets.filter((entry) => entry.action === "reserve").length, 6);
+  } finally { await new Promise((resolve) => server.close(resolve)); }
+}
