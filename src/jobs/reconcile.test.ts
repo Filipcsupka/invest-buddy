@@ -36,7 +36,7 @@ it("requires independently checked evidence from both agreeing agents", async ()
   expect((await reconcileField("NVDA","epsBeat","2026-10-04",both,async (entry) => entry.url.includes("none"))).value).toBeNull();
 });
 it("lets SEC revenue facts override a conflicting agent claim", async () => {
-  const result = await reconcileField("NVDA","revenueAccelerating","2026-10-04", [{ ...finding("claude",false), fundamentals: { revenueAccelerating: false } }],async () => false,{ currentGrowth: 50, priorGrowth: 20, revenueAccelerating: true, revenueDeclining: false, period: "Q2 FY2026", source: "https://data.sec.gov/facts" });
+  const result = await reconcileField("NVDA","revenueAccelerating","2026-10-04", [{ ...finding("claude",false), fundamentals: { revenueAccelerating: false } }],async () => false,{ currentGrowth: 50, priorGrowth: 20, revenueAccelerating: true, revenueDeclining: false, period: "Q2 FY2026", periodEnd: "2026-07-31", publishedAt: "2026-08-27", source: "https://data.sec.gov/facts" });
   expect(result).toMatchObject({ agreement: "xbrl_override", value: true, verified: true });
 });
 
@@ -88,7 +88,7 @@ describe("one extractor (verified_single)", () => {
   });
   it("lets SEC revenue facts override a verified single claim and keeps the agent value", async () => {
     const one = [{ ...finding("claude", false), fundamentals: { revenueAccelerating: false }, evidence: { items: [{ claim: "fundamentals.revenueAccelerating", url: "https://www.sec.gov/ex99.htm", publishedAt: "2026-08-27", fiscalPeriod: "Q2", quote }] } }];
-    const result = await reconcileField("NVDA", "revenueAccelerating", "2026-10-05", one, never, { currentGrowth: 50, priorGrowth: 20, revenueAccelerating: true, revenueDeclining: false, period: "Q2 FY2026", source: "https://data.sec.gov/facts" }, null, { storedVerify: stored(doc) });
+    const result = await reconcileField("NVDA", "revenueAccelerating", "2026-10-05", one, never, { currentGrowth: 50, priorGrowth: 20, revenueAccelerating: true, revenueDeclining: false, period: "Q2 FY2026", periodEnd: "2026-07-31", publishedAt: "2026-08-27", source: "https://data.sec.gov/facts" }, null, { storedVerify: stored(doc) });
     expect(result).toMatchObject({ agreement: "xbrl_override", value: true, verified: true, agentValues: { claude: { value: false } } });
   });
 });
@@ -156,4 +156,48 @@ it.each(["off", "on"])("preserves existing EPS rules off and recomputes them on,
   expect(writtenFields.includes("epsBeat")).toBe(mode === "on");
   expect(writtenFields).not.toContain("dataTailwind");
   expect(writtenFields).toContain("productCatalyst");
+});
+
+describe("revenue reporting periods", () => {
+  const numeric = { currentGrowth: 105.85, priorGrowth: 85.23, revenueAccelerating: true, revenueDeclining: false, period: "Q2 FY2027", periodEnd: "2026-07-26", publishedAt: "2026-08-26", source: "https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json" };
+  const reading = (name: "claude" | "codex", period = "Q3 FY2027", publishedAt = "2026-11-17"): AgentFinding => ({ runId: name, runner: { name }, confidence: "high", fundamentals: { revenueAccelerating: false }, evidence: { items: [{ claim: "fundamentals.revenueAccelerating", url: "https://www.sec.gov/latest", publishedAt, fiscalPeriod: period, quote: "Revenue growth was 103%, compared with 106% in the prior quarter." }] } });
+
+  it.each([1, 2])("keeps newer verified NVDA deceleration with %i extractor(s)", async (count) => {
+    const findings = [reading("claude"), reading("codex")].slice(0, count);
+    const result = await reconcileField("NVDA", "revenueAccelerating", "2026-12-04", findings, async () => true, numeric, null, { storedVerify: async () => true });
+    expect(result).toMatchObject({ value: false, verified: true, agreement: count === 1 ? "verified_single" : "agree" });
+    expect(result.evidenceRefs).toEqual(findings.flatMap((item) => item.evidence.items));
+  });
+
+  it("does not give an unverified newer claim authority over numeric revenue", async () => {
+    const result = await reconcileField("NVDA", "revenueAccelerating", "2026-12-04", [reading("claude")], async () => false, numeric, null, { storedVerify: async () => false });
+    expect(result).toMatchObject({ value: true, verified: true, evidenceRefs: [{ publishedAt: "2026-08-26", fiscalPeriod: "Q2 FY2027" }] });
+    expect(result.evidenceRefs).toHaveLength(1);
+  });
+
+  it.each(["Q1 FY2027", "Q2 FY2027", "quarter ended 2026-07-31"])("keeps numeric authority for a republished %s claim and isolates its provenance", async (period) => {
+    const result = await reconcileField("NVDA", "revenueAccelerating", "2026-12-04", [reading("claude", period)], async () => true, numeric, null, { storedVerify: async () => true });
+    expect(result).toMatchObject({ value: true, verified: true, evidenceRefs: [{ publishedAt: "2026-08-26", fiscalPeriod: "Q2 FY2027", quote: "Revenue growth 105.85% versus 85.23%" }] });
+    expect(result.evidenceRefs).toHaveLength(1);
+  });
+
+  it("leaves a newer verified reading unknown when fiscal periods cannot be compared", async () => {
+    const result = await reconcileField("NVDA", "revenueAccelerating", "2026-12-04", [reading("claude", "Q2 FY2027")], async () => true, { ...numeric, period: "quarter ended 2026-07-31", periodEnd: "2026-07-31" }, null, { storedVerify: async () => true });
+    expect(result).toMatchObject({ value: null, verified: false, agreement: "disputed" });
+  });
+});
+
+it("does not settle a newer verified revenue dispute with an older quarter", async () => {
+  const refs = [{ claim: "fundamentals.revenueAccelerating", url: "https://www.sec.gov/latest", publishedAt: "2026-11-17", fiscalPeriod: "Q3 FY2027", quote: "Latest earnings." }];
+  const findings = [false, true].map((value, i) => ({ ...finding(i ? "codex" : "claude", value), fundamentals: { revenueAccelerating: value }, evidence: { items: refs } }));
+  const result = await reconcileField("NVDA", "revenueAccelerating", "2026-12-04", findings, async () => true,
+    { currentGrowth: 106, priorGrowth: 85, revenueAccelerating: true, revenueDeclining: false, period: "Q2 FY2027", periodEnd: "2026-07-26", publishedAt: "2026-08-26", source: "https://data.sec.gov/facts" });
+  expect(result).toMatchObject({ value: null, verified: false, agreement: "disputed" });
+});
+
+it("keeps failed revenue citations out of the selected extractor evidence", async () => {
+  const valid = { claim: "fundamentals.revenueAccelerating", url: "https://www.sec.gov/valid", publishedAt: "2026-08-26", fiscalPeriod: "Q2 FY2027", quote: "Checked revenue." };
+  const bad = { ...valid, url: "https://www.sec.gov/failed", publishedAt: "2026-11-17", fiscalPeriod: "Q3 FY2027" };
+  const result = await reconcileField("NVDA", "revenueAccelerating", "2026-12-04", [{ ...finding("claude", true), fundamentals: { revenueAccelerating: true }, evidence: { items: [valid, bad] } }], async () => false, null, null, { storedVerify: async (ref) => ref.url === valid.url });
+  expect(result).toMatchObject({ value: true, verified: true, evidenceRefs: [valid] });
 });

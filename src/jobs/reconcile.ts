@@ -52,6 +52,18 @@ export function primaryResearchReadings(rows: ResearchRow[], asOf: string): Map<
   }
   return bySymbol;
 }
+const revenuePeriod = (period: string) => {
+  const quarter = /\bQ([1-4])\s*FY\s*(\d{4})\b/i.exec(period);
+  return quarter ? Number(quarter[2]) * 4 + Number(quarter[1]) : null;
+};
+function revenueEvidenceOrder(ref: EvidenceRef, revenue: RevenueResult): number | null {
+  if (!ref.publishedAt || !isIsoDate(ref.publishedAt) || !ref.fiscalPeriod) return null;
+  const end = /\b(?:quarter|half) ended (\d{4}-\d{2}-\d{2})\b/i.exec(ref.fiscalPeriod)?.[1];
+  if (end && isIsoDate(end)) return Math.abs(Date.parse(end) - Date.parse(revenue.periodEnd)) <= 7 * 86_400_000 ? 0 : end.localeCompare(revenue.periodEnd);
+  const candidate = revenuePeriod(ref.fiscalPeriod), selected = revenuePeriod(revenue.period);
+  if (candidate !== null && selected !== null) return candidate - selected;
+  return null;
+}
 export interface ReconcileExtras { storedVerify?: EvidenceVerifier; eps?: EpsResult | null; catalyst?: CatalystResult | null; research?: ResearchReading[] }
 export async function reconcileField(symbol: string, field: string, asOf: string, findings: AgentFinding[], verify: EvidenceVerifier, sec?: RevenueResult | null, insider?: InsiderResult | null, extras: ReconcileExtras = {}): Promise<ConsensusField> {
   const agents = Object.fromEntries(findings.map((item) => [item.runner.name, item])) as Partial<Record<Agent, AgentFinding>>;
@@ -59,6 +71,7 @@ export async function reconcileField(symbol: string, field: string, asOf: string
   const values = [valueOf(agents.claude, field), valueOf(agents.codex, field)];
   const claim = `${MACRO_FIELDS.has(field) ? "macro" : "fundamentals"}.${field}`;
   const evidenceRefs = findings.flatMap((item) => item.evidence.items.filter((entry) => entry.claim === claim));
+  const verifiedRefs: EvidenceRef[] = [];
   let agreement: Agreement = findings.length < 2 ? "single" : "disputed";
   let value: boolean | null = null;
   let verified = false;
@@ -66,9 +79,11 @@ export async function reconcileField(symbol: string, field: string, asOf: string
   if (findings.length === 2 && values[0] !== null && values[0] === values[1]) {
     const checks = await Promise.all(findings.map(async (item) => {
       if (item.confidence === "low") return false;
-      if (values[0] === false) return true;
+      if (values[0] === false && !["revenueAccelerating", "revenueDeclining"].includes(field)) return true;
       const refs = item.evidence.items.filter((entry) => entry.claim === claim);
-      return (await Promise.all(refs.map((entry) => verify(entry, asOf)))).some(Boolean);
+      const checked = await Promise.all(refs.map(async (entry) => ({ entry, passed: await verify(entry, asOf) })));
+      verifiedRefs.push(...checked.filter((item) => item.passed).map((item) => item.entry));
+      return values[0] === false || checked.some((item) => item.passed);
     }));
     if (checks.every(Boolean)) { agreement = "agree"; value = values[0]; verified = true; reason = value === false ? "Both agents independently report false" : "Both agents agree and supporting evidence passed"; }
     else reason = "Agreement lacks verified, fresh evidence";
@@ -79,18 +94,39 @@ export async function reconcileField(symbol: string, field: string, asOf: string
   const singleValue = valueOf(single, field);
   if (single && extras.storedVerify && singleValue !== null && !MACRO_FIELDS.has(field) && !FORCED_NULL_FIELDS.has(field)) {
     const refs = single.evidence.items.filter((entry) => entry.claim === claim);
-    const passed = single.confidence !== "low" && (await Promise.all(refs.map((entry) => extras.storedVerify!(entry, asOf)))).some(Boolean);
+    const checked = single.confidence !== "low" ? await Promise.all(refs.map(async (entry) => ({ entry, passed: await extras.storedVerify!(entry, asOf) }))) : [];
+    verifiedRefs.push(...checked.filter((item) => item.passed).map((item) => item.entry));
+    const passed = checked.some((item) => item.passed);
     if (passed) { agreement = "verified_single"; value = singleValue; verified = true; reason = `One extractor (${single.runner.name}); its quote matched stored source text`; }
     else reason = single.confidence === "low" ? "One extractor with low confidence" : "One extractor; no cited quote matched stored, display-allowed source text";
   }
+  const revenueField = ["revenueAccelerating", "revenueDeclining"].includes(field);
+  if (revenueField && findings.length === 2 && values[0] !== values[1]) {
+    const checked = await Promise.all(findings.filter((item) => item.confidence !== "low").flatMap((item) => item.evidence.items.filter((ref) => ref.claim === claim))
+      .map(async (entry) => ({ entry, passed: await verify(entry, asOf) })));
+    verifiedRefs.push(...checked.filter((item) => item.passed).map((item) => item.entry));
+  }
+  if (revenueField) {
+    const currentRefs = verifiedRefs.filter((ref) => ref.publishedAt && isIsoDate(ref.publishedAt) && ref.publishedAt <= asOf);
+    verifiedRefs.splice(0, verifiedRefs.length, ...currentRefs);
+    evidenceRefs.splice(0, evidenceRefs.length, ...verifiedRefs);
+  }
   const deterministic = field === "revenueAccelerating" ? sec?.revenueAccelerating : field === "revenueDeclining" ? sec?.revenueDeclining : undefined;
-  if (deterministic !== undefined) {
+  const newerVerifiedRevenue = sec && verifiedRefs.some((ref) => (revenueEvidenceOrder(ref, sec) ?? 0) > 0);
+  const incomparableRevenue = sec && verifiedRefs.some((ref) => revenueEvidenceOrder(ref, sec) === null && (ref.publishedAt ?? "") > sec.publishedAt);
+  if (sec && deterministic !== undefined && incomparableRevenue && !newerVerifiedRevenue) {
+    agreement = "disputed"; value = null; verified = false;
+    reason = "Newer verified revenue evidence has no comparable fiscal period; older numeric revenue cannot settle the current reading";
+    evidenceRefs.splice(0, evidenceRefs.length, ...verifiedRefs);
+  } else if (sec && deterministic !== undefined && !newerVerifiedRevenue) {
     const conflict = values.some((v) => v !== null && v !== deterministic);
     agreement = conflict ? "xbrl_override" : agreement === "agree" ? "agree" : "xbrl_override";
     value = deterministic; verified = true;
     const revenueSource = sec?.source.includes("eodhd.com") ? "EODHD" : "SEC";
     reason = conflict ? `${revenueSource} revenue facts override agent claim for ${sec?.period}` : `${revenueSource} revenue facts confirm ${sec?.period}`;
-    if (sec) evidenceRefs.push({ claim: `fundamentals.${field}`, url: sec.source, publishedAt: asOf, fiscalPeriod: sec.period, quote: `Revenue growth ${sec.currentGrowth.toFixed(2)}% versus ${sec.priorGrowth.toFixed(2)}%` });
+    evidenceRefs.splice(0, evidenceRefs.length, { claim: `fundamentals.${field}`, url: sec.source, publishedAt: sec.publishedAt, fiscalPeriod: sec.period, quote: `Revenue growth ${sec.currentGrowth.toFixed(2)}% versus ${sec.priorGrowth.toFixed(2)}%` });
+  } else if (deterministic !== undefined && newerVerifiedRevenue) {
+    evidenceRefs.splice(0, evidenceRefs.length, ...verifiedRefs);
   }
   if (field === "insiderOrInstitutionalBuying" && insider && insider.value !== null) {
     // Stored Form 4 lines decide, like SEC revenue facts. A conflicting agent claim is overridden and the reason says so. The page names the source SEC Form 4.

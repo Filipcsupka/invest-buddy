@@ -6,7 +6,7 @@ import { eodhdPrivateUse } from "./eodhd-private-use";
 /** SEC companyfacts quarters and EODHD half-years use only comparable filed periods. */
 export interface SecFact { start?: string; end: string; val: number; accn: string; fy: number; fp: string; form: string; filed: string; frame?: string }
 export interface CompanyFacts { facts: { "us-gaap"?: Record<string, { units: Record<string, SecFact[]> }> } }
-export interface RevenueResult { currentGrowth: number; priorGrowth: number; revenueAccelerating: boolean; revenueDeclining: boolean; period: string; source: string; detail?: string }
+export interface RevenueResult { currentGrowth: number; priorGrowth: number; revenueAccelerating: boolean; revenueDeclining: boolean; period: string; periodEnd: string; publishedAt: string; source: string; detail?: string }
 type RevenueQuarter = SecFact & { derived?: "fy-minus-quarters" | "fy-minus-9m" };
 const day = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 const duration = (fact: SecFact) => fact.start ? day(fact.end) - day(fact.start) : NaN;
@@ -84,11 +84,12 @@ function halfYearRevenue(facts: SecFact[], asOf: string, source: string): Revenu
   const currentGrowth = (latest.val / yearAgoHalf.val - 1) * 100;
   const priorGrowth = (priorHalf.val / priorYearAgoHalf.val - 1) * 100;
   return { currentGrowth, priorGrowth, revenueAccelerating: currentGrowth > priorGrowth, revenueDeclining: currentGrowth < 0,
-    period: `half ended ${latest.end}`, source };
+    period: `half ended ${latest.end}`, periodEnd: latest.end, publishedAt: latest.filed, source };
 }
 
 export function revenueFromCompanyFacts(data: CompanyFacts, asOf: string): RevenueResult | null {
   const gaap = data.facts["us-gaap"] ?? {};
+  const candidates: RevenueResult[] = [];
   for (const concept of REVENUE_CONCEPTS) {
     // Each calculation stays within one GAAP concept and one SEC unit.
     const facts = gaap[concept]?.units?.USD;
@@ -101,7 +102,7 @@ export function revenueFromCompanyFacts(data: CompanyFacts, asOf: string): Reven
       .sort((a, b) => b.end.localeCompare(a.end))[0];
     if (latestEodhd && eodhdHalf(latestEodhd)) {
       const half = halfYearRevenue(facts, asOf, source);
-      if (half) return half;
+      if (half) candidates.push(half);
       continue;
     }
     const byPeriod = quarters(facts, asOf);
@@ -116,11 +117,11 @@ export function revenueFromCompanyFacts(data: CompanyFacts, asOf: string): Reven
     const priorGrowth = (priorQuarter.val / priorYearAgo.val - 1) * 100;
     const derived = [latest, priorQuarter, yearAgo, priorYearAgo].filter((fact) => fact.derived)
       .map((fact) => `${fact.fp} FY${fact.fy} derived from 10-K (${fact.derived === "fy-minus-9m" ? "FY minus 9M" : "FY minus Q1–Q3"})`);
-    return { currentGrowth, priorGrowth, revenueAccelerating: currentGrowth > priorGrowth, revenueDeclining: currentGrowth < 0,
-      period: `${latest.fp} FY${latest.fy}`, source,
-      ...(derived.length ? { detail: [...new Set(derived)].join("; ") } : {}) };
+    candidates.push({ currentGrowth, priorGrowth, revenueAccelerating: currentGrowth > priorGrowth, revenueDeclining: currentGrowth < 0,
+      period: `${latest.fp} FY${latest.fy}`, periodEnd: latest.end, publishedAt: latest.filed, source,
+      ...(derived.length ? { detail: [...new Set(derived)].join("; ") } : {}) });
   }
-  return null;
+  return candidates.sort((a, b) => b.periodEnd.localeCompare(a.periodEnd) || b.publishedAt.localeCompare(a.publishedAt))[0] ?? null;
 }
 const cache = new Map<string, { day: string; value: unknown }>();
 let previousRequest = 0;
@@ -187,7 +188,6 @@ export async function secRevenueStored(db: Queryable, symbol: string, asOf: stri
   return result ? { ...result, source: companyfactsSource(cik) } : null;
 }
 
-/** Stored EODHD facts, then SEC facts; live SEC is the last fallback. */
 export async function eodhdRevenueStored(db: Queryable, symbol: string, asOf: string): Promise<RevenueResult | null> {
   const from = new Date(`${asOf}T00:00:00Z`);
   from.setUTCFullYear(from.getUTCFullYear() - HISTORY_YEARS);
@@ -204,16 +204,22 @@ export async function eodhdRevenueStored(db: Queryable, symbol: string, asOf: st
       fy: row.fy, fp: row.fp, form: "EODHD", filed: row.filed });
     byUnit.set(row.unit, list);
   }
+  const candidates: RevenueResult[] = [];
   for (const facts of byUnit.values()) {
     const value = revenueFromCompanyFacts({ facts: { "us-gaap": { Revenues: { units: { USD: facts } } } } }, asOf);
-    if (value) return { ...value, period: value.period.startsWith("half ended ") ? value.period : `quarter ended ${[...facts].sort((a, b) => b.end.localeCompare(a.end))[0].end}`,
-      source: "https://eodhd.com/financial-apis/stock-etfs-fundamental-data-feeds" };
+    if (value) candidates.push({ ...value, period: value.period.startsWith("half ended ") ? value.period : `quarter ended ${value.periodEnd}`,
+      source: "https://eodhd.com/financial-apis/stock-etfs-fundamental-data-feeds" });
   }
-  return null;
+  return candidates.sort((a, b) => b.periodEnd.localeCompare(a.periodEnd) || b.publishedAt.localeCompare(a.publishedAt))[0] ?? null;
 }
 
 export function revenueLookup(db: Queryable, fallback?: (symbol: string, asOf: string) => Promise<RevenueResult | null>) {
-  return async (symbol: string, asOf: string): Promise<RevenueResult | null> =>
-    (eodhdPrivateUse() ? await eodhdRevenueStored(db, symbol, asOf).catch(() => null) : null) ??
-    (await secRevenueStored(db, symbol, asOf).catch(() => null)) ?? (fallback ? fallback(symbol, asOf) : null);
+  return async (symbol: string, asOf: string): Promise<RevenueResult | null> => {
+    const [vendor, sec] = await Promise.all([
+      eodhdPrivateUse() ? eodhdRevenueStored(db, symbol, asOf).catch(() => null) : null,
+      secRevenueStored(db, symbol, asOf).catch(() => null),
+    ]);
+    if (vendor && sec) return vendor.periodEnd > sec.periodEnd && day(vendor.periodEnd) - day(sec.periodEnd) > 7 ? vendor : sec;
+    return sec ?? vendor ?? (fallback ? fallback(symbol, asOf) : null);
+  };
 }
