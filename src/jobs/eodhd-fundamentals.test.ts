@@ -171,10 +171,10 @@ describe("EODHD refresh scheduling", () => {
     expect(dueForRefresh(null, { attemptedAt: "2025-10-15T00:00:00Z", latestReportDate: null }, "2025-10-21")).toBe(false);
     expect(dueForRefresh("2025-10-15", { attemptedAt: "2025-10-18T00:00:00Z", latestReportDate: "2025-10-17", lastExpectedReportDate: "2025-10-15" }, "2025-11-10")).toBe(false);
     expect(dueForRefresh("2025-10-15", { attemptedAt: "2025-10-18T00:00:00Z", latestReportDate: "2025-10-13", lastExpectedReportDate: "2025-10-15" }, "2025-11-10")).toBe(false);
-    expect(dueForRefresh("2025-10-15", { attemptedAt: "2025-10-18T00:00:00Z", latestReportDate: "2025-07-15", lastExpectedReportDate: "2025-10-15" }, "2025-10-21")).toBe(false);
+    expect(dueForRefresh("2025-10-15", { attemptedAt: "2025-10-18T00:00:00Z", latestReportDate: "2025-07-15", lastExpectedReportDate: "2025-10-15" }, "2025-10-21")).toBe(true);
     expect(dueForRefresh("2025-10-15", { attemptedAt: "2025-10-18T00:00:00Z", latestReportDate: "2025-07-15", lastExpectedReportDate: "2025-10-15" }, "2025-11-01")).toBe(true);
     expect(dueForRefresh("2025-10-15", { attemptedAt: "2025-10-18T00:00:00Z", latestReportDate: "2025-07-15", lastExpectedReportDate: "2025-07-15" }, "2025-10-21")).toBe(true);
-    expect(dueForRefresh("2025-10-15", { attemptedAt: "2025-10-20T00:00:00Z", latestReportDate: "2025-07-15", lastExpectedReportDate: "2025-10-15" }, "2025-10-21")).toBe(false);
+    expect(dueForRefresh("2025-10-15", { attemptedAt: "2025-10-20T00:00:00Z", latestReportDate: "2025-07-15", lastExpectedReportDate: "2025-10-15" }, "2025-10-21")).toBe(true);
     expect(dueForRefresh("2025-10-15", { attemptedAt: "2025-10-18T00:00:00Z", latestReportDate: "2025-10-15" }, "2025-10-21")).toBe(false);
     expect(dueForRefresh(null, { attemptedAt: "2025-07-13T00:00:00Z", latestReportDate: "2025-07-12" }, "2025-10-21")).toBe(true);
   });
@@ -278,4 +278,26 @@ describe("EODHD sector and industry", () => {
       expect(await read()).toEqual({ sector: "Industrials", industry: "Software - Application", observed: "2026-10-21" });
     } finally { await pool.query("ROLLBACK"); await pool.end(); }
   });
+});
+
+it("retries recent earnings daily until revenue and EPS cover the report independently", () => {
+  const state = { attemptedAt: "2026-12-02T01:30:00Z", latestReportDate: "2026-12-02", lastExpectedReportDate: "2026-12-02", latestRevenuePeriod: "2026-07-31", latestRevenueReportDate: "2026-12-02", latestEpsPeriod: "2026-10-31" };
+  expect(dueForRefresh("2026-12-02", state, "2026-12-02")).toBe(false);
+  expect(dueForRefresh("2026-12-02", state, "2026-12-03")).toBe(true);
+  expect(dueForRefresh("2026-12-02", { ...state, latestRevenuePeriod: "2026-10-31" }, "2026-12-03")).toBe(false);
+  expect(dueForRefresh(null, state, "2026-12-03")).toBe(true);
+  expect(dueForRefresh("2026-12-02", { ...state, attemptedAt: "2026-12-20T01:30:00Z" }, "2026-12-21")).toBe(false);
+  expect(dueForRefresh("2026-12-02", { ...state, attemptedAt: "2026-12-20T01:30:00Z" }, "2027-01-03")).toBe(true);
+});
+
+it("serves older pending refreshes before recent retries within the daily cap", async () => {
+  const subjects = Array.from({ length: 26 }, (_, i) => ({ ticker: `T${String(i).padStart(2, "0")}`, vendorSymbol: `T${String(i).padStart(2, "0")}.US` }));
+  const stateRows = subjects.map((row, i) => ({ ticker: row.ticker, attempted_at: i === 25 ? "2026-12-01T00:00:00Z" : "2026-12-03T00:00:00Z", latest_report_date: "2026-12-02", last_expected_report_date: "2026-12-02", revenue_period: "2026-07-31", revenue_report_date: "2026-09-01", eps_period: "2026-10-31" }));
+  const db = { query: async (sql: string) => ({ rows: sql.includes("FROM eodhd_fundamentals_refresh") ? stateRows : [] }) } as never;
+  const calls: string[] = [];
+  const api = { earningsCalendar: async () => ({ earnings: [] }), fundamentals: async (symbol: string) => { calls.push(symbol); return fundamentals; }, getCallCosts: () => ({}) };
+  const result = await runEodhdFundamentals(db, api, { dryRun: true, subjects, now: new Date("2026-12-04T01:30:00Z"), maxSymbols: 25 });
+  expect(result).toMatchObject({ due: 26, attempted: 25 });
+  expect(calls[0]).toBe("T25.US");
+  expect(calls).not.toContain("T24.US");
 });

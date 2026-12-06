@@ -19,19 +19,21 @@ const SOURCE = "eodhd";
 const DAY = 86_400_000;
 const shift = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 export interface Subject { ticker: string; vendorSymbol: string }
-export interface RefreshState { attemptedAt: string; latestReportDate: string | null; lastExpectedReportDate?: string | null }
+export interface RefreshState { attemptedAt: string; latestReportDate: string | null; lastExpectedReportDate?: string | null; latestRevenuePeriod?: string | null; latestRevenueReportDate?: string | null; latestEpsPeriod?: string | null }
 export interface FundamentalsClient { fundamentals(symbol: string, filter?: string): Promise<Fundamentals>; earningsCalendar(options: { from: string; to: string }): Promise<EarningsCalendar>; getCallCosts(): Record<string, number> }
 export interface RunOptions { dryRun?: boolean; maxSymbols?: number; filter?: string; only?: string[]; subjects?: Subject[]; now?: Date }
 
-/** Match reports within three days, retry a missed expected report after 14 days, and refresh every 100 days without a calendar match.
- * The 100-day collection interval also covers half-year reporters whose scoring freshness is 200 days.
- */
 export function dueForRefresh(expected: string | null, state: RefreshState | undefined, today: string): boolean {
   if (!state) return true;
   if (state.attemptedAt.slice(0, 10) <= shift(today, -100)) return true;
-  if (!expected || (state.latestReportDate ?? "") >= shift(expected, -3)) return false;
-  if (state.lastExpectedReportDate !== expected) return true;
-  return state.attemptedAt.slice(0, 10) <= shift(today, -14);
+  const revenueBehindEps = Boolean(state.latestEpsPeriod && (!state.latestRevenuePeriod || Date.parse(state.latestEpsPeriod) - Date.parse(state.latestRevenuePeriod) > 7 * DAY));
+  const revenueBehindExpected = Boolean(expected && state.latestRevenueReportDate !== undefined && (state.latestRevenueReportDate ?? "") < shift(expected, -3));
+  const earningsBehindExpected = Boolean(expected && (state.latestReportDate ?? "") < shift(expected, -3));
+  if (!revenueBehindEps && !revenueBehindExpected && !earningsBehindExpected) return false;
+  if (expected && state.lastExpectedReportDate !== expected) return true;
+  const reference = expected ?? state.latestReportDate;
+  const retryDays = reference && reference >= shift(today, -14) ? 1 : 14;
+  return state.attemptedAt.slice(0, 10) <= shift(today, -retryDays);
 }
 
 /** A ticker with no EODHD mapping and no active listing is returned in `unresolved`; the run records it as a failure and continues. */
@@ -50,12 +52,20 @@ export async function loadSubjects(db: Pick<pg.Pool, "query">, only?: string[]):
     unresolved: result.rows.filter((row) => !row.vendor_symbol).map((row) => row.ticker) };
 }
 
-async function states(db: Pick<pg.Pool, "query">): Promise<Map<string, RefreshState>> {
-  const result = await db.query<{ ticker: string; attempted_at: string; latest_report_date: string | null; last_expected_report_date: string | null }>(
-    `SELECT ticker,to_char(attempted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS attempted_at,
-      latest_report_date::text,last_expected_report_date::text FROM eodhd_fundamentals_refresh`);
+async function states(db: Pick<pg.Pool, "query">, today: string): Promise<Map<string, RefreshState>> {
+  const result = await db.query<{ ticker: string; attempted_at: string; latest_report_date: string | null; last_expected_report_date: string | null; revenue_period: string | null; revenue_report_date: string | null; eps_period: string | null }>(
+    `SELECT r.ticker,to_char(r.attempted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS attempted_at,
+      r.latest_report_date::text,r.last_expected_report_date::text, revenue.period_end::text AS revenue_period,
+      revenue.filed::text AS revenue_report_date, earnings.fiscal_date_ending::text AS eps_period
+     FROM eodhd_fundamentals_refresh r
+     LEFT JOIN LATERAL (SELECT period_end,filed FROM fundamentals_pit WHERE ticker=r.ticker AND source_id='eodhd'
+       AND concept='Revenues' AND period_end<=$1::date AND filed<=$1::date AND first_seen_at::date<=$1::date
+       ORDER BY period_end DESC,filed DESC,id DESC LIMIT 1) revenue ON true
+     LEFT JOIN LATERAL (SELECT fiscal_date_ending FROM eps_history WHERE ticker=r.ticker AND source_id='eodhd'
+       AND fiscal_date_ending<=$1::date AND reported_date<=$1::date AND observed_at::date<=$1::date AND reported_eps IS NOT NULL
+       ORDER BY fiscal_date_ending DESC,observed_at DESC LIMIT 1) earnings ON true`, [today]);
   return new Map(result.rows.map((row) => [row.ticker, { attemptedAt: row.attempted_at, latestReportDate: row.latest_report_date,
-    lastExpectedReportDate: row.last_expected_report_date }]));
+    lastExpectedReportDate: row.last_expected_report_date, latestRevenuePeriod: row.revenue_period, latestRevenueReportDate: row.revenue_report_date, latestEpsPeriod: row.eps_period }]));
 }
 
 /**
@@ -96,8 +106,9 @@ async function collectEodhdFundamentals(db: pg.Pool | null, api: FundamentalsCli
   }
   const expected = new Map<string, string>();
   for (const row of observations) if (row.reportDate <= today && row.reportDate > (expected.get(row.ticker) ?? "")) expected.set(row.ticker, row.reportDate);
-  const last = db ? await states(db) : new Map<string, RefreshState>();
-  const due = subjects.filter((row) => dueForRefresh(expected.get(row.ticker) ?? last.get(row.ticker)?.lastExpectedReportDate ?? null, last.get(row.ticker), today));
+  const last = db ? await states(db, today) : new Map<string, RefreshState>();
+  const due = subjects.filter((row) => dueForRefresh(expected.get(row.ticker) ?? last.get(row.ticker)?.lastExpectedReportDate ?? null, last.get(row.ticker), today))
+    .sort((a, b) => (last.get(a.ticker)?.attemptedAt ?? "").localeCompare(last.get(b.ticker)?.attemptedAt ?? ""));
   const picked = due.slice(0, options.maxSymbols ?? 25);
   let facts = 0, eps = 0, attempted = 0, refreshed = 0, stoppedEarly = false;
   const failed: string[] = [...unresolved];

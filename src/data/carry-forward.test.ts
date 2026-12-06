@@ -52,3 +52,20 @@ describe("carry-forward windows", () => {
     expect(old.value).toBe(true);
   });
 });
+
+it.each(["revenueAccelerating", "revenueDeclining"])("does not refresh false %s by recomputing it", (field) => {
+  const r = row({ field, value: false, as_of: "2026-12-04", evidence_refs: [{ url: "https://data.sec.gov/facts", publishedAt: "2026-08-26" }] });
+  expect(basisDate(r)).toBe("2026-08-26");
+  expect(carryState(r, "2026-12-04")).toMatchObject({ state: "fresh" });
+  expect(carryState(r, "2026-12-05")).toMatchObject({ state: "expired", windowDays: 100 });
+  expect(carryField(r, "2026-12-05")).toMatchObject({ value: null, verified: false });
+});
+
+it("retains the half-year numeric revenue window without extending quarterly evidence", () => {
+  const ref = { url: "https://eodhd.com/financial-apis/stock-etfs-fundamental-data-feeds", publishedAt: "2026-06-01", fiscalPeriod: "half ended 2025-12-31", quote: "Revenue growth 10.00% versus 5.00%" };
+  const r = row({ field: "revenueDeclining", value: false, agreement: "xbrl_override", as_of: "2026-12-04", evidence_refs: [ref] });
+  expect(carryState(r, "2026-12-04")).toMatchObject({ state: "fresh" });
+  expect(carryState(r, "2026-12-19")).toMatchObject({ state: "expired", windowDays: 200 });
+  expect(carryState({ ...r, evidence_refs: [ref, { ...ref, fiscalPeriod: "quarter ended 2026-03-31" }] }, "2026-12-04")).toMatchObject({ state: "expired", windowDays: 100 });
+  expect(carryState({ ...r, agreement: "verified_single" }, "2026-12-04")).toMatchObject({ state: "expired", windowDays: 100 });
+});

@@ -5,7 +5,7 @@ export const carryForwardEnabled = (env: Record<string, string | undefined> = pr
 
 export interface ConsensusRow {
   symbol?: string; field: string; as_of: string; value: boolean | null; agreement: string;
-  agent_values: Record<string, { value?: boolean | null; runId: string }>; evidence_refs: { url: string; publishedAt?: string; quote?: string }[];
+  agent_values: Record<string, { value?: boolean | null; runId: string }>; evidence_refs: { url: string; publishedAt?: string; fiscalPeriod?: string; quote?: string }[];
   verified: boolean; reason: string; carried_from?: string | null;
 }
 export type CarryState = { state: "fresh" } | { state: "carried"; carriedFrom: string; windowDays: number } | { state: "expired"; carriedFrom: string; windowDays: number };
@@ -16,13 +16,9 @@ export const ageDays = (from: string, to: string) => Math.floor((day(to) - day(f
 /** Date the row's data came from: its own scan date, or the scan date it was copied from. */
 export const originOf = (row: Pick<ConsensusRow, "as_of" | "carried_from">) => (row.carried_from ?? row.as_of).slice(0, 10);
 
-/**
- * Date the freshness window counts from. A true claim carries its newest cited publication date (never later than the scan date),
- * because the claim was only as fresh as its evidence when it was verified. Everything else counts from the scan date.
- */
-export function basisDate(row: Pick<ConsensusRow, "as_of" | "carried_from" | "value" | "evidence_refs">): string {
+export function basisDate(row: Pick<ConsensusRow, "as_of" | "carried_from" | "value" | "evidence_refs"> & { field?: string }): string {
   const origin = originOf(row);
-  if (row.value !== true) return origin;
+  if (row.value !== true && !["revenueAccelerating", "revenueDeclining"].includes(row.field ?? "")) return origin;
   const dates = (row.evidence_refs ?? []).map((ref) => ref.publishedAt?.slice(0, 10)).filter((d): d is string => !!d && Number.isFinite(day(d)));
   if (!dates.length) return origin;
   const newest = dates.sort().at(-1) as string;
@@ -31,7 +27,8 @@ export function basisDate(row: Pick<ConsensusRow, "as_of" | "carried_from" | "va
 
 /** Fresh: scanned on the requested date. Otherwise carried while inside the field's window (same windows as evidence), then expired. */
 export function carryState(row: ConsensusRow, asOf: string): CarryState {
-  const windowDays = freshnessDays[row.field] ?? 30;
+  const halfYearRevenue = ["revenueAccelerating", "revenueDeclining"].includes(row.field) && ["xbrl_override", "agree"].includes(row.agreement) && row.evidence_refs.length === 1 && row.evidence_refs.every((ref) => /^half ended \d{4}-\d{2}-\d{2}$/.test(ref.fiscalPeriod ?? "") && /^Revenue growth /.test(ref.quote ?? "") && (ref.url === "https://eodhd.com/financial-apis/stock-etfs-fundamental-data-feeds"));
+  const windowDays = halfYearRevenue ? 200 : freshnessDays[row.field] ?? 30;
   const carriedFrom = originOf(row);
   if (ageDays(basisDate(row), asOf) <= windowDays && !row.carried_from && row.as_of.slice(0, 10) === asOf) return { state: "fresh" };
   return ageDays(basisDate(row), asOf) > windowDays ? { state: "expired", carriedFrom, windowDays } : { state: "carried", carriedFrom, windowDays };

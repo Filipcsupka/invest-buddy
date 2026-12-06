@@ -35,7 +35,7 @@ function fake(rows: Stored[], opts: { cik?: number | null; display?: boolean } =
 describe("secRevenueStored", () => {
   it("accelerating: current growth above prior, SEC companyfacts URL as source", async () => {
     const result = await secRevenueStored(fake(rowsOf(fixture)).db, "NVDA", "2025-08-05");
-    expect(result).toMatchObject({ revenueAccelerating: true, revenueDeclining: false, period: "Q2 FY2026", source: "https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json" });
+    expect(result).toMatchObject({ revenueAccelerating: true, revenueDeclining: false, period: "Q2 FY2026", periodEnd: "2025-06-30", publishedAt: "2025-08-01", source: "https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json" });
     expect(result?.currentGrowth).toBeCloseTo(50);
     expect(result?.priorGrowth).toBeCloseTo(20);
   });
@@ -75,7 +75,7 @@ describe("secRevenueStored", () => {
 });
 
 describe("revenueLookup", () => {
-  const live = { currentGrowth: 1, priorGrowth: 0, revenueAccelerating: true, revenueDeclining: false, period: "Q1 FY1", source: "https://data.sec.gov/live" };
+  const live = { currentGrowth: 1, priorGrowth: 0, revenueAccelerating: true, revenueDeclining: false, period: "Q1 FY1", periodEnd: "2025-03-31", publishedAt: "2025-04-30", source: "https://data.sec.gov/live" };
   it("prefers stored facts, falls back to live only without a stored answer", async () => {
     const stored = await revenueLookup(fake(rowsOf(fixture)).db, async () => live)("NVDA", "2025-08-05");
     expect(stored?.period).toBe("Q2 FY2026");
@@ -109,4 +109,28 @@ describe("reconcile with stored revenue", () => {
     const foreign = await reconcileField("TSM", "revenueAccelerating", "2025-08-05", [], verify, null);
     expect(foreign).toMatchObject({ value: null, verified: false });
   });
+});
+
+it("selects a newer SEC quarter over older EODHD revenue even when the older quarter is refiled later", async () => {
+  vi.stubEnv("EODHD_PRIVATE_USE", "on");
+  const vendor = rowsOf(fixture).filter((row) => row.periodStart && row.periodStart.slice(5) === (row.fp === "Q1" ? "01-01" : "04-01")).map((row) => row.periodEnd === "2025-06-30" ? { ...row, filed: "2025-11-25" } : row);
+  const sec = rowsOf(fixture);
+  sec.push({ ...sec[0], periodStart: "2024-07-01", periodEnd: "2024-09-30", filed: "2024-11-10", accession: "prior-q3", fy: 2025, fp: "Q3", value: 150 });
+  sec.push({ ...sec[0], periodStart: "2025-07-01", periodEnd: "2025-09-30", filed: "2025-11-15", accession: "current-q3", fy: 2026, fp: "Q3", value: 220 });
+  const db: Queryable = { query: async (sql: string, args: unknown[] = []) => sql.includes("source_id='eodhd'")
+    ? { rows: vendor.map((row) => ({ unit: row.unit, period_start: row.periodStart, period_end: row.periodEnd, value: String(row.value), accession: row.accession, fy: row.fy, fp: row.fp, filed: row.filed })) as never[] }
+    : fake(sec).db.query(sql, args) };
+  const selected = await revenueLookup(db)("SNOW", "2025-12-04");
+  expect(selected).toMatchObject({ period: "Q3 FY2026", periodEnd: "2025-09-30", publishedAt: "2025-11-15", revenueAccelerating: false });
+  expect(selected?.source).toContain("data.sec.gov");
+});
+
+it("prefers SEC fiscal labels when the vendor rounds the same quarter end to month end", async () => {
+  vi.stubEnv("EODHD_PRIVATE_USE", "on");
+  const vendor = rowsOf(fixture).filter((row) => row.periodStart && row.periodStart.slice(5) === (row.fp === "Q1" ? "01-01" : "04-01"));
+  const sec = rowsOf(fixture).map((row) => row.periodEnd === "2025-06-30" ? { ...row, periodEnd: "2025-06-26" } : row);
+  const db: Queryable = { query: async (sql: string, args: unknown[] = []) => sql.includes("source_id='eodhd'")
+    ? { rows: vendor.map((row) => ({ unit: row.unit, period_start: row.periodStart, period_end: row.periodEnd, value: String(row.value), accession: row.accession, fy: row.fy, fp: row.fp, filed: row.filed })) as never[] }
+    : fake(sec).db.query(sql, args) };
+  expect(await revenueLookup(db)("NVDA", "2025-08-05")).toMatchObject({ period: "Q2 FY2026", periodEnd: "2025-06-26", source: expect.stringContaining("data.sec.gov") });
 });
