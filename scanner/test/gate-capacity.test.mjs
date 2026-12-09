@@ -182,6 +182,13 @@ test("current priority uses the last completed real session on weekends, holiday
   assert.deepEqual(priorityGateDates(new Date("2026-12-06T05:30:00Z")), ["2026-12-06", "2026-12-05"]);
 });
 
+test("after the US close the current priority is the next gate date of that session", () => {
+  assert.deepEqual(priorityGateDates(new Date("2026-12-09T22:12:00Z")), ["2026-12-10"]);
+  assert.deepEqual(priorityGateDates(new Date("2026-12-09T23:59:00Z")), ["2026-12-10"]);
+  assert.deepEqual(priorityGateDates(new Date("2026-12-10T00:30:00Z")), ["2026-12-10"]);
+  assert.deepEqual(priorityGateDates(new Date("2026-12-09T12:00:00Z")), ["2026-12-09"]);
+});
+
 test("deadline and cancellation block new calls and clip call timeouts", () => {
   assert.throws(() => capacityTimeout({ ...options, capacity: { deadline: Date.now() - 1 } }), (error) => error.capacityStop === "deadline");
   assert.throws(() => capacityTimeout({ ...options, capacity: { deadline: Date.now() + 10000, cancelled: true } }), (error) => error.capacityStop === "cancelled");
