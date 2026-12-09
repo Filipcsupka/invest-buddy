@@ -25,11 +25,16 @@ import { resolveLocale } from "@/app/[locale]/locale";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ locale: string; key: string }> };
+const validKey = (key: string) => /^[A-Za-z0-9:._-]{1,80}$/.test(key);
+const decodedKey = (key: string) => {
+  try { return decodeURIComponent(key); } catch { return ""; }
+};
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await requireEtfScreeningAccess();
   const locale = await resolveLocale(params);
-  const { key } = await params;
-  if (!/^[A-Za-z0-9:._-]{1,80}$/.test(key)) notFound();
+  const { key: rawKey } = await params;
+  const key = decodedKey(rawKey);
+  if (!validKey(key)) notFound();
   const result = await etfCatalogDetail(key.toUpperCase());
   if (!result) notFound();
   return pageMetadata(locale, `/etf/fund/${encodeURIComponent(result.fund.listingKey)}`, result.fund.name, getEtfMessages(locale).fundLede);
@@ -37,8 +42,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 async function EtfFundPage({ params }: Props) {
   await requireEtfScreeningAccess();
   const locale = await resolveLocale(params);
-  const { key } = await params;
-  if (!/^[A-Za-z0-9:._-]{1,80}$/.test(key)) notFound();
+  const { key: rawKey } = await params;
+  const key = decodedKey(rawKey);
+  if (!validKey(key)) notFound();
   const result = await etfCatalogDetail(key.toUpperCase());
   if (!result) notFound();
   const { fund, sample } = result;
