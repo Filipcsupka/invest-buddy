@@ -64,10 +64,21 @@ async function storedInterestFactsUncached(ticker: string): Promise<InterestFact
   const db = getPool();
   if (!db) return { operatingIncome: null, interestExpense: null };
   try {
-    const read = async (concept: string) => (await fundamentalsHistory(db, ticker, concept, { limit: 80 })).rows;
-    const operatingIncome = await read("OperatingIncomeLoss");
-    const interest: Record<string, FundamentalsHistoryRow[]> = {};
-    for (const concept of INTEREST_EXPENSE_CONCEPTS) interest[concept] = await read(concept);
+    const concepts = ["OperatingIncomeLoss", ...INTEREST_EXPENSE_CONCEPTS];
+    const result = await db.query<FundamentalsHistoryRow & { value: string | number }>(
+      `WITH ranked AS (
+         SELECT f.concept, f.unit, f.period_start::text AS "periodStart", f.period_end::text AS "periodEnd", f.fy, f.fp, f.form,
+                f.filed::text AS filed, f.accession, f.value, f.id,
+                row_number() OVER (PARTITION BY f.concept ORDER BY f.filed DESC, f.id DESC) AS position
+           FROM fundamentals_pit f
+          WHERE f.ticker=$1 AND f.concept=ANY($2::text[])
+            AND EXISTS (SELECT 1 FROM data_sources s WHERE s.id=f.source_id AND s.display_allowed)
+       )
+       SELECT concept, unit, "periodStart", "periodEnd", fy, fp, form, filed, accession, value
+         FROM ranked WHERE position<=80 ORDER BY concept, filed DESC, id DESC`, [ticker, concepts]);
+    const grouped = Object.groupBy(result.rows.map((row) => ({ ...row, value: Number(row.value) })), (row) => row.concept);
+    const operatingIncome = grouped.OperatingIncomeLoss ?? [];
+    const interest = Object.fromEntries(INTEREST_EXPENSE_CONCEPTS.map((concept) => [concept, grouped[concept] ?? []]));
     return pickInterestFacts(operatingIncome, interest);
   } catch {
     return { operatingIncome: null, interestExpense: null };
