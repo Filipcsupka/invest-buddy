@@ -12,6 +12,7 @@ import type { CorporateAction } from "../data/corporate-actions";
 import { EodhdClient, EodhdHttpError, type BulkLastDayBar, type BulkSplit, type EodBar, type Split } from "../data-providers/eodhd/client";
 import { runLoggedJob } from "./job-log";
 import { instrumentRegion, loadRegions, REGION_BENCHMARKS, type Region } from "../universe/region";
+import { lastCompletedSession } from "../data/trading-calendar";
 
 /** SPY always; a region's benchmark joins when the universe holds one of its listings. `regions` comes from loadRegions, as in the macro job. */
 export function withBenchmarks(tickers: string[], regions?: Map<string, Region>): string[] {
@@ -26,7 +27,7 @@ type EodhdPricesClient = Pick<EodhdClient, "eod" | "splits" | "getCallCosts"> & 
 };
 export type PriceMode = "daily" | "backfill";
 export interface EodhdPriceOptions { mode: PriceMode; dryRun?: boolean; now?: () => Date; unmapped?: string[]; recordActions?: (actions: CorporateAction[]) => Promise<void> }
-export interface EodhdPriceResult extends PriceRunRecord { callCost: number; insufficientHistory: string[] }
+export interface EodhdPriceResult extends PriceRunRecord { callCost: number; insufficientHistory: string[]; stale: number }
 const fatal = (error: unknown) => error instanceof EodhdHttpError && [401, 402, 403].includes(error.status) || Boolean(error && typeof error === "object" && "code" in error && typeof error.code === "string" && /^[0-9A-Z]{5}$/.test(error.code));
 
 /** EODHD's adjusted_close includes dividends and must not be used for price history. */
@@ -86,14 +87,19 @@ export async function loadEodhdPriceSymbols(db: pg.Pool, tickers: string[]): Pro
 }
 
 export async function runEodhdPrices(client: EodhdPricesClient, repository: PriceRepository, symbols: PriceSymbol[], options: EodhdPriceOptions): Promise<EodhdPriceResult> {
-  const startedAt = (options.now?.() ?? new Date()).toISOString();
+  const now = options.now?.() ?? new Date();
+  const startedAt = now.toISOString();
+  const targetSession = options.mode === "daily" ? lastCompletedSession(now) : null;
   const failures: PriceRunRecord["failures"] = (options.unmapped ?? []).map((ticker) => ({ ticker, reason: "unresolved EODHD symbol or currency" }));
   const insufficientHistory: string[] = [];
+  const dailyNewest: { symbol: PriceSymbol; date: string }[] = [];
   let succeeded = 0, barsWritten = 0, barsRevised = 0;
   const save = async (symbol: PriceSymbol, rows: EodBar[], splits: Split[]) => {
     try {
       const actions = splitActions(symbol.ticker, splits);
       const bars = barsFromHistory(rows, actions);
+      const newest = bars.at(-1)?.date;
+      if (!newest) throw new Error("no valid bars");
       if (options.mode === "backfill") {
         const stored = await repository.countSince(symbol.ticker, bars[0].date);
         if (stored > bars.length) throw new Error(`fetched ${bars.length} bars but ${stored} are stored for the same range; kept stored bars`);
@@ -105,7 +111,8 @@ export async function runEodhdPrices(client: EodhdPricesClient, repository: Pric
         barsWritten += result.written;
         barsRevised += result.revised;
       }
-      succeeded++;
+      if (targetSession) dailyNewest.push({ symbol, date: newest });
+      else succeeded++;
     } catch (error) { if (fatal(error)) throw error; failures.push({ ticker: symbol.ticker, reason: error instanceof Error ? error.message : "invalid bars" }); }
   };
   const single = async (symbol: PriceSymbol) => {
@@ -159,9 +166,20 @@ export async function runEodhdPrices(client: EodhdPricesClient, repository: Pric
       catch (error) { if (fatal(error)) throw error; failures.push({ ticker: symbol.ticker, reason: error instanceof Error ? error.message : "history request failed" }); }
     }
   }
+  const exchangeNewest = new Map<string, string>();
+  for (const { symbol, date } of dailyNewest) if (date > (exchangeNewest.get(symbol.exchange) ?? "")) exchangeNewest.set(symbol.exchange, date);
+  const staleByTarget = new Map<string, string[]>();
+  for (const { symbol, date } of dailyNewest) {
+    const exchangeDate = exchangeNewest.get(symbol.exchange) ?? date;
+    const target = targetSession && (symbol.exchange === "US" || targetSession < exchangeDate) ? targetSession : exchangeDate;
+    if (date < target) staleByTarget.set(target, [...staleByTarget.get(target) ?? [], symbol.ticker]);
+    else succeeded++;
+  }
+  for (const [target, tickers] of staleByTarget) process.stderr.write(`WARN stale EODHD prices for ${target}: ${tickers.join(", ")}\n`);
+  const stale = [...staleByTarget.values()].reduce((sum, tickers) => sum + tickers.length, 0);
   const run: PriceRunRecord = { provider: "eodhd", startedAt, requested: symbols.length + (options.unmapped?.length ?? 0), succeeded, failed: failures.length, barsWritten, barsRevised, failures, stoppedReason: null };
   if (!options.dryRun) await repository.recordRun(run);
-  return { ...run, callCost: Object.values(client.getCallCosts()).reduce((sum, cost) => sum + cost, 0), insufficientHistory };
+  return { ...run, callCost: Object.values(client.getCallCosts()).reduce((sum, cost) => sum + cost, 0), insufficientHistory, stale };
 }
 
 export async function runEodhdPricesWithCallLog(db: Pick<pg.Pool, "query">, client: EodhdPricesClient, repository: PriceRepository,
@@ -180,6 +198,7 @@ export async function runEodhdPricesWithCallLog(db: Pick<pg.Pool, "query">, clie
       startedAt: history.startedAt,
       requested: history.requested + daily.requested,
       succeeded: history.succeeded + daily.succeeded,
+      stale: history.stale + daily.stale,
       failed: history.failed + daily.failed,
       barsWritten: history.barsWritten + daily.barsWritten,
       barsRevised: history.barsRevised + daily.barsRevised,
@@ -190,6 +209,10 @@ export async function runEodhdPricesWithCallLog(db: Pick<pg.Pool, "query">, clie
     const calls = Object.values(client.getCallCosts()).reduce((sum, cost) => sum + cost, 0);
     if (!options.dryRun && calls > 0) await logEodhdCalls(db, "eodhd-prices", calls);
   }
+}
+
+export function priceExitCode(result: Pick<EodhdPriceResult, "requested" | "succeeded" | "stale">): 0 | 1 {
+  return result.requested > 0 && result.succeeded + result.stale === 0 ? 1 : 0;
 }
 
 export interface EodhdPriceArgs { mode: PriceMode; dryRun: boolean; fixture: boolean; only?: string[] }
@@ -220,10 +243,10 @@ async function main() {
     const history = JSON.parse(readFileSync(join(folder, "eod.json"), "utf8")) as EodBar[];
     const fixtureBulk = (async (_exchange: string, options: { filter: "extended" } | { type: "splits" }) => "type" in options ? [] : bulk) as EodhdPricesClient["eodBulkLastDay"];
     const fixtureClient: EodhdPricesClient = { eod: async () => history, splits: async () => [], eodBulkLastDay: fixtureBulk, getCallCosts: () => ({ "exchanges-list": 0, "exchange-symbol-list": 0, eod: 0, splits: 0, "eod-bulk-last-day": 0, fundamentals: 0, "calendar/earnings": 0, news: 0, "sec-filings/form4": 0 }) };
-    const result = await runEodhdPrices(fixtureClient, new MemoryPriceRepository(), [{ ticker: "MSFT", vendorSymbol: "MSFT.US", exchange: "US", code: "MSFT", currency: "USD" }], args);
+    const result = await runEodhdPrices(fixtureClient, new MemoryPriceRepository(), [{ ticker: "MSFT", vendorSymbol: "MSFT.US", exchange: "US", code: "MSFT", currency: "USD" }], { ...args, now: () => new Date(`${history[0].date}T22:00:00Z`) });
     process.stdout.write(`${JSON.stringify({ mode: args.mode, ...result, fixture: true, dryRun: true })}\n`);
-    if (result.requested > 0 && result.succeeded === 0) process.exitCode = 1;
-    return { requested: result.requested, succeeded: result.succeeded, failures: result.failed, callCost: 0 };
+    if (priceExitCode(result)) process.exitCode = 1;
+    return { requested: result.requested, succeeded: result.succeeded, stale: result.stale, failures: result.failed, partial: result.stale > 0, callCost: 0 };
   }
   if (!process.env.DATABASE_URL || !process.env.EODHD_API_KEY) throw new Error("DATABASE_URL and EODHD_API_KEY are required; no request was made");
   const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -235,10 +258,10 @@ async function main() {
     if (unknown.length) throw new Error(`Unknown ticker(s): ${unknown.join(", ")}`);
     const { symbols, unmapped } = await loadEodhdPriceSymbols(db, args.only ?? universe);
     const result = await runEodhdPricesWithCallLog(db, api, new PostgresPriceRepository(db), symbols, { ...args, unmapped, recordActions: (actions) => insertCorporateActions(db, actions).then(() => undefined) });
-    process.stdout.write(`${JSON.stringify({ mode: args.mode, requested: result.requested, succeeded: result.succeeded, failed: result.failed, barsWritten: result.barsWritten, barsRevised: result.barsRevised, insufficientHistory: result.insufficientHistory, estimatedCalls: result.callCost, dryRun: args.dryRun })}\n`);
+    process.stdout.write(`${JSON.stringify({ mode: args.mode, requested: result.requested, succeeded: result.succeeded, stale: result.stale, failed: result.failed, barsWritten: result.barsWritten, barsRevised: result.barsRevised, insufficientHistory: result.insufficientHistory, estimatedCalls: result.callCost, dryRun: args.dryRun })}\n`);
     for (const failure of result.failures) process.stderr.write(`WARN ${failure.ticker}: ${failure.reason}\n`);
-    if (result.requested > 0 && result.succeeded === 0) process.exitCode = 1;
-    return { requested: result.requested, succeeded: result.succeeded, failures: result.failed, estimatedCalls: result.callCost };
+    if (priceExitCode(result)) process.exitCode = 1;
+    return { requested: result.requested, succeeded: result.succeeded, stale: result.stale, failures: result.failed, partial: result.stale > 0, estimatedCalls: result.callCost };
   } finally { await db.end(); }
 }
 
