@@ -1,3 +1,4 @@
+import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
 import { readListingFacts, sectorGroupsFor } from "./shortlist-sectors";
 
@@ -19,6 +20,37 @@ describe("readListingFacts", () => {
   it("skips the query for no tickers", async () => {
     const db = { query: async () => { throw new Error("no query expected"); } } as never;
     expect((await readListingFacts(db, [], "2026-11-10")).size).toBe(0);
+  });
+
+  it("uses symbol indexes and reads 540 listings within two seconds", async () => {
+    const db = new PGlite();
+    try {
+      await db.exec(`CREATE TABLE instruments (ticker text PRIMARY KEY, sector text NOT NULL);
+        CREATE TABLE instrument_ids (ticker text NOT NULL, vendor_symbols jsonb NOT NULL, valid_from date NOT NULL, valid_to date);
+        CREATE TABLE symbols (vendor_symbol text PRIMARY KEY, code text NOT NULL, exchange text NOT NULL, sector text, industry text, currency text, sector_observed_on date, CHECK (vendor_symbol=code||'.'||exchange));
+        INSERT INTO instruments (ticker,sector) SELECT 'WL'||g,'Technology' FROM generate_series(1,540) g;
+        INSERT INTO symbols (vendor_symbol,code,exchange,sector,currency,sector_observed_on) SELECT 'WL'||g||'.US','WL'||g,'US','Technology','USD','2026-11-01' FROM generate_series(1,540) g;
+        ANALYZE symbols`);
+      const tickers = Array.from({ length: 540 }, (_, index) => `WL${index + 1}`);
+      let sql = "";
+      const capture = { query: async (text: string, params: unknown[]) => {
+        sql = text;
+        return db.query(text, params);
+      } } as never;
+      const start = performance.now();
+      const facts = await readListingFacts(capture, tickers, "2026-12-01");
+      const elapsed = performance.now() - start;
+      const plan = (await db.query<{ "QUERY PLAN": string }>(`EXPLAIN (FORMAT TEXT) ${sql}`, [tickers, "2026-12-01"])).rows.map((row) => row["QUERY PLAN"]).join("\n");
+      console.log(`readListingFacts 540 rows: ${elapsed.toFixed(1)} ms`);
+      console.log(plan.split("\n").filter((line) => line.includes("symbols_pkey")).map((line) => line.trim()).join("; "));
+      expect(facts.size).toBe(540);
+      expect(facts.get("WL540")?.vendorSector).toBe("Technology");
+      expect(elapsed).toBeLessThan(2000);
+      expect(plan).toMatch(/Index Scan using symbols_pkey/);
+      expect(plan).not.toMatch(/Seq Scan on symbols/);
+    } finally {
+      await db.close();
+    }
   });
 });
 
