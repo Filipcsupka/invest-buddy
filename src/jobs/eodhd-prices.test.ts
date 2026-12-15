@@ -7,7 +7,7 @@ import { EodhdHttpError, type BulkLastDayBar, type BulkSplit, type EodBar, type 
 import { insertMemoryCorporateActions } from "../db/corporate-actions";
 import type { CorporateAction } from "../data/corporate-actions";
 import { MemoryPriceRepository } from "../db/prices";
-import { rawBar, barsFromHistory, loadEodhdPriceSymbols, runEodhdPrices, splitActions, type PriceSymbol } from "./eodhd-prices";
+import { rawBar, barsFromHistory, loadEodhdPriceSymbols, priceExitCode, runEodhdPrices, splitActions, type PriceSymbol } from "./eodhd-prices";
 
 const costs = (eod = 0, splits = 0, bulk = 0) => ({ "exchanges-list": 0, "exchange-symbol-list": 0, eod, splits, "eod-bulk-last-day": bulk, fundamentals: 0, "calendar/earnings": 0, news: 0, "sec-filings/form4": 0 });
 const symbols: PriceSymbol[] = [
@@ -80,6 +80,38 @@ describe("EODHD prices", () => {
       expect(repo.bars.get("NVDA")?.get(row.date)?.close).toBe(row.close);
       expect(warning).toHaveBeenCalledExactlyOnceWith("WARN stale EODHD prices for 2026-08-18: MSFT\n");
     } finally { warning.mockRestore(); }
+  });
+
+  it("judges each listing against the newest bar on its own exchange", async () => {
+    const row = bulkFixture[0] as EodBar;
+    const listed: PriceSymbol[] = [
+      ...symbols,
+      { ticker: "SAP", vendorSymbol: "SAP.XETRA", exchange: "XETRA", code: "SAP", currency: "EUR" },
+      { ticker: "BMW", vendorSymbol: "BMW.XETRA", exchange: "XETRA", code: "BMW", currency: "EUR" },
+    ];
+    const run = async (dates: Record<string, string>) => {
+      const client = { eod: async (symbol: string) => [{ ...row, date: dates[symbol] ?? row.date }], splits: async () => [] as Split[], eodBulkLastDay: noBulk, getCallCosts: () => costs(4, 4) };
+      return runEodhdPrices(client, new MemoryPriceRepository(), listed, { mode: "daily", now: fixtureNow });
+    };
+    const warning = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      expect(await run({ "SAP.XETRA": "2026-08-17", "BMW.XETRA": "2026-08-17" })).toMatchObject({ requested: 4, succeeded: 4, stale: 0, failed: 0 });
+      expect(warning).not.toHaveBeenCalled();
+      expect(await run({ "SAP.XETRA": "2026-08-17" })).toMatchObject({ requested: 4, succeeded: 3, stale: 1, failed: 0 });
+      expect(warning).toHaveBeenLastCalledWith("WARN stale EODHD prices for 2026-08-18: SAP\n");
+      expect(await run({ "SAP.XETRA": "2026-08-14", "BMW.XETRA": "2026-08-17", "NVDA.US": "2026-08-17" })).toMatchObject({ requested: 4, succeeded: 2, stale: 2, failed: 0 });
+      expect(warning.mock.calls.slice(-2).map(([message]) => message)).toEqual([
+        "WARN stale EODHD prices for 2026-08-18: NVDA\n",
+        "WARN stale EODHD prices for 2026-08-17: SAP\n",
+      ]);
+    } finally { warning.mockRestore(); }
+  });
+
+  it("fails the run only when no symbol has a saved bar", () => {
+    expect(priceExitCode({ requested: 3, succeeded: 0, stale: 3 })).toBe(0);
+    expect(priceExitCode({ requested: 3, succeeded: 1, stale: 2 })).toBe(0);
+    expect(priceExitCode({ requested: 3, succeeded: 0, stale: 0 })).toBe(1);
+    expect(priceExitCode({ requested: 0, succeeded: 0, stale: 0 })).toBe(0);
   });
 
   it("uses bulk prices and splits when an exchange has 100 tracked names", async () => {
