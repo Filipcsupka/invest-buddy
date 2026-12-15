@@ -50,6 +50,7 @@ export function priorityGateDate(now = new Date()) {
 export function priorityGateDates(now = new Date()) {
   const session = lastUsTradingDay(now);
   const day = new Date(now);
+  if (session === iso(now)) day.setUTCDate(day.getUTCDate() + 1);
   const dates = [];
   for (let i = 0; i < 8; i++) {
     const date = iso(day);

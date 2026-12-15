@@ -48,6 +48,13 @@ it("opens a US listing without an ISIN", async () => {
   expect(html).toContain("Not recorded");
 });
 
+it("opens a US listing from a percent-encoded route key", async () => {
+  process.env.DATA_MODE = "fixture";
+  const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ locale: "en", key: "NASDAQ%3AS021" }) }));
+  expect(html).toContain("NASDAQ:S021");
+  expect(html).toContain("United States");
+});
+
 it.each(["en", "sk"])("shows the scored rules and methodology in %s", async (locale) => {
   process.env.DATA_MODE = "fixture";
   scoreView.mockReturnValue(true);
