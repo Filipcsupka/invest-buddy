@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ unstable_cache: () => async () => { throw new Error("unstable_cache must not be used in the Next server"); }, revalidateTag: vi.fn() }));
-import { clearWebCache, MEMORY_BUDGET_BYTES, REVALIDATE_SECONDS, waitForWebCacheRefreshes, webCached } from "./web-cache";
+import { clearWebCache, MEMORY_BUDGET_BYTES, REVALIDATE_SECONDS, trackWebCacheRefreshes, webCached } from "./web-cache";
 import { purgeWebCache } from "./purge";
 
 const runtime = process.env.NEXT_RUNTIME;
@@ -53,14 +53,29 @@ describe("webCached in the Next server", () => {
     const read = webCached(vi.fn().mockResolvedValueOnce(1).mockImplementationOnce(() => gate.promise), "warm", ["scores"]);
     expect(await read()).toBe(1);
     purgeWebCache(["scores"]);
+    const refreshes = trackWebCacheRefreshes();
     expect(await read()).toBe(1);
     let settled = false;
-    const waiting = waitForWebCacheRefreshes().then(() => { settled = true; });
+    const waiting = refreshes().then(() => { settled = true; });
     await flush();
     expect(settled).toBe(false);
     gate.resolve(2);
     await waiting;
     expect(await read()).toBe(2);
+  });
+
+  it("waits only for refreshes started after tracking began", async () => {
+    const visitor = deferred<number>();
+    const other = webCached(vi.fn().mockResolvedValueOnce(1).mockImplementationOnce(() => visitor.promise), "visitor", ["scores"]);
+    expect(await other()).toBe(1);
+    purgeWebCache(["scores"]);
+    expect(await other()).toBe(1);
+    const refreshes = trackWebCacheRefreshes();
+    const warmed = webCached(vi.fn(async () => 3), "warmed", ["scores"]);
+    expect(await warmed()).toBe(3);
+    expect(await refreshes()).toEqual([]);
+    visitor.reject(new Error("visitor read failed"));
+    await flush();
   });
 
   it("leaves entries with other tags fresh", async () => {

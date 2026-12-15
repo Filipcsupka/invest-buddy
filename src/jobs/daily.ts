@@ -42,7 +42,7 @@ export async function runDaily(provider: UniverseProvider, repository: ScoreRepo
 }
 
 /**
- * Best-effort purge of the web pod's cached reads after the score and portfolio writes.
+ * Best-effort purge of the web pod's cached reads after the score and portfolio writes, then a warm of the shared reads.
  * Needs INGEST_BASE_URL (or WEB_BASE_URL) and INGEST_TOKEN. Never throws: the 300 s cache expiry is the fallback.
  */
 export async function purgeWebCacheRemote(env: Record<string, string | undefined> = process.env, fetchFn: typeof fetch = fetch): Promise<boolean> {
