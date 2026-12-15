@@ -104,6 +104,8 @@ describe("EODHD prices", () => {
         "WARN stale EODHD prices for 2026-08-18: NVDA\n",
         "WARN stale EODHD prices for 2026-08-17: SAP\n",
       ]);
+      expect(await run({ "MSFT.US": "2026-08-17", "NVDA.US": "2026-08-17", "SAP.XETRA": "2026-08-17", "BMW.XETRA": "2026-08-17" })).toMatchObject({ requested: 4, succeeded: 2, stale: 2, failed: 0 });
+      expect(warning).toHaveBeenLastCalledWith("WARN stale EODHD prices for 2026-08-18: MSFT, NVDA\n");
     } finally { warning.mockRestore(); }
   });
 

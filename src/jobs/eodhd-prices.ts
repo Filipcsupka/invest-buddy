@@ -171,7 +171,7 @@ export async function runEodhdPrices(client: EodhdPricesClient, repository: Pric
   const staleByTarget = new Map<string, string[]>();
   for (const { symbol, date } of dailyNewest) {
     const exchangeDate = exchangeNewest.get(symbol.exchange) ?? date;
-    const target = targetSession && targetSession < exchangeDate ? targetSession : exchangeDate;
+    const target = targetSession && (symbol.exchange === "US" || targetSession < exchangeDate) ? targetSession : exchangeDate;
     if (date < target) staleByTarget.set(target, [...staleByTarget.get(target) ?? [], symbol.ticker]);
     else succeeded++;
   }
