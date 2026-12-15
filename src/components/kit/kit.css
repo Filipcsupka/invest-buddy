@@ -1114,7 +1114,7 @@ a.kit-card:hover,
   overflow: hidden;
 }
 .kit-scan-head { display: grid; gap: 2px; margin-bottom: var(--s3, 0.75rem); }
-.kit-scan-title { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.kit-scan-title { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.01em; color: var(--ink-3); }
 .kit-scan-score { margin: 0; display: flex; align-items: baseline; gap: 0.6rem; font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
 .kit-scan-state { font-size: 0.85rem; font-weight: 700; letter-spacing: 0; color: var(--c); }
 .kit-scan-none { font-size: 1.1rem; color: var(--ink-3); }

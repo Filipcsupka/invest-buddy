@@ -63,7 +63,7 @@ export function NavLinks({ locale, label, items, sectionLabel, lock, audience = 
           );
         }
         const href = `/${locale}${item.href}`;
-        const current = pathname === href || (pathname.startsWith(`${href}/`) && !(item.href === "/etf" && pathname.startsWith(`${href}/track-record`))) || (item.href === "/dashboard" && pathname.startsWith(`/${locale}/company/`));
+        const current = pathname === href || (pathname.startsWith(`${href}/`) && !(item.href === "/etf" && pathname.startsWith(`${href}/track-record`))) || (item.href === "/stocks" && pathname.startsWith(`/${locale}/company/`));
         const tier = item.tier ?? "free";
         return (
           <Link key={item.href} href={href} aria-current={current ? "page" : undefined} title={item.text}>
