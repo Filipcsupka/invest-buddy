@@ -25,6 +25,7 @@
   --w: var(--st-none-wash);
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.375rem;
   max-width: 100%;
   min-height: 1.5rem;
@@ -41,9 +42,11 @@
 .kit-chip .icon {
   width: 0.875rem;
   height: 0.875rem;
+  flex: none;
 }
-.kit-chip {
-  white-space: nowrap;
+.kit-chip-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .kit-chip[data-state="setup"] {
   --c: var(--st-setup);

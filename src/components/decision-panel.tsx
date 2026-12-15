@@ -14,8 +14,10 @@ export function DecisionPanel({ locale, decision, drawdownRows }: { locale: Loca
       <h3>{pathLabel(locale, kind)} · {checkLabel(locale, state)}</h3>
       <ul>{checks.map((check) => {
         const rows = drawdownRows?.filter((item) => item.id === check.id || check.id === "drawdown-fundamentals" && (item.id === "drawdown-revenue" || item.id === "drawdown-positives")) ?? [];
-        const detail = rows.map((row) => `${row.name}: ${row.value}`).join("; ");
-        return <li key={check.id} data-check={check.state}>{checkText(check)}: {checkLabel(locale, check.state)}{detail ? ` · ${detail}` : ""}</li>;
+        const label = checkText(check);
+        const detail = rows.map((row) => row.name === label ? row.value : `${row.name}: ${row.value}`).join("; ");
+        const repeated = rows.length === 1 && rows[0].name === label;
+        return <li key={check.id} data-check={check.state}>{label}: {checkLabel(locale, check.state)}{detail ? repeated ? ` (${detail})` : ` · ${detail}` : ""}</li>;
       })}</ul>
     </div>;
   };

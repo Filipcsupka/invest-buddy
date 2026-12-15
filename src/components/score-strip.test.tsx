@@ -22,6 +22,13 @@ it("renders nothing when no name has a score", () => {
   expect(renderToStaticMarkup(<ScoreStrip locale="en" rows={[row(1, null)]} />)).toBe("");
 });
 
+it.each(["en", "sk"] as const)("uses distinct coverage labels in a %s score tile", (locale) => {
+  const scored = { ...row(1, 80), scores: { data: { earned: 7, evidenced: 8, percent: 70 }, technical: { earned: 6, evidenced: 9, percent: 60 } } } as ScreenRow;
+  const html = renderToStaticMarkup(<ScoreStrip locale={locale} rows={[scored]} />);
+  const labels = locale === "sk" ? ["Pokrytie údajov", "Pokrytie techniky"] : ["Data coverage", "Technical coverage"];
+  for (const label of labels) expect(html.split(label)).toHaveLength(2);
+});
+
 it("keeps the identity readable inside a linked score tile", () => {
   const identity = { ticker: "SAN.PA", eodhdCode: "SAN", name: "Sanofi SA", country: "France", exchange: "Euronext Paris", currency: "EUR", isin: "FR0000120578" };
   const html = renderToStaticMarkup(<ScoreStrip locale="en" rows={[{ ...row(1, 80), ticker: "SAN.PA", identity }]} />);
