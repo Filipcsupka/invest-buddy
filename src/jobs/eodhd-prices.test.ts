@@ -15,6 +15,7 @@ const symbols: PriceSymbol[] = [
   { ticker: "NVDA", vendorSymbol: "NVDA.US", exchange: "US", code: "NVDA", currency: "USD" },
 ];
 const noBulk = async () => { throw new Error("bulk should not be called"); };
+const fixtureNow = () => new Date("2026-08-18T22:00:00Z");
 const real = (name: string) => JSON.parse(readFileSync(join(process.cwd(), "src/data-providers/eodhd/fixtures/real", name), "utf8")).response;
 
 describe("EODHD prices", () => {
@@ -55,14 +56,30 @@ describe("EODHD prices", () => {
       eodBulkLastDay: noBulk, getCallCosts: () => costs(2, 2) };
     const repo = new MemoryPriceRepository();
     const actions: CorporateAction[] = [];
-    const result = await runEodhdPrices(client, repo, symbols, { mode: "daily", recordActions: async (rows) => { insertMemoryCorporateActions(actions, rows); } });
+    const result = await runEodhdPrices(client, repo, symbols, { mode: "daily", now: fixtureNow, recordActions: async (rows) => { insertMemoryCorporateActions(actions, rows); } });
     expect(requested).toEqual(["eod:MSFT.US", "splits:MSFT.US", "eod:NVDA.US", "splits:NVDA.US"]);
     expect(result).toMatchObject({ requested: 2, succeeded: 2, failed: 0, barsWritten: 2, callCost: 4 });
     expect(repo.provenance.get("MSFT")).toEqual({ sourceId: "eodhd", vendorSymbol: "MSFT.US", currency: "USD" });
     expect(repo.bars.get("MSFT")?.get(row.date)?.close).toBe(row.close);
     expect(actions).toMatchObject([{ ticker: "MSFT", ratio: 2, sourceId: "eodhd", detectedBy: "vendor" }, { ticker: "NVDA", ratio: 2 }]);
-    expect((await runEodhdPrices(client, repo, symbols, { mode: "daily", dryRun: true })).barsWritten).toBe(0);
+    expect((await runEodhdPrices(client, repo, symbols, { mode: "daily", now: fixtureNow, dryRun: true })).barsWritten).toBe(0);
     expect(repo.runs).toHaveLength(1);
+  });
+
+  it("counts an older individual bar as stale after saving it", async () => {
+    const row = bulkFixture[0] as EodBar;
+    const older = { ...row, date: "2026-08-17" };
+    const warning = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const repo = new MemoryPriceRepository();
+      const client = { eod: async (symbol: string) => [symbol === "MSFT.US" ? older : row], splits: async () => [] as Split[], eodBulkLastDay: noBulk, getCallCosts: () => costs(2, 2) };
+      const result = await runEodhdPrices(client, repo, symbols, { mode: "daily", now: fixtureNow });
+      expect(result).toMatchObject({ requested: 2, succeeded: 1, stale: 1, failed: 0, barsWritten: 2 });
+      expect(repo.runs).toMatchObject([{ requested: 2, succeeded: 1, failed: 0 }]);
+      expect(repo.bars.get("MSFT")?.get(older.date)?.close).toBe(older.close);
+      expect(repo.bars.get("NVDA")?.get(row.date)?.close).toBe(row.close);
+      expect(warning).toHaveBeenCalledExactlyOnceWith("WARN stale EODHD prices for 2026-08-18: MSFT\n");
+    } finally { warning.mockRestore(); }
   });
 
   it("uses bulk prices and splits when an exchange has 100 tracked names", async () => {
@@ -70,25 +87,35 @@ describe("EODHD prices", () => {
     const requests: string[] = [];
     const row = bulkFixture[0] as BulkLastDayBar;
     const client = { eod: async () => { throw new Error("individual EOD should not be called"); }, splits: async () => { throw new Error("individual splits should not be called"); },
-      eodBulkLastDay: async (_exchange: string, options: { type?: string }) => { requests.push(options.type ?? "eod"); return options.type === "splits" ? [{ code: "T0", exchange: "US", date: row.date, split: "2.000000/1.000000" }] as BulkSplit[] : tracked.map((s) => ({ ...row, code: s.code })); },
+      eodBulkLastDay: async (_exchange: string, options: { type?: string }) => { requests.push(options.type ?? "eod"); return options.type === "splits" ? [{ code: "T0", exchange: "US", date: row.date, split: "2.000000/1.000000" }] as BulkSplit[] : tracked.map((s) => ({ ...row, code: s.code, date: s.code === "T1" ? "2026-08-17" : row.date })); },
       getCallCosts: () => costs(0, 0, 200) };
-    const result = await runEodhdPrices(client as never, new MemoryPriceRepository(), tracked, { mode: "daily" });
-    expect(requests).toEqual(["eod", "splits"]);
-    expect(result).toMatchObject({ requested: 100, succeeded: 100, failed: 0, callCost: 200 });
+    const repo = new MemoryPriceRepository();
+    const warning = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const result = await runEodhdPrices(client as never, repo, tracked, { mode: "daily", now: fixtureNow });
+      expect(requests).toEqual(["eod", "splits"]);
+      expect(result).toMatchObject({ requested: 100, succeeded: 99, stale: 1, failed: 0, barsWritten: 100, callCost: 200 });
+      expect(repo.bars.get("T1")?.get("2026-08-17")?.close).toBe(row.close);
+      expect(warning).toHaveBeenCalledExactlyOnceWith("WARN stale EODHD prices for 2026-08-18: T1\n");
+    } finally { warning.mockRestore(); }
   });
 
   it("fetches a symbol missing from the bulk response on its own", async () => {
     const tracked = Array.from({ length: 100 }, (_, i): PriceSymbol => ({ ticker: `T${i}`, vendorSymbol: `T${i}.US`, exchange: "US", code: `T${i}`, currency: "USD" }));
     const row = bulkFixture[0] as BulkLastDayBar;
     const single: string[] = [];
-    const client = { eod: async (symbol: string) => { single.push(symbol); return [row as EodBar]; }, splits: async () => [] as Split[],
+    const client = { eod: async (symbol: string) => { single.push(symbol); return [{ ...row, date: "2026-08-17" } as EodBar]; }, splits: async () => [] as Split[],
       eodBulkLastDay: async (_exchange: string, options: { type?: string }) => options.type === "splits" ? [] : tracked.filter((s) => s.code !== "T7").map((s) => ({ ...row, code: s.code })),
       getCallCosts: () => costs(1, 1, 200) };
     const repo = new MemoryPriceRepository();
-    const result = await runEodhdPrices(client as never, repo, tracked, { mode: "daily" });
-    expect(single).toEqual(["T7.US"]);
-    expect(result).toMatchObject({ requested: 100, succeeded: 100, failed: 0 });
-    expect(repo.bars.get("T7")?.get(row.date)?.close).toBe(row.close);
+    const warning = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const result = await runEodhdPrices(client as never, repo, tracked, { mode: "daily", now: fixtureNow });
+      expect(single).toEqual(["T7.US"]);
+      expect(result).toMatchObject({ requested: 100, succeeded: 99, stale: 1, failed: 0 });
+      expect(repo.bars.get("T7")?.get("2026-08-17")?.close).toBe(row.close);
+      expect(warning).toHaveBeenCalledExactlyOnceWith("WARN stale EODHD prices for 2026-08-18: T7\n");
+    } finally { warning.mockRestore(); }
   });
 
   it("fetches every symbol individually after bulk HTTP 500", async () => {
@@ -98,16 +125,20 @@ describe("EODHD prices", () => {
     const callCosts = costs();
     const warning = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
-      const client = { eod: async (symbol: string) => { requested.push(`eod:${symbol}`); callCosts.eod++; return [row]; },
+      const client = { eod: async (symbol: string) => { requested.push(`eod:${symbol}`); callCosts.eod++; return [{ ...row, date: symbol === "T7.US" ? "2026-08-17" : row.date }]; },
         splits: async (symbol: string) => { requested.push(`splits:${symbol}`); callCosts.splits++; return [] as Split[]; },
         eodBulkLastDay: async () => { callCosts["eod-bulk-last-day"] += 100; throw new EodhdHttpError(500, "eod-bulk-last-day"); },
         getCallCosts: () => callCosts };
       const repo = new MemoryPriceRepository();
-      const result = await runEodhdPrices(client, repo, tracked, { mode: "daily" });
+      const result = await runEodhdPrices(client, repo, tracked, { mode: "daily", now: fixtureNow });
       expect(requested).toEqual(tracked.flatMap((symbol) => [`eod:${symbol.vendorSymbol}`, `splits:${symbol.vendorSymbol}`]));
-      expect(result).toMatchObject({ requested: 100, succeeded: 100, failed: 0, barsWritten: 100, callCost: 300 });
+      expect(result).toMatchObject({ requested: 100, succeeded: 99, stale: 1, failed: 0, barsWritten: 100, callCost: 300 });
       expect(repo.bars.size).toBe(100);
-      expect(warning).toHaveBeenCalledExactlyOnceWith("WARN US: bulk fallback to individual EOD and splits: EODHD eod-bulk-last-day: HTTP 500\n");
+      expect(repo.bars.get("T7")?.get("2026-08-17")?.close).toBe(row.close);
+      expect(warning.mock.calls.map(([message]) => message)).toEqual([
+        "WARN US: bulk fallback to individual EOD and splits: EODHD eod-bulk-last-day: HTTP 500\n",
+        "WARN stale EODHD prices for 2026-08-18: T7\n",
+      ]);
     } finally { warning.mockRestore(); }
   });
 
@@ -123,7 +154,7 @@ describe("EODHD prices", () => {
     const repo = new MemoryPriceRepository();
     const warning = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
-      const result = await runEodhdPrices(client, repo, tracked, { mode: "daily" });
+      const result = await runEodhdPrices(client, repo, tracked, { mode: "daily", now: fixtureNow });
       expect(result).toMatchObject({ requested: 100, succeeded: 99, failed: 1, barsWritten: 99, callCost: 300 });
       expect(result.failures).toEqual([{ ticker: "T7", reason: "split unavailable" }]);
       expect(repo.bars.has("T7")).toBe(false);
@@ -148,7 +179,7 @@ describe("EODHD prices", () => {
         }, getCallCosts: () => callCosts };
       const warning = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
       try {
-        const result = await runEodhdPrices(client as never, new MemoryPriceRepository(), tracked, { mode: "daily" });
+        const result = await runEodhdPrices(client as never, new MemoryPriceRepository(), tracked, { mode: "daily", now: fixtureNow });
         expect(requested).toEqual(tracked.map((symbol) => symbol.vendorSymbol));
         expect(result).toMatchObject({ requested: 100, succeeded: 100, failed: 0, callCost: bulkCalls * 100 + 200 });
         expect(warning).toHaveBeenCalledExactlyOnceWith(`WARN US: bulk fallback to individual EOD and splits: ${message}\n`);
@@ -160,7 +191,7 @@ describe("EODHD prices", () => {
     const tracked = Array.from({ length: 100 }, (_, i): PriceSymbol => ({ ticker: `T${i}`, vendorSymbol: `T${i}.US`, exchange: "US", code: `T${i}`, currency: "USD" }));
     const client = { eod: async () => { throw new Error("individual EOD should not be called"); }, splits: async () => [] as Split[],
       eodBulkLastDay: async () => { throw new EodhdHttpError(403, "eod-bulk-last-day"); }, getCallCosts: () => costs(0, 0, 100) };
-    await expect(runEodhdPrices(client, new MemoryPriceRepository(), tracked, { mode: "daily" })).rejects.toMatchObject({ status: 403 });
+    await expect(runEodhdPrices(client, new MemoryPriceRepository(), tracked, { mode: "daily", now: fixtureNow })).rejects.toMatchObject({ status: 403 });
   });
 
   it("backfills history and refuses a shorter replacement", async () => {
@@ -180,7 +211,7 @@ describe("EODHD prices", () => {
     const result = await runEodhdPrices({ eod: async () => [row], splits: async (symbol: string) => {
       if (symbol === "MSFT.US") throw new Error("splits unavailable");
       return [];
-    }, eodBulkLastDay: noBulk, getCallCosts: () => costs(2, 2) }, repo, symbols, { mode: "daily" });
+    }, eodBulkLastDay: noBulk, getCallCosts: () => costs(2, 2) }, repo, symbols, { mode: "daily", now: fixtureNow });
     expect(result).toMatchObject({ requested: 2, succeeded: 1, failed: 1 });
     expect(result.failures).toEqual([{ ticker: "MSFT", reason: "splits unavailable" }]);
     expect(repo.bars.has("MSFT")).toBe(false);
@@ -191,11 +222,11 @@ describe("EODHD prices", () => {
     const row = bulkFixture[0] as EodBar;
     const client = { eod: async (symbol: string) => [symbol === "MSFT.US" ? { ...row, high: 1, low: 2 } : row],
       splits: async () => [] as Split[], eodBulkLastDay: noBulk, getCallCosts: () => costs(2, 2) };
-    const result = await runEodhdPrices(client, new MemoryPriceRepository(), symbols, { mode: "daily" });
+    const result = await runEodhdPrices(client, new MemoryPriceRepository(), symbols, { mode: "daily", now: fixtureNow });
     expect(result).toMatchObject({ requested: 2, succeeded: 1, failed: 1 });
     expect(result.failures[0]).toMatchObject({ ticker: "MSFT", reason: expect.stringMatching(/invalid raw OHLC/) });
     const denied = { ...client, eod: async () => { throw new EodhdHttpError(403, "eod"); } };
-    await expect(runEodhdPrices(denied, new MemoryPriceRepository(), symbols, { mode: "daily" })).rejects.toMatchObject({ status: 403 });
+    await expect(runEodhdPrices(denied, new MemoryPriceRepository(), symbols, { mode: "daily", now: fixtureNow })).rejects.toMatchObject({ status: 403 });
   });
 
   it("resolves exchange collisions by explicit mapping, home hint, then US and continues past unresolved names", async () => {
@@ -213,7 +244,7 @@ describe("EODHD prices", () => {
     const mapped = await loadEodhdPriceSymbols(db as never, ["BMW", "CDR", "MSFT", "SAP.XETRA", "ABC.US", "ABC.LSE", "BAD", "MISSING"]);
     expect(mapped.symbols.map((s) => s.vendorSymbol)).toEqual(["BMW.XETRA", "CDR.WAR", "MSFT.US", "SAP.XETRA", "ABC.US", "ABC.LSE"]);
     expect(mapped.unmapped).toEqual(["BAD", "MISSING"]);
-    const result = await runEodhdPrices({ eod: async () => [bulkFixture[0]], splits: async () => [], eodBulkLastDay: noBulk, getCallCosts: () => costs(3, 3) }, new MemoryPriceRepository(), mapped.symbols, { mode: "daily", unmapped: mapped.unmapped });
+    const result = await runEodhdPrices({ eod: async () => [bulkFixture[0]], splits: async () => [], eodBulkLastDay: noBulk, getCallCosts: () => costs(3, 3) }, new MemoryPriceRepository(), mapped.symbols, { mode: "daily", now: fixtureNow, unmapped: mapped.unmapped });
     expect(result).toMatchObject({ requested: 8, succeeded: 6, failed: 2 });
     expect(result.failures.map((f) => f.ticker)).toEqual(["BAD", "MISSING"]);
   });
