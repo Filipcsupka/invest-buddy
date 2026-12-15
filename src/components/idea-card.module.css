@@ -6,10 +6,10 @@
   background: var(--sheet);
   max-width: 72ch;
 }
-.head { display: grid; gap: var(--s2); }
+.head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 .headline { font-size: var(--t-lede); line-height: 1.2; overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); font-size: var(--t-sm); color: var(--ink-3); }
-.flag { color: var(--ink); }
+.flag { min-width: 0; white-space: normal; overflow-wrap: anywhere; color: var(--ink); }
 .verdict { font-size: var(--t-prose); font-weight: 600; }
 .label { font-size: var(--t-xs); font-weight: 700; letter-spacing: 0.01em; text-transform: none; color: var(--ink-3); margin-bottom: var(--s2); }
 .list { padding-left: var(--s5); display: grid; gap: var(--s1); font-size: var(--t-base); }

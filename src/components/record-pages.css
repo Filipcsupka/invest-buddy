@@ -678,6 +678,8 @@
 /* ── Insiders ───────────────────────────────────────────────────────────────── */
 .rp-filter {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--s4);
   padding: var(--s4) var(--s5);
   border: 1px solid var(--rule);
@@ -709,6 +711,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  min-width: 0;
   gap: var(--s2) var(--s3);
 }
 .rp-filter-codes > span {
@@ -717,6 +720,8 @@
   color: var(--ink-2);
 }
 .rp-filter-codes .kit-tabs {
+  min-width: 0;
+  max-width: 100%;
   box-shadow: none;
   background: var(--sheet-hover);
 }
