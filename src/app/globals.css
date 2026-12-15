@@ -1727,6 +1727,12 @@ h3 {
     animation: scroll-cue-block linear both;
     animation-timeline: scroll(self block);
   }
+  main div:has(> table):focus-visible,
+  .co-tabs-list:focus-visible,
+  .side-scroll:focus-visible {
+    animation: none;
+    mask-image: none;
+  }
 }
 .screen {
   width: 100%;
