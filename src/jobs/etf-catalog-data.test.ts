@@ -40,10 +40,25 @@ describe("catalog storage and shortlist", () => {
     expect(inserts[1].args.at(-1)).toBe("2026-10-22");
   });
   it("ranks US and EU funds by group without a UCITS filter", () => {
-    const base: ShortlistRow = { listing_key: "NYSEARCA:SPY", mnemonic: "SPY", asset_class: "equity", region: "US", tracked_index: "S&P 500", aum_usd_m: 600000, ter_pct: 0.09, distribution: "dist", instrument_type: "ETF", enrichment_status: "ok", last_seen: "2026-10-21" };
+    const base: ShortlistRow = { listing_key: "NYSEARCA:SPY", mnemonic: "SPY", name: "SPDR S&P 500 ETF", replication: null, asset_class: "equity", region: "US", tracked_index: "S&P 500", aum_usd_m: 600000, ter_pct: 0.09, distribution: "dist", instrument_type: "ETF", enrichment_status: "ok", last_seen: "2026-10-21" };
     const rows = [base, { ...base, listing_key: "IE0000000001", mnemonic: "EUA", aum_usd_m: 100, distribution: "acc" }, { ...base, listing_key: "NASDAQ:BND", mnemonic: "BND", asset_class: "bond", region: "Global", tracked_index: "Bond index", aum_usd_m: 1000 }];
     expect(rankShortlist(rows,"2026-10-21",3)).toEqual(["NASDAQ:BND","IE0000000001","NYSEARCA:SPY"]);
     expect(rankShortlist([{ ...base, tracked_index: "A", aum_usd_m: null, ter_pct: 0.2 }, { ...base, listing_key: "NASDAQ:LOW", mnemonic: "LOW", tracked_index: "B", aum_usd_m: null, ter_pct: 0.1 }],"2026-10-21",2)).toEqual(["NASDAQ:LOW","NYSEARCA:SPY"]);
     expect(rankShortlist([{ ...base, last_seen: "2026-08-01" }],"2026-10-21")).toEqual([]);
+  });
+  it("keeps leveraged, inverse and buffer funds out without changing eligible order", () => {
+    const base: ShortlistRow = { listing_key: "NYSEARCA:SPY", mnemonic: "SPY", name: "SPDR S&P 500 ETF", replication: null, asset_class: "equity", region: "US", tracked_index: "S&P 500", aum_usd_m: 600000, ter_pct: 0.09, distribution: "dist", instrument_type: "ETF", enrichment_status: "ok", last_seen: "2026-10-21" };
+    const normal = [base, { ...base, listing_key: "NASDAQ:QQQ", mnemonic: "QQQ", name: "Invesco QQQ ETF", tracked_index: "Nasdaq 100", aum_usd_m: 100000 }];
+    const excluded = [
+      { ...base, listing_key: "NASDAQ:SQQQ", mnemonic: "SQQQ", name: "ProShares UltraPro Short QQQ", tracked_index: "Short QQQ", aum_usd_m: 900000 },
+      { ...base, listing_key: "NASDAQ:GDXU", mnemonic: "GDXU", name: "Leveraged Gold Miners ETF", tracked_index: "Gold miners", aum_usd_m: 800000 },
+      { ...base, listing_key: "NASDAQ:GDXD", mnemonic: "GDXD", name: "Inverse Gold Miners ETF", tracked_index: "Inverse gold miners", aum_usd_m: 700000 },
+      { ...base, listing_key: "NYSEARCA:FAUG", mnemonic: "FAUG", name: "August Buffer ETF", tracked_index: "August buffer", aum_usd_m: 650000 },
+      { ...base, listing_key: "NYSEARCA:FSEP", mnemonic: "FSEP", name: "September Buffer ETF", tracked_index: "September buffer", aum_usd_m: 640000 },
+      { ...base, listing_key: "NYSEARCA:OVER", mnemonic: "OVER", name: "Ordinary ETF", replication: "options income", tracked_index: "Options income", aum_usd_m: 630000 },
+    ];
+    expect(rankShortlist(normal, "2026-10-21")).toEqual(["NYSEARCA:SPY", "NASDAQ:QQQ"]);
+    expect(rankShortlist([...excluded, ...normal], "2026-10-21")).toEqual(["NYSEARCA:SPY", "NASDAQ:QQQ"]);
+    expect(rankShortlist([...excluded, ...normal], "2026-10-21", 1)).toEqual(["NYSEARCA:SPY"]);
   });
 });
