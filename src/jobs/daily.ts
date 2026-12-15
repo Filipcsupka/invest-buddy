@@ -49,13 +49,18 @@ export async function purgeWebCacheRemote(env: Record<string, string | undefined
   const base = env.INGEST_BASE_URL ?? env.WEB_BASE_URL;
   const token = env.INGEST_TOKEN;
   if (!base || !token) { process.stdout.write("Cache purge skipped: INGEST_BASE_URL and INGEST_TOKEN not both set\n"); return false; }
+  let step = "purge";
   try {
     const res = await fetchFn(`${base.replace(/\/+$/, "")}/api/revalidate`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ tags: ["scores", "portfolio"] }), signal: AbortSignal.timeout(5000) });
     if (!res.ok) { process.stdout.write(`Cache purge failed: HTTP ${res.status}\n`); return false; }
     process.stdout.write("Cache purged\n");
+    step = "warm";
+    const warm = await fetchFn(`${base.replace(/\/+$/, "")}/api/warm`, { method: "POST", headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
+    if (!warm.ok) { process.stdout.write(`Cache warm failed: HTTP ${warm.status}\n`); return false; }
+    process.stdout.write("Cache warmed\n");
     return true;
   } catch (error) {
-    process.stdout.write(`Cache purge failed: ${error instanceof Error ? error.name : "error"}\n`);
+    process.stdout.write(`Cache ${step} failed: ${error instanceof Error ? error.name : "error"}\n`);
     return false;
   }
 }

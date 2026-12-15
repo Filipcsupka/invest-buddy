@@ -2,7 +2,7 @@ import { cache } from "react";
 import { getPool } from "../db/pool";
 import { resolveInstrumentIdentities, unavailableIdentity } from "../db/instrument-identities";
 import { extendedOn, pageScoreRow, scoreExtended, scoringMember } from "../db/universe";
-import { CACHE_TAGS, webCached } from "./web-cache";
+import { CACHE_TAGS, waitForWebCacheRefreshes, webCached } from "./web-cache";
 import { LISTING_BAR_LIMIT, listingAudit, trimmedAudit } from "./audit-sql";
 import type { ScoreResult } from "../engine";
 import type { Instrument } from "./providers";
@@ -20,6 +20,9 @@ import { ruleStreaks } from "../db/rules-streak";
 import { publicHorizons } from "./public-horizons";
 import { latestShareCounts } from "./flag-facts";
 import { latestShortlist, latestModelPortfolio } from "./shortlist";
+import { latestStateChanges } from "./state-changes";
+import { currentSignals } from "./held-signals";
+import { latestEtfBandChanges } from "./etf-state-changes";
 
 export interface StoreRow { instrument: Instrument; result: ScoreResult }
 export interface StoreData<T> { rows: T; sample: boolean; lastUpdated: string | null; stale: boolean }
@@ -154,13 +157,17 @@ export const latestPortfolio = cache(webCached(latestPortfolioUncached, "latest-
  * Fills shared page caches at server start (instrumentation). Fire and forget: never throws, never blocks readiness.
  * Per-ticker reads (company page, dataset freshness) fill on first visit; warming 500 of them would delay the listing reads.
  */
-export async function warmWebCaches(): Promise<void> {
-  if (fixtureMode() || noPool()) return;
+export async function warmWebCaches(): Promise<boolean> {
+  if (fixtureMode() || noPool()) return false;
   const started = Date.now();
   const scores = latestScores();
+  const portfolio = latestPortfolio();
   const shortlist = latestShortlist();
-  const results = await Promise.allSettled([scores, instrumentUniverse(), latestPortfolio(), ruleStreaks(), publicHorizons(), shortlist,
-    scores.then((data) => latestShareCounts(data.rows.map((row) => row.instrument.ticker))), latestModelPortfolio("public"), latestModelPortfolio("owner")]);
-  const failed = results.filter((result) => result.status === "rejected").length;
+  const results = await Promise.allSettled([scores, instrumentUniverse(), portfolio, ruleStreaks(), publicHorizons(), shortlist,
+    scores.then((data) => latestShareCounts(data.rows.map((row) => row.instrument.ticker))), latestModelPortfolio("public"), latestModelPortfolio("owner"), latestStateChanges(), latestEtfBandChanges(),
+    Promise.all([scores, portfolio]).then(([data, snapshot]) => currentSignals(data.lastUpdated ?? data.rows[0]?.result.asOf ?? "", data.rows.map((row) => row.instrument.ticker), snapshot?.weights.filter((row) => row.weightPercent > 0).map((row) => row.symbol.toUpperCase()) ?? []))]);
+  const refreshes = await waitForWebCacheRefreshes();
+  const failed = [...results, ...refreshes].filter((result) => result.status === "rejected").length;
   console.log(JSON.stringify({ event: "web_cache_warm", durationMs: Date.now() - started, failed }));
+  return failed === 0;
 }
