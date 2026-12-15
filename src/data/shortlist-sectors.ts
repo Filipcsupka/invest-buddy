@@ -21,9 +21,14 @@ export async function readListingFacts(db: Query, tickers: readonly string[], as
        LEFT JOIN LATERAL (
          SELECT CASE WHEN s.sector_observed_on<=$2::date THEN s.sector END AS sector,
                 CASE WHEN s.sector_observed_on<=$2::date THEN s.industry END AS industry, s.currency
-           FROM symbols s
-          WHERE s.vendor_symbol=ids.vendor_symbols->>'eodhd' OR s.vendor_symbol=i.ticker OR (s.exchange='US' AND s.code=i.ticker)
-          ORDER BY CASE WHEN s.vendor_symbol=ids.vendor_symbols->>'eodhd' THEN 0 WHEN s.exchange='US' AND s.code=i.ticker THEN 1 ELSE 2 END, s.vendor_symbol
+           FROM (
+             SELECT matched.*, 0 AS priority FROM symbols matched WHERE matched.vendor_symbol=ids.vendor_symbols->>'eodhd'
+             UNION ALL
+             SELECT matched.*, 1 AS priority FROM symbols matched WHERE matched.vendor_symbol=i.ticker || '.US'
+             UNION ALL
+             SELECT matched.*, 2 AS priority FROM symbols matched WHERE matched.vendor_symbol=i.ticker
+           ) s
+          ORDER BY s.priority, s.vendor_symbol
           LIMIT 1) s ON true
       WHERE i.ticker = ANY($1::text[])`, [symbols, asOf]);
   return new Map(result.rows.map((row) => [row.ticker, {

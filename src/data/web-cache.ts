@@ -35,6 +35,11 @@ export function clearWebCache(): void {
   s.entries.clear(); s.inflight.clear(); s.generations.clear(); s.bytes = 0;
 }
 
+export function trackWebCacheRefreshes(): () => Promise<PromiseSettledResult<unknown>[]> {
+  const before = new Set(state().inflight.values());
+  return () => Promise.allSettled([...state().inflight.values()].filter((call) => !before.has(call)));
+}
+
 function store(key: string, value: unknown, gen: number) {
   const s = state();
   let bytes = 0;

@@ -1,8 +1,9 @@
+import { PGlite } from "@electric-sql/pglite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FundamentalsHistoryRow } from "../db/history";
 import { companyFlags } from "../engine/flags";
 import { FUNDAMENTALS_CONCEPTS, INTEREST_EXPENSE_CONCEPTS } from "./fundamentals-concepts";
-import { latestShareCounts, pickInterestFacts, storedShareCounts } from "./flag-facts";
+import { latestShareCounts, pickInterestFacts, storedInterestFacts, storedShareCounts } from "./flag-facts";
 import realCases from "../collectors/sources/fixtures/sec-real-collector-cases.json";
 import { parseCompanyfacts } from "../collectors/sources/companyfacts";
 
@@ -41,6 +42,48 @@ const row = (concept: string, value: number, over: Partial<FundamentalsHistoryRo
   concept, unit: "USD", periodStart: "2025-01-01", periodEnd: "2025-12-31", fy: 2025, fp: "FY", form: "10-K", filed: "2026-02-15", accession: "a-1", value, ...over,
 });
 const none = {} as Record<string, FundamentalsHistoryRow[]>;
+
+it("reads all interest concepts in one display-allowed query", async () => {
+  query.mockReset();
+  query.mockResolvedValueOnce({ rows: [row("OperatingIncomeLoss", 600), row("InterestExpense", 50)] });
+  expect(await storedInterestFacts("batch-one")).toEqual({ operatingIncome: 600, interestExpense: 50 });
+  expect(query).toHaveBeenCalledTimes(1);
+  expect(query.mock.calls[0][1]).toEqual(["BATCH-ONE", ["OperatingIncomeLoss", ...INTEREST_EXPENSE_CONCEPTS]]);
+  expect(query.mock.calls[0][0]).toMatch(/PARTITION BY f\.concept/);
+  expect(query.mock.calls[0][0]).toMatch(/s\.display_allowed/);
+});
+
+it("keeps the annual period and source rules in the batched SQL read", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`CREATE TABLE data_sources (id text PRIMARY KEY, display_allowed boolean NOT NULL);
+      CREATE TABLE fundamentals_pit (id bigserial PRIMARY KEY, ticker text NOT NULL, concept text NOT NULL, unit text NOT NULL, period_start date, period_end date NOT NULL, fy integer, fp text, form text NOT NULL, filed date NOT NULL, accession text NOT NULL, value numeric NOT NULL, source_id text NOT NULL);
+      INSERT INTO data_sources VALUES ('sec',true),('eodhd',false);
+      INSERT INTO fundamentals_pit (ticker,concept,unit,period_start,period_end,fy,fp,form,filed,accession,value,source_id) VALUES
+        ('BATCH-SQL','OperatingIncomeLoss','USD','2025-01-01','2025-12-31',2025,'FY','10-K','2026-02-01','original',500,'sec'),
+        ('BATCH-SQL','OperatingIncomeLoss','USD','2025-01-01','2025-12-31',2025,'FY','10-K/A','2026-03-01','restated',600,'sec'),
+        ('BATCH-SQL','InterestExpense','USD','2025-01-01','2025-12-31',2025,'FY','10-K','2026-02-01','private',1,'eodhd'),
+        ('BATCH-SQL','InterestExpense','USD','2024-01-01','2024-12-31',2024,'FY','10-K','2025-02-01','older',40,'sec'),
+        ('BATCH-SQL','InterestExpenseNonoperating','USD','2025-01-01','2025-12-31',2025,'FY','10-K','2026-02-01','public',50,'sec')`);
+    query.mockReset();
+    let statement = "";
+    let values: unknown[] = [];
+    query.mockImplementationOnce((sql: string, params: unknown[]) => {
+      statement = sql;
+      values = params;
+      return db.query(sql, params);
+    });
+    const start = performance.now();
+    expect(await storedInterestFacts("batch-sql")).toEqual({ operatingIncome: 600, interestExpense: 50 });
+    const elapsed = performance.now() - start;
+    const plan = (await db.query<{ "QUERY PLAN": string }>(`EXPLAIN (FORMAT TEXT) ${statement}`, values)).rows.map((entry) => entry["QUERY PLAN"]);
+    console.log(`storedInterestFacts one query: ${elapsed.toFixed(1)} ms`);
+    console.log(plan.filter((line) => /WindowAgg|Scan on fundamentals_pit/.test(line)).map((line) => line.trim()).join("; "));
+    expect(query).toHaveBeenCalledTimes(1);
+  } finally {
+    await db.close();
+  }
+}, 20_000);
 
 describe("concepts list", () => {
   it("stores operating income and all interest expense concepts", () => {

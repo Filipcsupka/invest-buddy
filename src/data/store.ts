@@ -2,7 +2,7 @@ import { cache } from "react";
 import { getPool } from "../db/pool";
 import { resolveInstrumentIdentities, unavailableIdentity } from "../db/instrument-identities";
 import { extendedOn, pageScoreRow, scoreExtended, scoringMember } from "../db/universe";
-import { CACHE_TAGS, webCached } from "./web-cache";
+import { CACHE_TAGS, trackWebCacheRefreshes, webCached } from "./web-cache";
 import { LISTING_BAR_LIMIT, listingAudit, trimmedAudit } from "./audit-sql";
 import type { ScoreResult } from "../engine";
 import type { Instrument } from "./providers";
@@ -20,6 +20,9 @@ import { ruleStreaks } from "../db/rules-streak";
 import { publicHorizons } from "./public-horizons";
 import { latestShareCounts } from "./flag-facts";
 import { latestShortlist, latestModelPortfolio } from "./shortlist";
+import { latestStateChanges } from "./state-changes";
+import { currentSignals } from "./held-signals";
+import { latestEtfBandChanges } from "./etf-state-changes";
 
 export interface StoreRow { instrument: Instrument; result: ScoreResult }
 export interface StoreData<T> { rows: T; sample: boolean; lastUpdated: string | null; stale: boolean }
@@ -151,16 +154,23 @@ export const scoreHistory = cache(webCached(scoreHistoryUncached, "score-history
 export const latestPortfolio = cache(webCached(latestPortfolioUncached, "latest-portfolio", [CACHE_TAGS.portfolio], { bypass: noPool }));
 
 /**
- * Fills shared page caches at server start (instrumentation). Fire and forget: never throws, never blocks readiness.
+ * Fills shared page caches at server start (instrumentation) and after the daily purge (`POST /api/warm`): base reads first, then the reads keyed by their fresh values. Never throws.
  * Per-ticker reads (company page, dataset freshness) fill on first visit; warming 500 of them would delay the listing reads.
  */
-export async function warmWebCaches(): Promise<void> {
-  if (fixtureMode() || noPool()) return;
+export async function warmWebCaches(): Promise<boolean> {
+  if (fixtureMode() || noPool()) return false;
   const started = Date.now();
+  const baseRefreshes = trackWebCacheRefreshes();
+  const base = await Promise.allSettled([latestScores(), instrumentUniverse(), latestPortfolio(), ruleStreaks(), publicHorizons(), latestShortlist(),
+    latestModelPortfolio("public"), latestModelPortfolio("owner"), latestStateChanges(), latestEtfBandChanges()]);
+  const baseRefreshed = await baseRefreshes();
+  const derivedRefreshes = trackWebCacheRefreshes();
   const scores = latestScores();
-  const shortlist = latestShortlist();
-  const results = await Promise.allSettled([scores, instrumentUniverse(), latestPortfolio(), ruleStreaks(), publicHorizons(), shortlist,
-    scores.then((data) => latestShareCounts(data.rows.map((row) => row.instrument.ticker))), latestModelPortfolio("public"), latestModelPortfolio("owner")]);
-  const failed = results.filter((result) => result.status === "rejected").length;
+  const tickers = scores.then((data) => data.rows.map((row) => row.instrument.ticker));
+  const derived = await Promise.allSettled([tickers.then((list) => latestShareCounts(list)),
+    Promise.all([scores, tickers, latestPortfolio()]).then(([data, list, snapshot]) => currentSignals(data.lastUpdated ?? data.rows[0]?.result.asOf ?? "", list, snapshot?.weights.filter((row) => row.weightPercent > 0).map((row) => row.symbol.toUpperCase()) ?? []))]);
+  const derivedRefreshed = await derivedRefreshes();
+  const failed = [...base, ...baseRefreshed, ...derived, ...derivedRefreshed].filter((result) => result.status === "rejected").length;
   console.log(JSON.stringify({ event: "web_cache_warm", durationMs: Date.now() - started, failed }));
+  return failed === 0;
 }

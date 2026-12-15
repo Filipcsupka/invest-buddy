@@ -77,15 +77,25 @@ describe("purgeWebCacheRemote", () => {
   it("posts the tags with the bearer token", async () => {
     const fetchFn = vi.fn(async () => new Response("{}", { status: 200 }));
     expect(await purgeWebCacheRemote({ INGEST_BASE_URL: "http://web:3000/", INGEST_TOKEN: "t" }, fetchFn as unknown as typeof fetch)).toBe(true);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("http://web:3000/api/revalidate");
     expect(init.body).toBe(JSON.stringify({ tags: ["scores", "portfolio"] }));
     expect((init.headers as Record<string, string>).authorization).toBe("Bearer t");
+    const [warmUrl, warmInit] = fetchFn.mock.calls[1] as unknown as [string, RequestInit];
+    expect(warmUrl).toBe("http://web:3000/api/warm");
+    expect(warmInit.method).toBe("POST");
+    expect((warmInit.headers as Record<string, string>).authorization).toBe("Bearer t");
   });
   it("never throws on HTTP or network failure", async () => {
     const env = { WEB_BASE_URL: "http://web:3000", INGEST_TOKEN: "t" };
     expect(await purgeWebCacheRemote(env, (async () => new Response("", { status: 500 })) as unknown as typeof fetch)).toBe(false);
     expect(await purgeWebCacheRemote(env, (async () => { throw new Error("down"); }) as unknown as typeof fetch)).toBe(false);
+  });
+  it("does not warm when revalidation fails", async () => {
+    const fetchFn = vi.fn(async () => new Response("", { status: 500 }));
+    expect(await purgeWebCacheRemote({ WEB_BASE_URL: "http://web:3000", INGEST_TOKEN: "t" }, fetchFn as unknown as typeof fetch)).toBe(false);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 });
 

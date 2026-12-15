@@ -20,7 +20,7 @@ import { getViewer } from "@/viewer/get-viewer";
 import type { Viewer } from "@/viewer/viewer";
 import { getTierMessages } from "@/i18n/tier-messages";
 import { getTierListsMessages } from "@/i18n/tier-lists-messages";
-import { toRow, byScore, type ScreenRow } from "@/components/view-model";
+import { toRow } from "@/components/view-model";
 import { DataStatus } from "@/components/data-status";
 import { currentSignals } from "@/data/held-signals";
 import { brokerSymbolsForOwner, latestPortfolio, latestScores } from "@/data/store";
@@ -40,27 +40,17 @@ import { latestShareCounts } from "@/data/flag-facts";
 import { latestShortlist, shortlistAccess, shortlistTopN, withModelLens } from "@/data/shortlist";
 import { ShortlistLock } from "@/components/shortlist-view";
 import { ShortlistTopPicks } from "@/components/shortlist-top-picks";
-import { filterScores, filtersHref, parseFilters, type Query, type ScannerFilters, type ScannerState } from "../scanner/filters";
+import { filtersHref, parseFilters, type Query, type ScannerFilters, type ScannerState } from "../scanner/filters";
 import { floorMetrics, floorState, SCANNER_FLOOR } from "../scanner/floor";
 import { ruleCountLabel, streakText } from "../scanner/format";
-import { matchesPreset, presetById, presets } from "../scanner/presets";
+import { presetById, presets } from "../scanner/presets";
 import { isChangePreset, limitFiltersFor } from "../scanner/access";
 import { ScannerGroup } from "../scanner/group";
 import styles from "../scanner/scanner.module.css";
+import { groupState, scannerListing, scannerStates } from "./rows";
 
 export const dynamic = "force-dynamic";
 type Props = LocaleParams & { searchParams: Promise<Query> };
-const PAGE_SIZE = 20;
-const scannerStates: ScannerState[] = ["setup", "drawdown", "watch", "wait", "broken", "insufficient"];
-const groupState = (row: ScreenRow): ScannerState => row.drawdownEntry ? "drawdown" : row.state;
-
-function requestedPage(value: Query["page"]): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (!raw || !/^[1-9]\d*$/.test(raw)) return 1;
-  const page = Number(raw);
-  return Number.isSafeInteger(page) ? page : 1;
-}
-
 function pageHref(locale: Locale, filters: ScannerFilters, page: number): string {
   const href = filtersHref(locale, filters, filters.floor);
   if (page === 1) return href;
@@ -161,27 +151,12 @@ async function Scanner({ params, searchParams }: Props) {
   const floorData = Object.fromEntries(data.rows.map((row) => [row.instrument.ticker, floorMetrics(row.result.inputs?.bars ?? [], shares[row.instrument.ticker])]));
   const fl = getScannerFloorMessages(locale);
   const million = (usd: number) => fl.millions.replace("{n}", new Intl.NumberFormat(intlTag[locale]).format(usd / 1_000_000));
-  const unfloored = filterScores(data.rows, { ...filters, floor: false, state: "" }, held, locale, streaks, floorData, horizons).map(screenRow).filter((row) => !filters.state || groupState(row) === filters.state);
-  const stateBase = filterScores(data.rows, { ...filters, state: "" }, held, locale, streaks, floorData, horizons);
-  const visible = filterScores(data.rows, { ...filters, state: "" }, held, locale, streaks, floorData, horizons).map(screenRow).filter((row) => !filters.state || groupState(row) === filters.state).sort((a, b) => {
-    if (filters.sort === "score") return byScore(a, b);
-    const field = { f: "fundamentals", t: "technical", m: "macro", ticker: "ticker", sector: "sector", state: "state" } as const;
-    const key = field[filters.sort];
-    const first = a[key], second = b[key];
-    return (typeof first === "number" && typeof second === "number" ? second - first : String(first).localeCompare(String(second), locale)) || a.ticker.localeCompare(b.ticker);
-  });
-  const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const page = Math.min(requestedPage(query.page), pages);
-  const start = (page - 1) * PAGE_SIZE;
-  const pageRows = visible.slice(start, start + PAGE_SIZE);
-  const presetCounts = Object.fromEntries(presets.map((preset) => [preset.id, data.rows.filter(({ result }) => matchesPreset(preset, result.ruleHits, streaks[result.ticker], horizons[result.ticker])).length]));
+  const { unflooredCount, stateBaseCount, visible, pages, page, start, pageRows, presetCounts, stateCounts } = scannerListing({ rows: data.rows, filters, query, held, locale, streaks, floorData, horizons, screenRow });
   const s = m.scanner;
   const sc = getScreenMessages(locale);
   const h = getHeatmapMessages(locale);
   const bento = getScannerBentoMessages(locale);
   const stateLabels = Object.fromEntries(scannerStates.map((state) => [state, state === "drawdown" ? `${verdictLabel(locale, "buy", flags().ADVICE_OUTPUT)} · ${pathLabel(locale, "drawdown")}` : state === "setup" ? `${verdictLabel(locale, "buy", flags().ADVICE_OUTPUT)} · ${pathLabel(locale, "trend")}` : state === "wait" ? verdictLabel(locale, "hold", flags().ADVICE_OUTPUT) : state === "broken" ? verdictLabel(locale, "thesis-broken", flags().ADVICE_OUTPUT) : state === "watch" ? verdictLabel(locale, "watch", flags().ADVICE_OUTPUT) : verdictLabel(locale, "insufficient", flags().ADVICE_OUTPUT)])) as Record<ScannerState, string>;
-  const stateRows = stateBase.map(screenRow);
-  const stateCounts = Object.fromEntries(scannerStates.map((state) => [state, stateRows.filter((row) => groupState(row) === state).length])) as Record<ScannerState, number>;
   const nonEmptyStates = scannerStates.filter((state) => pageRows.some((row) => groupState(row) === state));
   const shownStates = filters.state ? [filters.state] : nonEmptyStates.length ? nonEmptyStates : [stateOrder[0]];
   const firstNonEmpty = shownStates.find((state) => pageRows.some((row) => groupState(row) === state));
@@ -191,7 +166,7 @@ async function Scanner({ params, searchParams }: Props) {
       actions={<><Link className="button secondary" href={`/${locale}/heatmap`}>{h.navLabel}</Link><Link className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</Link></>} />
     <HeadDisclosure text={m.common.operatorDisclosure} />
     {access === "locked" ? <ShortlistLock locale={locale} /> : shortlist ? <ShortlistTopPicks locale={locale} data={{ ...shortlist, identities: Object.fromEntries(Object.entries(shortlist.identities ?? {}).map(([ticker, identity]) => [ticker, held.has(ticker) && brokerSymbols[ticker] ? { ...identity, brokerSymbol: brokerSymbols[ticker] } : identity])) }} limit={shortlistTopN()} variant="scanner" /> : null}
-    <ScannerBento locale={locale} counts={stateCounts} total={stateBase.length} labels={stateLabels}
+    <ScannerBento locale={locale} counts={stateCounts} total={stateBaseCount} labels={stateLabels}
       href={(state) => `${filtersHref(locale, { ...filters, state }, filters.floor)}#scanner-group-${state}`} />
     <PresetBar locale={locale} filters={filters} counts={presetCounts} total={data.rows.length} viewer={viewer} />
     <div className={styles.wrap}><div className={styles.layout}>
@@ -201,7 +176,7 @@ async function Scanner({ params, searchParams }: Props) {
       <p className={styles.summary} aria-live="polite">{fill(filters.floor ? fl.result : fl.resultOff, { count: visible.length, total: data.rows.length })}{" "}
         <Link className={styles.floorLink} href={filtersHref(locale, filters, !filters.floor)}>{filters.floor ? fl.remove : fl.apply}</Link></p>
       <div className={styles.notes}>
-        <p>{fill(filters.floor ? fl.rule : fl.ruleOff, { volume: million(SCANNER_FLOOR.minAvgDollarVolumeUsd), days: SCANNER_FLOOR.days, cap: million(SCANNER_FLOOR.minMarketCapUsd) })}{filters.floor ? ` ${hiddenText(locale, unfloored.length - visible.length)}` : ""}</p>
+        <p>{fill(filters.floor ? fl.rule : fl.ruleOff, { volume: million(SCANNER_FLOOR.minAvgDollarVolumeUsd), days: SCANNER_FLOOR.days, cap: million(SCANNER_FLOOR.minMarketCapUsd) })}{filters.floor ? ` ${hiddenText(locale, unflooredCount - visible.length)}` : ""}</p>
         <p>{c.sourceNote}</p>
         <PaywallSegment id="scanner-streak" viewer={viewer} locale={locale}><p>{getTierListsMessages(locale).streakNote}</p></PaywallSegment>
       </div>
