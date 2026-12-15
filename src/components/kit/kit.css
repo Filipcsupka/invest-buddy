@@ -41,9 +41,11 @@
 .kit-chip .icon {
   width: 0.875rem;
   height: 0.875rem;
+  flex: none;
 }
-.kit-chip {
-  white-space: nowrap;
+.kit-chip-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .kit-chip[data-state="setup"] {
   --c: var(--st-setup);
