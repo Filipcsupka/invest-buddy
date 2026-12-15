@@ -67,7 +67,7 @@ jobs:
           pg_isready -h localhost -p 5432
           sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE USER investbuddy WITH SUPERUSER PASSWORD 'investbuddy'" -c "CREATE DATABASE investbuddy_test OWNER investbuddy"
           PGPASSWORD=investbuddy psql -h localhost -U investbuddy -d investbuddy_test -tAc "select version()"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
@@ -109,7 +109,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
