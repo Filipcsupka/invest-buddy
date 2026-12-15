@@ -1689,6 +1689,45 @@ h3 {
   overflow-x: auto;
   border-top: 1px solid var(--rule);
 }
+@keyframes scroll-cue-inline {
+  from,
+  to {
+    mask-image: linear-gradient(to right, transparent, #000 var(--s6), #000 calc(100% - var(--s6)), transparent);
+  }
+  from {
+    mask-position: calc(-1 * var(--s6)) 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+@keyframes scroll-cue-block {
+  from,
+  to {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--s6), #000 calc(100% - var(--s6)), transparent);
+  }
+  from {
+    mask-position: 0 calc(-1 * var(--s6));
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  main div:has(> table),
+  .co-tabs-list {
+    mask-size: calc(100% + var(--s6)) 100%;
+    mask-repeat: no-repeat;
+    animation: scroll-cue-inline linear both;
+    animation-timeline: scroll(self inline);
+  }
+  .side-scroll {
+    mask-size: 100% calc(100% + var(--s6));
+    mask-repeat: no-repeat;
+    animation: scroll-cue-block linear both;
+    animation-timeline: scroll(self block);
+  }
+}
 .screen {
   width: 100%;
   font-size: var(--t-sm);
