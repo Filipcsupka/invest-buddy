@@ -1,6 +1,7 @@
 import type pg from "pg";
 import type { CatalogListing } from "../jobs/etf-catalog-data";
 import { normalizeEtfRegion } from "../../scanner/eodhd-etf-enrich.mjs";
+import { etfTrackingScope } from "./etf-detail";
 
 export type CatalogDb = Pick<pg.Pool, "query" | "connect">;
 export interface Enrichment {
@@ -14,7 +15,7 @@ export interface Enrichment {
   /** Set when NetExpenseRatio fits both units and TER stays null. */
   terGap?: "ter_ambiguous" | null;
 }
-export interface ShortlistRow { listing_key: string; mnemonic: string | null; asset_class: string | null; region: string | null; tracked_index: string | null; aum_usd_m: number | null; ter_pct: number | null; distribution: string | null; instrument_type: string; enrichment_status: string; last_seen: string }
+export interface ShortlistRow { listing_key: string; mnemonic: string | null; name: string; replication: string | null; asset_class: string | null; region: string | null; tracked_index: string | null; aum_usd_m: number | null; ter_pct: number | null; distribution: string | null; instrument_type: string; enrichment_status: string; last_seen: string }
 
 export async function upsertCatalog(db: CatalogDb, listings: CatalogListing[], today: string, dryRun = false): Promise<number> {
   if (dryRun) return listings.length;
@@ -60,7 +61,7 @@ export async function ingestEnrichment(db: CatalogDb, rows: Enrichment[]): Promi
 
 export function rankShortlist(rows: ShortlistRow[], today: string, limit = 150): string[] {
   const cutoff = new Date(`${today}T00:00:00Z`); cutoff.setUTCDate(cutoff.getUTCDate() - 30);
-  const eligible = rows.filter((row) => row.enrichment_status === "ok" && ["ETF", "ACTIVE_ETF"].includes(row.instrument_type) && row.last_seen >= cutoff.toISOString().slice(0,10) && /^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(row.mnemonic ?? ""));
+  const eligible = rows.filter((row) => row.enrichment_status === "ok" && ["ETF", "ACTIVE_ETF"].includes(row.instrument_type) && row.last_seen >= cutoff.toISOString().slice(0,10) && /^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(row.mnemonic ?? "") && etfTrackingScope(row.name, row.replication));
   const groups = new Map<string, ShortlistRow[]>();
   for (const row of eligible) { const key = `${row.asset_class ?? "other"}|${row.region ?? "Unknown"}`; groups.set(key, [...(groups.get(key) ?? []), row]); }
   const sort = (a: ShortlistRow, b: ShortlistRow) => {
@@ -85,7 +86,7 @@ export function rankShortlist(rows: ShortlistRow[], today: string, limit = 150):
 }
 
 export async function refreshShortlist(db: CatalogDb, today: string): Promise<number> {
-  const rows = await db.query(`SELECT listing_key,mnemonic,asset_class,region,tracked_index,aum_usd_m,ter_pct,distribution,instrument_type,enrichment_status,last_seen::text FROM etf_catalog`);
+  const rows = await db.query(`SELECT listing_key,mnemonic,name,replication,asset_class,region,tracked_index,aum_usd_m,ter_pct,distribution,instrument_type,enrichment_status,last_seen::text FROM etf_catalog`);
   const ranked = rankShortlist(rows.rows as ShortlistRow[], today);
   const client = await db.connect();
   try {

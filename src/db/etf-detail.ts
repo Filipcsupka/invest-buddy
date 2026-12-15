@@ -223,6 +223,12 @@ export async function upsertEtfDividends(db: Query, vendorSymbol: string, rows: 
 // ---------- tracking ----------
 
 export interface EtfCandidate { listing_key: string; vendor_symbol: string; name: string; currency: string | null; exchange: string; rank: number }
+export const ETF_EXCLUDED_NAME_PATTERN = /(leveraged|inverse|bear|daily[ -]?reset|covered[ -]?call|buffer|options?[ -]?(overlay|income|strategy)|ultra(short|pro)|[2-9]x|x[2-9]|1[.]5x)/i;
+export const ETF_EXCLUDED_REPLICATION_PATTERN = /(overlay|covered[ -]?call|options?[ -]?(income|strategy))/i;
+
+export function etfTrackingScope(name: string, replication: string | null): boolean {
+  return !ETF_EXCLUDED_NAME_PATTERN.test(name) && !ETF_EXCLUDED_REPLICATION_PATTERN.test(replication ?? "");
+}
 
 /**
  * Catalog listings to follow: every current, enriched, in-scope ETF, with the shortlist first.
@@ -238,8 +244,8 @@ export async function etfTrackingCandidates(db: Query, limit = 0): Promise<EtfCa
       LEFT JOIN LATERAL (SELECT vendor_symbol, currency FROM symbols WHERE c.isin IS NOT NULL AND isin=c.isin AND NOT delisted
         ORDER BY CASE WHEN exchange='XETRA' THEN 0 WHEN exchange='US' THEN 1 ELSE 2 END, vendor_symbol LIMIT 1) s ON true
       WHERE c.instrument_type IN ('ETF','ACTIVE_ETF') AND c.last_seen >= CURRENT_DATE - 30 AND c.enrichment_status='ok'
-        AND c.name !~* '(leveraged|inverse|bear|daily[ -]?reset|covered[ -]?call|buffer|options?[ -]?(overlay|income|strategy)|ultra(short|pro)|[2-9]x|x[2-9]|1[.]5x)'
-        AND COALESCE(c.replication,'') !~* '(overlay|covered[ -]?call|options?[ -]?(income|strategy))')
+        AND c.name !~* '${ETF_EXCLUDED_NAME_PATTERN.source}'
+        AND COALESCE(c.replication,'') !~* '${ETF_EXCLUDED_REPLICATION_PATTERN.source}')
     SELECT DISTINCT ON (vendor_symbol) listing_key, vendor_symbol, name, COALESCE(symbol_currency, trading_currency) AS currency,
       split_part(vendor_symbol, '.', 2) AS exchange,
       (row_number() OVER (ORDER BY shortlist DESC, shortlist_rank NULLS LAST, picked DESC, aum_usd_m DESC NULLS LAST, listing_key))::int AS rank
