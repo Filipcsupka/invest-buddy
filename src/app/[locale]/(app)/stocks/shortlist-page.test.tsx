@@ -49,7 +49,8 @@ describe("shortlist visibility", () => {
     expect(en).toContain('data-shortlist="full"');
     expect(en).toContain("Shortlist");
     expect(en).toContain("Sector concentration in this list");
-    expect(en).toContain("Order decided by");
+    expect(en).toContain("Company score");
+    expect(en).toContain("Technical score");
     expect(en).not.toContain('data-tier-lock="scanner-shortlist"');
     // The top picks come before the scanner groups, and the full shortlist and Setup met list are collapsed below them.
     expect(en.indexOf('data-shortlist="top"')).toBeLessThan(en.indexOf("scanner-group-"));
@@ -67,7 +68,7 @@ describe("shortlist visibility", () => {
     const customer = (await scanner()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(customer).toContain("Model portfolio: 50% AI and semiconductors and 50% Cloud and software.");
     expect(customer).toContain("From the public model portfolio of");
-    expect(customer).toContain("Placed after the names above");
+    expect(customer).toContain("Over 25% model portfolio cap");
     who.viewer = owner;
     const own = (await scanner()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(own).toContain("Model portfolio: 50.0% AI and semiconductors and 50.0% Cloud and software.");

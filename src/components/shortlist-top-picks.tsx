@@ -6,21 +6,9 @@ import type { ShortlistRow } from "@/engine/shortlist";
 import { SHORTLIST_CONFIG } from "@/engine/shortlist-config";
 import { fill, formatDate, formatScorePercent, getMessages, intlTag, type Locale } from "@/i18n";
 import { getShortlistTopMessages, themeLabel } from "@/i18n/shortlist-top-messages";
-import { rowMarkers, sectorGroupLabel, ShortlistView, tieBreakValue } from "./shortlist-view";
+import { rowMarkers, sectorGroupLabel, ShortlistView } from "./shortlist-view";
 import styles from "./shortlist-view.module.css";
 import { InstrumentIdentityLine } from "./instrument-identity";
-import type { DualScore } from "@/engine/dual-score";
-import { bothConfirmed, dualAssessment } from "@/i18n/dual-score";
-
-function TopPickScores({ locale, scores }: { locale: Locale; scores: DualScore }) {
-  const t = getShortlistTopMessages(locale);
-  return <dl className={styles.pickScores}>{(["data", "technical"] as const).map((key) => <div key={key}>
-    <dt>{t.scores[key]}</dt>
-    <dd><strong>{formatScorePercent(locale, scores[key].percent)}</strong></dd>
-    <dd className={styles.scorePoints}>{scores[key].earned}/10</dd>
-    {scores[key].evidenced < scores[key].maximum ? <dd className={styles.scoreCoverage}>{fill(t.withData, { n: scores[key].evidenced })}</dd> : null}
-  </div>)}</dl>;
-}
 
 /** Model weight as text: whole percent for customers, one decimal for the owner. */
 export function weightText(locale: Locale, value: number, exact: boolean): string {
@@ -30,25 +18,16 @@ export function weightText(locale: Locale, value: number, exact: boolean): strin
 
 const isLensed = (row: ShortlistRow | LensedRow): row is LensedRow => "lens" in row;
 
-/** Why the row sits where it does: first, placed by the lens, or the tie-breaker against the row above with its value. */
-export function rankReason(locale: Locale, row: ShortlistRow | LensedRow): string {
+function exceptionTags(locale: Locale, row: ShortlistRow | LensedRow, data: ShortlistData): string[] {
   const t = getShortlistTopMessages(locale);
-  const m = getMessages(locale).shortlist;
-  if (isLensed(row) && row.placedByLens) return fill(t.placedByLens, { cap: SHORTLIST_CONFIG.themeCapPercent });
-  if (row.rank === 1 || row.decidedBy === null) return t.first;
-  const value = tieBreakValue(locale, row, row.decidedBy);
-  return `${t.orderBy}: ${m.tieBreaks[row.decidedBy]}${value ? ` · ${value}` : ""}`;
-}
-
-/** The lens facts of one row as plain text lines; empty without a lens. */
-export function lensLines(locale: Locale, row: ShortlistRow | LensedRow, exact: boolean): string[] {
-  if (!isLensed(row) || !row.lens) return [];
-  const t = getShortlistTopMessages(locale);
-  const c = SHORTLIST_CONFIG;
-  const theme = themeLabel(locale, row.theme);
-  const lines = [fill(t.status[row.lens.status], { theme, weight: weightText(locale, row.lens.themeWeightPercent, exact), cap: c.themeCapPercent })];
-  if (row.lens.sectorOverCap) lines.push(fill(t.sectorOver, { sector: sectorGroupLabel(locale, row.sector), weight: weightText(locale, row.lens.sectorWeightPercent, exact), cap: c.sectorGroupCapPercent }));
-  return lines;
+  const scores = data.scores?.[row.ticker];
+  const tags: string[] = [];
+  if (scores?.data && scores.data.evidenced < scores.data.maximum) tags.push(fill(t.dataCoverage, { n: scores.data.evidenced }));
+  if (scores?.technical && scores.technical.evidenced < scores.technical.maximum) tags.push(fill(t.technicalCoverage, { n: scores.technical.evidenced }));
+  if (isLensed(row) && row.placedByLens) tags.push(fill(t.themeOverCap, { cap: SHORTLIST_CONFIG.themeCapPercent }));
+  if (isLensed(row) && row.lens?.sectorOverCap) tags.push(fill(t.sectorOverCap, { sector: sectorGroupLabel(locale, row.sector), cap: SHORTLIST_CONFIG.sectorGroupCapPercent }));
+  tags.push(...rowMarkers(locale, { ...row, notAssessed: row.notAssessed.filter((id) => id !== "report") }));
+  return tags;
 }
 
 /** "Model portfolio: 38% Cloud and software, 27% AI and semiconductors." plus the themes the shown names widen it with. */
@@ -59,16 +38,15 @@ export function lensSummary(locale: Locale, lens: ModelLens, shown: readonly (Sh
   const lines = [lens.overThemes.length
     ? fill(t.lensLine, { themes: list(lens.overThemes.map((share) => `${weightText(locale, share.weightPercent, exact)} ${themeLabel(locale, share.key)}`)) })
     : fill(t.lensNoOver, { cap })];
+  const otherWeights = lens.weights.themes.filter((share) => !share.overCap && shown.some((row) => row.theme === share.key));
+  if (otherWeights.length) lines.push(fill(t.lensOtherWeights, { themes: list(otherWeights.map((share) => `${weightText(locale, share.weightPercent, exact)} ${themeLabel(locale, share.key)}`)) }));
+  const overSectors = lens.weights.sectors.filter((share) => share.overCap && shown.some((row) => row.sector === share.key));
+  if (overSectors.length) lines.push(fill(t.lensOverSectors, { sectors: list(overSectors.map((share) => `${weightText(locale, share.weightPercent, exact)} ${sectorGroupLabel(locale, share.key)}`)) }));
   const widened = widenedThemes(shown);
   if (widened.length) lines.push(fill(t.lensWiden, { themes: list(widened.map((theme) => themeLabel(locale, theme))) }));
   return lines;
 }
 
-/**
- * Top picks block (S1): the first `limit` shortlist names in lens order with the reason each sits where it does, the model portfolio
- * lens line, then the full shortlist and every Setup met name collapsed. `variant="scanner"` puts the full grouped view inside the
- * first collapsed part; the dashboard shows a plain ranked list there and links to the scanner. Informational wording only.
- */
 export function ShortlistTopPicks({ locale, data, limit, variant }: { locale: Locale; data: ShortlistData; limit: number; variant: "scanner" | "dashboard" }) {
   const t = getShortlistTopMessages(locale);
   const m = getMessages(locale);
@@ -80,28 +58,26 @@ export function ShortlistTopPicks({ locale, data, limit, variant }: { locale: Lo
   return <section className={styles.shortlist} aria-labelledby="shortlist-top-title" id={variant === "scanner" ? "shortlist" : undefined} data-shortlist="top">
     <div className={styles.head}>
       <h2 className={styles.title} id="shortlist-top-title">{t.title}</h2>
-      <p className={styles.summary}>{fill(t.summary, { n: top.length, kept: rows.length, candidates: data.shortlist.candidates, state })}</p>
     </div>
-    <p className={styles.note}>{fill(t.lede, { cap: SHORTLIST_CONFIG.themeCapPercent })}</p>
-    {top.length ? <ol className={styles.picks}>{top.map((row) => <li key={row.ticker} data-ticker={row.ticker} data-lens={isLensed(row) ? row.lens?.status : undefined}>
-      <div className={styles.pickHead}>
-        <span className={styles.rank}>{row.rank}.</span>
-        <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link>
-        <span className="company-name">{data.names[row.ticker] ?? ""}</span>
-      </div>
-      {data.scores?.[row.ticker] ? <>
-        <TopPickScores locale={locale} scores={data.scores[row.ticker]} />
-        {!bothConfirmed(data.scores[row.ticker]) ? <p className={styles.pickAssessment}>{dualAssessment(locale, data.scores[row.ticker])}</p> : null}
-      </> : null}
-      <p className={styles.pickTheme}>{themeLabel(locale, row.theme)} · {sectorGroupLabel(locale, row.sector)}</p>
-      <p className={styles.pickReason}>{rankReason(locale, row)}</p>
-      {lensLines(locale, row, exact).map((line) => <p key={line} className={styles.pickMeta}>{line}</p>)}
-      {rowMarkers(locale, row).length ? <span className={styles.markers}>{rowMarkers(locale, row).map((text) => <span key={text} className="tag">{text}</span>)}</span> : null}
-      {data.identities?.[row.ticker] ? <details className={styles.pickIdentity}>
-        <summary>{t.listingDetails}</summary>
-        <InstrumentIdentityLine identity={data.identities[row.ticker]} locale={locale} compact />
-      </details> : null}
-    </li>)}</ol> : <p className={styles.note}>{fill(t.empty, { state })}</p>}
+    <p className={styles.note}>{fill(t.intro, { n: top.length, kept: rows.length, cap: SHORTLIST_CONFIG.themeCapPercent })}</p>
+    {top.length ? <div className="table-scroll" role="region" tabIndex={0} aria-label={t.title}><table className={`screen ${styles.topTable}`}>
+      <colgroup><col className={styles.rankCol} /><col className={styles.nameCol} /><col className={styles.scoreCol} /><col className={styles.scoreCol} /><col className={styles.themeCol} /><col className={styles.notesCol} /></colgroup>
+      <thead><tr><th scope="col" className="num"><span className={styles.desktopScoreLabel}>{t.columns.rank}</span><span className={styles.mobileScoreLabel}>#</span></th><th scope="col">{t.columns.ticker}</th><th scope="col" className="num"><span className={styles.desktopScoreLabel}>{t.columns.company}</span><span className={styles.mobileScoreLabel}>{t.columns.companyShort}</span></th><th scope="col" className="num"><span className={styles.desktopScoreLabel}>{t.columns.technical}</span><span className={styles.mobileScoreLabel}>{t.columns.technicalShort}</span></th><th scope="col" className={styles.themeCell}>{t.columns.theme}</th><th scope="col" className={styles.notesCell}>{t.columns.notes}</th></tr></thead>
+      <tbody>{top.map((row) => {
+        const theme = themeLabel(locale, row.theme);
+        const sector = sectorGroupLabel(locale, row.sector);
+        const scores = data.scores?.[row.ticker];
+        const tags = exceptionTags(locale, row, data);
+        return <tr key={row.ticker} data-ticker={row.ticker} data-lens={isLensed(row) ? row.lens?.status : undefined}>
+          <td className="num">{row.rank}</td>
+          <th scope="row"><span className={styles.topName}><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link><span className="company-name" title={data.names[row.ticker] ?? ""}>{data.names[row.ticker] ?? ""}</span></span>{tags.length ? <span className={`${styles.markers} ${styles.mobileNotes}`}>{tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}</span> : null}</th>
+          <td className="num">{scores ? formatScorePercent(locale, scores.data.percent) : null}</td>
+          <td className="num">{scores ? formatScorePercent(locale, scores.technical.percent) : null}</td>
+          <td className={styles.themeCell}>{theme}{sector !== theme ? <span className={styles.sector}> · {sector}</span> : null}</td>
+          <td className={styles.notesCell}>{tags.length ? <span className={styles.markers}>{tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}</span> : null}</td>
+        </tr>;
+      })}</tbody>
+    </table></div> : <p className={styles.note}>{fill(t.empty, { state })}</p>}
     <div className={styles.group} data-lens-summary={data.lens ? "on" : "off"}>
       <h3 className={styles.groupTitle}>{t.lensTitle}</h3>
       {data.lens ? <>
