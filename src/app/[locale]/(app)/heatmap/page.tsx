@@ -3,7 +3,8 @@ import { requireStockData } from "@/app/[locale]/(app)/owner/data/access";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppPageHead, HeadDisclosure, MetaChip, appPageClass } from "@/components/app-page-head";
-import { HeatmapBento } from "@/components/heatmap-bento";
+import { HeatmapBento, priceTone } from "@/components/heatmap-bento";
+import heatToneStyles from "@/components/heatmap-bento.module.css";
 import { latestScores } from "@/data/store";
 import { aggregateSectors, intensity, metrics, parseHeatSort, parseMetric, sectorId, sortHeatCells, summarizeHeatmap, type HeatMetric } from "@/heatmap/aggregate";
 import { fill, formatDate, getMessages, intlTag, type Locale } from "@/i18n";
@@ -32,7 +33,7 @@ function tone(metric: HeatMetric, value: number | null): string {
   if (value === null) return styles.none;
   const step = intensity(metric, value);
   if (metric === "rules") return styles[`seq${step}`];
-  return step === 0 ? styles.flat : styles[`${value > 0 ? "up" : "down"}${step}`];
+  return priceTone(metric, value);
 }
 
 async function Heatmap({ params, searchParams }: Props) {
@@ -48,7 +49,7 @@ async function Heatmap({ params, searchParams }: Props) {
   const summary = summarizeHeatmap(sectors, data.rows);
   const session = data.rows.map((row) => row.result.asOf).sort().at(-1) ?? "";
   const note = metric === "1m" ? h.note1m : metric === "3m" ? h.note3m : h.noteRules;
-  const swatchSteps = metric === "rules" ? ["seq0", "seq1", "seq2", "seq3", "seq4"] : ["down4", "down3", "down2", "down1", "flat", "up1", "up2", "up3", "up4"];
+  const swatchSteps = metric === "rules" ? ["seq0", "seq1", "seq2", "seq3", "seq4"] : ["down5", "down4", "down3", "down2", "down1", "flat", "up1", "up2", "up3", "up4"];
   return <div className={appPageClass}>
     <AppPageHead title={h.title} sample={data.sample} sampleText={m.common.sample} lede={h.lede}
       meta={session ? <MetaChip>{fill(h.asOf, { date: formatDate(locale, session) })}</MetaChip> : undefined}
@@ -65,7 +66,7 @@ async function Heatmap({ params, searchParams }: Props) {
       </nav>
       <div className={styles.scale} aria-hidden="true">
         <span className={styles.scaleEnd}>{metric === "rules" ? h.scale.low : h.scale.down}</span>
-        <span className={styles.swatches}>{swatchSteps.map((step) => <span key={step} className={`${styles.swatch} ${styles[step]}`} />)}</span>
+        <span className={styles.swatches}>{swatchSteps.map((step) => <span key={step} className={`${styles.swatch} ${styles[step] ?? heatToneStyles[step]}`} />)}</span>
         <span className={styles.scaleEnd}>{metric === "rules" ? h.scale.high : h.scale.up}</span>
         <span className={styles.swatches}><span className={`${styles.swatch} ${styles.none}`} /></span>
         <span className={styles.scaleEnd}>{h.scale.none}</span>
@@ -76,11 +77,11 @@ async function Heatmap({ params, searchParams }: Props) {
       {sectors.map((sector) => <li key={sector.sector} id={sectorId(sector.sector)} tabIndex={-1} className={`${styles.sector} ${sector.cells.length >= 7 ? styles.wide : ""}`}>
         <div className={styles.sectorHead}>
           <h2 className={styles.sectorName}>{sectorLabel(locale, sector.sector)}</h2>
-          <p className={`${styles.average} ${tone(metric, sector.average)}`}>
+          <p className={`${styles.average} ${metric === "rules" ? "" : styles.priceAverage} ${tone(metric, sector.average)}`}>
             <span className={styles.averageLabel}>{h.average}</span>
             <strong>{sector.average === null ? h.noValue : <><span aria-hidden="true">{metric === "rules" ? "" : sector.average > 0 ? "↑ " : sector.average < 0 ? "↓ " : "• "}</span>{label(locale, metric, sector.average)}</>}</strong>
           </p>
-          <span className={styles.distribution} aria-hidden="true">{sector.cells.map((cell) => <span key={cell.ticker} className={cell.value === null ? styles.distributionNone : metric === "rules" ? styles.distributionRules : cell.value > 0 ? styles.distributionUp : cell.value < 0 ? styles.distributionDown : styles.distributionFlat} />)}</span>
+          <span className={styles.distribution} aria-hidden="true">{sector.cells.map((cell) => <span key={cell.ticker} className={cell.value === null ? styles.distributionNone : metric === "rules" ? styles.distributionRules : priceTone(metric, cell.value)} />)}</span>
         </div>
         <p className={styles.meta}>{fill(h.tickers, { n: sector.counted, total: sector.cells.length })}</p>
         {sector.counted === 0 && <p className={styles.meta}>{h.sectorEmpty}</p>}

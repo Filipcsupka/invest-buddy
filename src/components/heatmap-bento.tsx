@@ -1,14 +1,20 @@
 import Link from "next/link";
 import { CountUp } from "@/components/kit/count-up";
-import { type HeatMetric, type HeatSector, type HeatSummary, sectorId } from "@/heatmap/aggregate";
+import { intensity, type HeatMetric, type HeatSector, type HeatSummary, sectorId } from "@/heatmap/aggregate";
 import { formatNumber, type Locale } from "@/i18n";
 import { getHeatmapMessages } from "@/i18n/heatmap-messages";
 import { sectorLabel } from "@/i18n/score-text";
 import styles from "./heatmap-bento.module.css";
 
+export function priceTone(metric: HeatMetric, value: number) {
+  const step = intensity(metric, value);
+  if (value <= (metric === "3m" ? -60 : -30) && step === 4) return styles.down5;
+  return step === 0 ? styles.flat : styles[`${value > 0 ? "up" : "down"}${step}`];
+}
+
 function distribution(sector: HeatSector, metric: HeatMetric) {
   return <span className={styles.distribution} aria-hidden="true">
-    {sector.cells.map((cell) => <span key={cell.ticker} className={cell.value === null ? styles.missing : metric === "rules" ? styles.rules : cell.value > 0 ? styles.up : cell.value < 0 ? styles.down : styles.flat} />)}
+    {sector.cells.map((cell) => <span key={cell.ticker} className={cell.value === null ? styles.missing : metric === "rules" ? styles.rules : priceTone(metric, cell.value)} />)}
   </span>;
 }
 

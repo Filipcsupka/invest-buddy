@@ -7,6 +7,7 @@ vi.mock("@/viewer/get-viewer", async (importOriginal) => ({
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scoredUniverse } from "@/data/scored";
+import { priceTone } from "@/components/heatmap-bento";
 import { getHeatmapMessages } from "@/i18n/heatmap-messages";
 
 const scores = vi.fn();
@@ -49,6 +50,16 @@ describe("sector heat map page", () => {
     expect(html).toContain('aria-current="true"');
     expect(html).toMatch(/href="#sector-[^"]+"/);
     expect(html).toMatch(/id="sector-[^"]+" tabindex="-1"/);
+  });
+
+  it("uses the heavy loss tone on a sector tile and its dot", async () => {
+    const [row] = await scoredUniverse();
+    const bars = row.result.inputs.bars.map((bar, index, all) => ({ ...bar, close: index === all.length - 22 ? 100 : index === all.length - 1 ? 63 : bar.close }));
+    scores.mockResolvedValue({ rows: [{ ...row, result: { ...row.result, inputs: { ...row.result.inputs, bars } } }], sample: true, lastUpdated: row.result.asOf, stale: false });
+    const html = renderToStaticMarkup(await Heatmap(props("en")));
+    const tone = priceTone("1m", -37);
+    expect(html).toMatch(new RegExp(`class="[^"]*${tone}[^"]*" title="[^"]*" href="/en/company/${row.instrument.ticker}"`));
+    expect(html.match(new RegExp(tone, "g"))?.length).toBeGreaterThanOrEqual(3);
   });
 
   it.each(["en", "sk"])("shows an empty state in %s", async (locale) => {
