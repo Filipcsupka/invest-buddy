@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { HeatmapBento } from "./heatmap-bento";
+import { HeatmapBento, priceTone } from "./heatmap-bento";
 import { aggregateSectors, summarizeHeatmap, type HeatInput } from "@/heatmap/aggregate";
 
 const row = (ticker: string, sector: string, change: number | null): HeatInput => ({
@@ -30,5 +30,14 @@ describe("HeatmapBento", () => {
     expect(renderToStaticMarkup(<HeatmapBento locale="en" metric="1m" summary={summary} />)).toContain("+<span data-motion=\"run\" class=\"kit-count\"");
     expect(renderToStaticMarkup(<HeatmapBento locale="en" metric="1m" summary={summary} />)).toContain(".4%");
     expect(renderToStaticMarkup(<HeatmapBento locale="sk" metric="1m" summary={summary} />)).toContain(",4%");
+  });
+  it("uses the price step of each name in the distribution", () => {
+    const rows = [row("A", "Technology", -37), row("B", "Technology", -4), row("C", "Technology", -20), row("D", "Technology", 1), row("E", "Technology", 40)];
+    const markup = renderToStaticMarkup(<HeatmapBento locale="en" metric="1m" summary={summarizeHeatmap(aggregateSectors(rows, "1m"), rows)} />);
+    for (const value of [-37, -4, -20, 1, 40]) expect(markup).toContain(`class="${priceTone("1m", value)}"`);
+    expect(new Set([-37, -4, -20, 1, 40].map((value) => priceTone("1m", value))).size).toBe(5);
+    expect(priceTone("1m", 0.4)).not.toBe(priceTone("1m", -4));
+    expect(priceTone("3m", -60)).toBe(priceTone("1m", -37));
+    expect(priceTone("3m", -37)).toBe(priceTone("1m", -20));
   });
 });

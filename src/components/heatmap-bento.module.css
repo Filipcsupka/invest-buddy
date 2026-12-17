@@ -10,9 +10,17 @@
 .of { color: var(--ink-2); font-size: 0.65em; }
 .distribution { display: flex; align-items: stretch; gap: 2px; height: 0.5rem; }
 .distribution > span { flex: 1; min-width: 2px; border-radius: 2px; }
-.up, .rules { background: var(--signal); }
-.down { background: var(--st-ignore); }
-.flat { background: var(--rule-strong); }
+.rules { background: var(--signal); }
+.flat { background: var(--st-none-wash); }
+.up1 { background: color-mix(in srgb, var(--signal) 10%, var(--sheet)); }
+.up2 { background: color-mix(in srgb, var(--signal) 24%, var(--sheet)); }
+.up3 { background: color-mix(in srgb, var(--signal) 40%, var(--sheet)); }
+.up4 { background: color-mix(in srgb, var(--signal) 56%, var(--sheet)); }
+.down1 { background: color-mix(in srgb, var(--st-ignore) 12%, var(--sheet)); }
+.down2 { background: color-mix(in srgb, var(--st-ignore) 26%, var(--sheet)); }
+.down3 { background: color-mix(in srgb, var(--st-ignore) 40%, var(--sheet)); }
+.down4 { background: color-mix(in srgb, color-mix(in srgb, var(--loss) 65%, var(--st-ignore)) 52%, var(--sheet)); }
+.down5 { background: color-mix(in srgb, var(--loss) 54%, var(--sheet)); }
 .missing { border: 1px dashed var(--rule-strong); }
 .split, .coverageBar { display: flex; overflow: hidden; height: 0.5rem; border-radius: var(--radius-pill); background: var(--sheet-hover); }
 .split > span:first-child, .coverageBar > span { background: var(--signal); }
