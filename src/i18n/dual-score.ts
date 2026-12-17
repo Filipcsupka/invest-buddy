@@ -11,9 +11,13 @@ export const dualWords = (locale: Locale) => locale === "sk" ? {
   provenance: "Data: revenue acceleration 4, EPS or guidance 3, verified catalyst 2, volume accumulation proxy or verified insider buying 1. Technical: above MAs 3, uptrend 3, green-day volume 2, dip in trend 2. Macro 5 points is separate context. AI opinion awards no points.",
 };
 
+export function bothConfirmed(scores: DualScore): boolean {
+  return scores.data.evidenced >= 8 && scores.technical.evidenced >= 10 && scores.data.earned >= 6 && scores.technical.earned >= 5;
+}
+
 export function dualAssessment(locale: Locale, scores: DualScore, drawdown = false): string {
   if (scores.data.evidenced < 8 || scores.technical.evidenced < 10) return locale === "sk" ? "Dôkazy sú neúplné: skontrolujte chýbajúce údaje a údaje po platnosti pred hodnotením sily firmy." : "Evidence is incomplete: review missing and overdue inputs before judging company strength.";
-  if (scores.data.earned >= 6 && scores.technical.earned >= 5) return locale === "sk" ? "Údaje o firme aj technický vstup sú potvrdené; rozhodnutie závisí aj od vstupných kontrol." : "Company data and technical entry are both confirmed; entry checks also determine the verdict.";
+  if (bothConfirmed(scores)) return locale === "sk" ? "Údaje o firme aj technický vstup sú potvrdené; rozhodnutie závisí aj od vstupných kontrol." : "Company data and technical entry are both confirmed; entry checks also determine the verdict.";
   if (scores.data.earned >= 6) return drawdown ? locale === "sk" ? "Údaje o firme sú potvrdené; slabé technické skóre povoľuje potvrdený vstup po poklese." : "Company data is confirmed; the confirmed quality drawdown path permits a weak Technical score." : locale === "sk" ? "Údaje o firme sú potvrdené, technický vstup je slabý; vstup po poklese nie je potvrdený." : "Company data is confirmed, technical entry is weak; a quality drawdown entry is not confirmed.";
   if (scores.technical.earned >= 5) return locale === "sk" ? "Technický rast bez potvrdenia údajmi o firme; nový vstup nie je prípustný." : "Technical rally without company data confirmation; a new entry is ineligible.";
   return locale === "sk" ? "Doložené údaje o firme a technické podmienky nespĺňajú vstupné prahy." : "Evidenced company data and technical conditions do not meet entry thresholds.";

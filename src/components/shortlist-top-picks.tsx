@@ -4,11 +4,23 @@ import type { ShortlistData } from "@/data/shortlist";
 import { orderedRows, widenedThemes, type LensedRow, type ModelLens } from "@/engine/model-lens";
 import type { ShortlistRow } from "@/engine/shortlist";
 import { SHORTLIST_CONFIG } from "@/engine/shortlist-config";
-import { fill, formatDate, getMessages, intlTag, type Locale } from "@/i18n";
+import { fill, formatDate, formatScorePercent, getMessages, intlTag, type Locale } from "@/i18n";
 import { getShortlistTopMessages, themeLabel } from "@/i18n/shortlist-top-messages";
 import { rowMarkers, sectorGroupLabel, ShortlistView, tieBreakValue } from "./shortlist-view";
 import styles from "./shortlist-view.module.css";
 import { InstrumentIdentityLine } from "./instrument-identity";
+import type { DualScore } from "@/engine/dual-score";
+import { bothConfirmed, dualAssessment } from "@/i18n/dual-score";
+
+function TopPickScores({ locale, scores }: { locale: Locale; scores: DualScore }) {
+  const t = getShortlistTopMessages(locale);
+  return <dl className={styles.pickScores}>{(["data", "technical"] as const).map((key) => <div key={key}>
+    <dt>{t.scores[key]}</dt>
+    <dd><strong>{formatScorePercent(locale, scores[key].percent)}</strong></dd>
+    <dd className={styles.scorePoints}>{scores[key].earned}/10</dd>
+    {scores[key].evidenced < scores[key].maximum ? <dd className={styles.scoreCoverage}>{fill(t.withData, { n: scores[key].evidenced })}</dd> : null}
+  </div>)}</dl>;
+}
 
 /** Model weight as text: whole percent for customers, one decimal for the owner. */
 export function weightText(locale: Locale, value: number, exact: boolean): string {
@@ -76,13 +88,19 @@ export function ShortlistTopPicks({ locale, data, limit, variant }: { locale: Lo
         <span className={styles.rank}>{row.rank}.</span>
         <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link>
         <span className="company-name">{data.names[row.ticker] ?? ""}</span>
-        {data.scores?.[row.ticker] ? <DualScores locale={locale} scores={data.scores[row.ticker]} compact /> : null}
       </div>
-      <p className={styles.pickMeta}>{t.theme}: {themeLabel(locale, row.theme)} · {sectorGroupLabel(locale, row.sector)}</p>
-      <InstrumentIdentityLine identity={data.identities?.[row.ticker]} locale={locale} compact />
+      {data.scores?.[row.ticker] ? <>
+        <TopPickScores locale={locale} scores={data.scores[row.ticker]} />
+        {!bothConfirmed(data.scores[row.ticker]) ? <p className={styles.pickAssessment}>{dualAssessment(locale, data.scores[row.ticker])}</p> : null}
+      </> : null}
+      <p className={styles.pickTheme}>{themeLabel(locale, row.theme)} · {sectorGroupLabel(locale, row.sector)}</p>
       <p className={styles.pickReason}>{rankReason(locale, row)}</p>
       {lensLines(locale, row, exact).map((line) => <p key={line} className={styles.pickMeta}>{line}</p>)}
       {rowMarkers(locale, row).length ? <span className={styles.markers}>{rowMarkers(locale, row).map((text) => <span key={text} className="tag">{text}</span>)}</span> : null}
+      {data.identities?.[row.ticker] ? <details className={styles.pickIdentity}>
+        <summary>{t.listingDetails}</summary>
+        <InstrumentIdentityLine identity={data.identities[row.ticker]} locale={locale} compact />
+      </details> : null}
     </li>)}</ol> : <p className={styles.note}>{fill(t.empty, { state })}</p>}
     <div className={styles.group} data-lens-summary={data.lens ? "on" : "off"}>
       <h3 className={styles.groupTitle}>{t.lensTitle}</h3>

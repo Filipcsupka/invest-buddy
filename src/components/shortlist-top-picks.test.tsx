@@ -5,6 +5,7 @@ import { applyModelLens } from "@/engine/model-lens";
 import type { ShortlistRow } from "@/engine/shortlist";
 import type { SectorGroup } from "@/universe/sector-groups";
 import type { Theme } from "@/universe/themes";
+import { DATA_RULE_IDS, dualScore, TECHNICAL_RULE_IDS } from "@/engine/dual-score";
 import { rankReason, ShortlistTopPicks, weightText } from "./shortlist-top-picks";
 
 function row(rank: number, ticker: string, theme: Theme, sector: SectorGroup, over: Partial<ShortlistRow> = {}): ShortlistRow {
@@ -35,10 +36,43 @@ const model = { asOf: "2026-11-13", holdings: [
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("top picks block", () => {
-  it("shows the listing identity beside a shortlisted name", () => {
+  it("keeps listing identity and ISIN in expandable details", () => {
     const identity = { ticker: "CHIP", eodhdCode: "CHIP", name: "Chip Co", country: "USA", exchange: "US", currency: "USD", isin: "US0000000001" };
     const html = renderToStaticMarkup(<ShortlistTopPicks locale="en" data={{ ...base, identities: { CHIP: identity } }} limit={1} variant="dashboard" />);
+    expect(html).toContain("<summary>Listing details</summary>");
     expect(html).toContain("CHIP · Chip Co · US · USD · ISIN US0000000001");
+    expect(html).toContain("Copy ISIN US0000000001");
+  });
+  it("shows compact score pairs and only incomplete coverage or unusual assessments", () => {
+    const allIds = [...DATA_RULE_IDS, ...TECHNICAL_RULE_IDS];
+    const complete = dualScore(allIds.map((id) => ({ id, matched: true })));
+    const incomplete = dualScore(allIds.filter((id) => id !== "earnings").map((id) => ({ id, matched: true })));
+    const data = { ...base, shortlist: { ...base.shortlist, kept: kept.slice(0, 2) }, scores: { CHIP: complete, BOT: incomplete }, names: { CHIP: "A very long company name", BOT: "Bot Co" } };
+    const html = renderToStaticMarkup(<ShortlistTopPicks locale="en" data={data} limit={2} variant="dashboard" />);
+    const plain = text(html);
+    expect(plain).toContain("Company 100% 10/10 Technical 100% 10/10");
+    expect(plain).toContain("Company 70% 7/10 7/10 with data Technical 100% 10/10");
+    expect(plain).not.toContain("10/10 with data");
+    expect(plain).not.toContain("Company data and technical entry are both confirmed");
+    expect(plain.match(/Evidence is incomplete/g)).toHaveLength(1);
+    expect(html).toContain("A very long company name</span>");
+  });
+  it("hides the confirmed assessment with eight of ten data points evidenced", () => {
+    const scores = dualScore([...DATA_RULE_IDS.filter((id) => id !== "catalyst"), ...TECHNICAL_RULE_IDS].map((id) => ({ id, matched: true })));
+    expect(scores.data.evidenced).toBe(8);
+    for (const locale of ["en", "sk"] as const) {
+      const html = renderToStaticMarkup(<ShortlistTopPicks locale={locale} data={{ ...base, scores: { CHIP: scores } }} limit={1} variant="dashboard" />);
+      const card = html.match(/<li[^>]*data-ticker="CHIP"[^>]*>[\s\S]*?<\/li>/)?.[0];
+      expect(card).toBeDefined();
+      expect(text(card!)).not.toContain(locale === "sk" ? "Údaje o firme aj technický vstup sú potvrdené" : "Company data and technical entry are both confirmed");
+      expect(text(card!)).toContain(locale === "sk" ? "8/10 s údajmi" : "8/10 with data");
+    }
+  });
+  it("localizes the compact score and listing labels in Slovak", () => {
+    const scores = dualScore([...DATA_RULE_IDS, ...TECHNICAL_RULE_IDS].map((id) => ({ id, matched: true })));
+    const html = renderToStaticMarkup(<ShortlistTopPicks locale="sk" data={{ ...base, scores: { CHIP: scores }, identities: { CHIP: { ticker: "CHIP", eodhdCode: "CHIP", name: "Chip Co", country: "USA", exchange: "US", currency: "USD", isin: "US0000000001" } } }} limit={1} variant="scanner" />);
+    expect(text(html)).toContain("Firma 100 % 10/10 Technika 100 % 10/10");
+    expect(html).toContain("<summary>Údaje o akcii</summary>");
   });
   it("formats model weights as whole percent for customers and one decimal for the owner", () => {
     expect(weightText("en", 45.4, false)).toBe("45%");
@@ -54,7 +88,7 @@ describe("top picks block", () => {
     expect(plain).toContain("The first 6 of 8 shortlist names.");
     expect(plain).toContain("Model portfolio: 45% AI and semiconductors and 34% Cybersecurity.");
     expect(plain).toMatch(/The names here widen it with Robotics and automation, Healthcare and biotech, Cloud and software, Fintech, Energy and EV,? and Consumer\./);
-    expect(plain).toContain("Sector group Technology: 100% of the model portfolio, above 30%");
+    expect(plain).toContain("Technology: 100% of the model portfolio, above the 30% sector cap");
     expect(plain).toContain("Robotics and automation: not in the model portfolio");
     expect(plain).toContain("Cloud and software: 20% of the model portfolio, cap 25%");
     expect(plain).toContain("Weights are rounded to whole percent");
@@ -70,7 +104,16 @@ describe("top picks block", () => {
     expect(rankReason("en", lens.rows[1])).toMatch(/^Order decided by: Score percent · 92/);
     const chip = lens.rows.find((r) => r.ticker === "CHIP")!;
     expect(chip.placedByLens).toBe(true);
-    expect(rankReason("en", chip)).toBe("Placed after the names above: its theme is above the 25% cap in the model portfolio");
+    expect(rankReason("en", chip)).toBe("Placed after the names above: theme over the 25% model portfolio cap");
+  });
+
+  it("identifies the model portfolio in Slovak lens lines", () => {
+    const lens = applyModelLens(kept, model)!;
+    const html = renderToStaticMarkup(<ShortlistTopPicks locale="sk" data={{ ...base, lens }} limit={6} variant="dashboard" />);
+    const plain = text(html);
+    expect(plain).toContain("Robotika a automatizácia: nie je v modelovom portfóliu");
+    expect(plain).toContain("Cloud a softvér: 20 % v modelovom portfóliu, limit 25 %");
+    expect(rankReason("sk", lens.rows.find((row) => row.ticker === "CHIP")!)).toContain("v modelovom portfóliu");
   });
 
   it("keeps the shortlist order and says so when no portfolio snapshot is stored", () => {
@@ -85,7 +128,7 @@ describe("top picks block", () => {
     const rows = [row(1, "INS", "other", "Financial Services")];
     const data = { ...base, shortlist: { ...base.shortlist, kept: rows }, lens: applyModelLens(rows, other), exactWeights: false };
     const plain = text(renderToStaticMarkup(<ShortlistTopPicks locale="en" data={data} limit={6} variant="dashboard" />));
-    expect(plain).toContain("Other: 40% of the model portfolio, a mixed group with no cap");
+    expect(plain).toContain("Other: 40% of the model portfolio, mixed group with no cap");
     expect(plain).not.toContain("cap 25%");
   });
 
