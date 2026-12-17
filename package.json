@@ -76,8 +76,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.2",
-    "@playwright/test": "1.65.2",
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22",
     "@types/pg": "^8.23.1",
@@ -87,7 +87,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "^4.3.3",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^4.1.12"
   }
