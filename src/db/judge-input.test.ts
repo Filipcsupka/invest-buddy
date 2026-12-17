@@ -1,8 +1,10 @@
+import pg from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildJudgeInput, collectEvidence, MAX_EVIDENCE_PER_SYMBOL, pickSymbols, shapeSymbol, signalInputFor, signalsFor } from "./judge-input";
 import { baselineSchema } from "./portfolio-baseline";
 import { sampleBaseline } from "../ideas/fixtures";
 import { SIGNAL_RULES } from "../engine/signals";
+import { trimmedAudit } from "../data/audit-sql";
 
 const bars = Array.from({ length: 30 }, (_, i) => ({ date: `2026-09-${String(i + 1).padStart(2, "0")}`, close: 100 + i, high: 101 + i }));
 const audit = (state: string, total: number, extra: object = {}) => ({ ticker: "X", asOf: "2026-10-05", technical: 8, fundamentals: 7, macro: 3, total, state, pullbackInUptrend: false, invalidReasons: [], inputs: { bars }, ruleHits: [{ id: "above_ma", matched: true }, { id: "dip", matched: false }], ...extra });
@@ -12,6 +14,35 @@ const c = (field: string, over: object = {}) => ({ symbol: "X", field, value: tr
 afterEach(() => vi.unstubAllEnvs());
 
 describe("judge input", () => {
+  it.skipIf(!process.env.TEST_DATABASE_URL)("keeps the requested audit and peer sector data while omitting peer audits", async () => {
+    const client = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
+    await client.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("INSERT INTO instruments (ticker,name,sector,tier,source) VALUES ('JIPERF1','Requested company','Semiconductors',1,'guide'),('JIPERF2','Sector peer','Semiconductors',2,'guide'),('JIPERF3','Other peer','Energy',3,'guide')");
+      await client.query("INSERT INTO universe_membership (ticker,list,tier,valid_from,reason,criteria_version,added_by) SELECT ticker,'core',tier,'2099-01-01','test','test','test' FROM instruments WHERE ticker = ANY($1::text[])", [["JIPERF1", "JIPERF2", "JIPERF3"]]);
+      for (const [ticker, state, total, day] of [["JIPERF1", "Wait", 13, "2099-01-10"], ["JIPERF1", "Watch", 16, "2099-01-12"], ["JIPERF2", "Watch", 17, "2099-01-12"], ["JIPERF3", "Watch", 15, "2099-01-12"]] as const) {
+        await client.query("INSERT INTO score_results (ticker,as_of,technical,fundamentals,macro,total,state,audit) VALUES ($1,$2,8,7,1,$3,$4,$5::jsonb)", [ticker, day, total, state, JSON.stringify(audit(state, total, { ticker, asOf: day }))]);
+      }
+      let scoredRows: { ticker: string; name: string; sector: string; tier: number; audit: object | null }[] = [];
+      const pool = { query: async (sql: string, args?: unknown[]) => {
+        const result = await client.query(sql, args);
+        if (sql.includes("FROM score_results s")) scoredRows = result.rows;
+        return result;
+      } };
+      const input = await buildJudgeInput(pool as never, "2099-01-12", new Date("2099-01-12T20:00:00Z"), 1, ["jiperf1"], true);
+      const expected = await client.query(`SELECT ${trimmedAudit("audit", 0)} AS audit FROM score_results WHERE ticker='JIPERF1' ORDER BY as_of DESC LIMIT 1`);
+      expect(scoredRows).toHaveLength(3);
+      expect(scoredRows.find((r) => r.ticker === "JIPERF1")).toEqual({ ticker: "JIPERF1", name: "Requested company", sector: "Semiconductors", tier: 1, audit: expected.rows[0].audit });
+      expect(scoredRows.filter((r) => r.ticker !== "JIPERF1")).toEqual([
+        { ticker: "JIPERF2", name: "Sector peer", sector: "Semiconductors", tier: 2, audit: null },
+        { ticker: "JIPERF3", name: "Other peer", sector: "Energy", tier: 3, audit: null },
+      ]);
+      expect(input.symbols.map((s) => [s.symbol, s.score.total, s.sector])).toEqual([["JIPERF1", 16, "Semiconductors"]]);
+    } finally {
+      try { await client.query("ROLLBACK"); } finally { await client.end(); }
+    }
+  });
   it("preserves missing evidence through the score to signal handoff", () => {
     const ruleHits = [{ id: "revenue-acceleration", points: 4, matched: true }, { id: "earnings", points: 3, matched: false, unknown: true }];
     const shaped = shapeSymbol(row("X", "Watch", 4, { evidencedMax: 19, ruleHits }), [], null, 0, null);
