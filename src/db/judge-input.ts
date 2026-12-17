@@ -173,12 +173,18 @@ export function signalsFor(symbols: JudgeSymbol[], portfolio: JudgeInput["portfo
 export async function buildJudgeInput(pool: Pick<pg.Pool, "query">, asOf: string, now = new Date(), maxSymbols = DEFAULT_MAX_SYMBOLS, requested: string[] = [], requestedOnly = false): Promise<JudgeInput> {
   const baseline = await latestBaseline(pool, asOf);
   const previous = await latestIdeaPerSymbol(pool);
-  const scores = await pool.query<ScoreRow>(`SELECT DISTINCT ON (s.ticker) s.ticker, i.name, i.sector, m.tier, ${trimmedAudit("s.audit", 0)} AS audit FROM score_results s
+  const targets = new Set(requested.map((symbol) => symbol.toUpperCase()));
+  const scoreScope = `FROM score_results s
     JOIN instruments i ON i.ticker=s.ticker JOIN universe_membership m ON m.ticker=i.ticker
     WHERE s.as_of <= $1 AND s.as_of >= ($1::date - 10) AND s.as_of >= m.valid_from AND ${scoredMember()}
       AND m.valid_from <= $1::date AND (m.valid_to IS NULL OR m.valid_to > $1::date)
-    ORDER BY s.ticker, s.as_of DESC`, [asOf]);
-  const targets = new Set(requested.map((symbol) => symbol.toUpperCase()));
+    ORDER BY s.ticker, s.as_of DESC`;
+  const scoreQuery = requestedOnly
+    ? `SELECT picked.ticker, picked.name, picked.sector, picked.tier,
+        CASE WHEN picked.ticker = ANY($2::text[]) THEN ${trimmedAudit("picked.audit", 0)} ELSE NULL END AS audit
+        FROM (SELECT DISTINCT ON (s.ticker) s.ticker, i.name, i.sector, m.tier, s.audit ${scoreScope}) picked ORDER BY picked.ticker`
+    : `SELECT DISTINCT ON (s.ticker) s.ticker, i.name, i.sector, m.tier, ${trimmedAudit("s.audit", 0)} AS audit ${scoreScope}`;
+  const scores = await pool.query<ScoreRow>(scoreQuery, requestedOnly ? [asOf, [...targets]] : [asOf]);
   const targetSectors = new Set(scores.rows.filter((row) => targets.has(row.ticker) && knownSector(row.sector)).map((row) => row.sector));
   const barTickers = (requestedOnly ? scores.rows.filter((row) => targets.has(row.ticker)) : scores.rows).map((row) => row.ticker);
   const bars = await adjustedBars(pool, scores.rows.length ? [...barTickers, BENCH_SPY] : [], asOf);

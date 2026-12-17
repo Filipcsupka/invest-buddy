@@ -160,7 +160,7 @@ async function Company({ params }: Params) {
   const unknownIds = new Set<string>(view.coverage.unknownRules);
   const sources = scored ? sourceSummary(locale, result) : null;
   const today = new Date().toISOString().slice(0, 10);
-  const [[portfolio, freshness], ideaRow, review, { viewer, history }, interest, shares, horizons, macroSchedule, earningsDate, marketCap, instruments] = await Promise.all([
+  const [[portfolio, freshness], ideaRow, review, { viewer, history }, interest, shares, horizons, macroSchedule, earningsDate, marketCap, instruments, currentSignalsForTicker] = await Promise.all([
     common,
     companyIdea(instrument.ticker),
     companyReview(instrument.ticker),
@@ -172,9 +172,10 @@ async function Company({ params }: Params) {
     publicEarningsDate(instrument.ticker, today),
     ownerMarketCap(instrument.ticker),
     instrumentUniverse(),
+    common.then(([portfolio]) => currentSignals(result.asOf, [instrument.ticker], portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === instrument.ticker) ? [instrument.ticker] : [])),
   ]);
   const held = portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === instrument.ticker) ?? false;
-  const currentSignal = (await currentSignals(result.asOf, [instrument.ticker], held ? [instrument.ticker] : []))[0];
+  const currentSignal = currentSignalsForTicker[0];
   const brokerSymbol = held && viewer.owner ? (await brokerSymbolsForOwner())[instrument.ticker] : undefined;
   const displayIdentity = instrument.identity && brokerSymbol ? { ...instrument.identity, brokerSymbol } : instrument.identity;
   const decision = tickerDecision(result, currentSignal, held);
