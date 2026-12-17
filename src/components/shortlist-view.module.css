@@ -17,9 +17,22 @@
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--s2); margin: 0; padding: 0; list-style: none; }
 .picks > li { display: grid; gap: var(--s1); align-content: start; min-width: 0; padding: var(--s2) var(--s3); border: 1px solid var(--rule); border-radius: var(--radius); }
 .picks > li[data-lens="over"] { border-style: dashed; }
-.pickHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); min-width: 0; }
+.pickHead { display: flex; align-items: baseline; gap: var(--s1) var(--s2); min-width: 0; }
+.pickHead :global(.company-name) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pickScores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin: var(--s1) 0; font-size: var(--t-sm); }
+.pickScores > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--s1); min-width: 0; }
+.pickScores dt { color: var(--ink-2); }
+.pickScores dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pickScores strong { font-size: var(--t-base); }
+.scorePoints, .scoreCoverage { color: var(--ink-3); font-size: var(--t-xs); }
+.pickScores .scorePoints, .pickScores .scoreCoverage { grid-column: 1 / -1; text-align: right; }
+.pickTheme { margin: 0; color: var(--ink-2); font-size: var(--t-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pickAssessment { margin: 0; font-size: var(--t-sm); }
+.pickIdentity { margin-top: var(--s1); color: var(--ink-3); font-size: var(--t-xs); }
+.pickIdentity > summary { cursor: pointer; }
+.pickIdentity :global(.instrument-identity) { margin-top: var(--s1); }
 .pickScore { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
 .pickMeta, .pickReason, .lensLine { margin: 0; font-size: var(--t-sm); }
-.pickMeta { color: var(--ink-2); }
+.pickMeta, .pickReason { color: var(--ink-2); }
 .lensLine { font-weight: 600; }
 .tickers { margin: var(--s2) 0 0; font-size: var(--t-sm); line-height: 1.8; overflow-wrap: anywhere; }
