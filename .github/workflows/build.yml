@@ -124,6 +124,21 @@ jobs:
       - name: Install browser
         run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      - name: Probe page budgets
+        run: |
+          mkdir -p .next/standalone/.next
+          rm -rf .next/standalone/.next/static .next/standalone/public
+          cp -R .next/static .next/standalone/.next/static
+          (test ! -d public || cp -R public .next/standalone/public)
+          HOSTNAME=127.0.0.1 PORT=3102 DATA_MODE=fixture RATE_LIMIT=off ADVICE_OUTPUT=on NODE_ENV=production node .next/standalone/server.js > /tmp/perf-probe-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3102/en > /dev/null; then break; fi
+            if [ "$attempt" -eq 30 ]; then cat /tmp/perf-probe-server.log; exit 1; fi
+            sleep 1
+          done
+          node scripts/perf-probe.mjs --base http://127.0.0.1:3102 --runs 10 --fixture --out /tmp/perf-probe.json
       - name: Upload report and traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -132,6 +147,8 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            /tmp/perf-probe.json
+            /tmp/perf-probe-server.log
           retention-days: 7
 
   secret-scan:

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { percentile, probe, summarize, urlList } from "./perf-probe.mjs";
+import { BUDGET, percentile, probe, summarize, urlList, violations } from "./perf-probe.mjs";
 
 describe("target guard", () => {
   it("rejects production", async () => {
@@ -36,35 +36,84 @@ describe("percentile", () => {
 describe("summarize", () => {
   it("counts statuses and leaves failed requests out of timings", () => {
     const s = summarize([
-      { status: 200, ttfbMs: 100, totalMs: 150 },
-      { status: 200, ttfbMs: 300, totalMs: 350 },
-      { status: 503, ttfbMs: 20, totalMs: 25 },
-      { status: 0, ttfbMs: 0, totalMs: 3000 },
+      { status: 200, ttfbMs: 100, totalMs: 150, htmlBytes: 10 },
+      { status: 200, ttfbMs: 300, totalMs: 350, htmlBytes: 30 },
+      { status: 503, ttfbMs: 20, totalMs: 25, htmlBytes: 5 },
+      { status: 0, ttfbMs: 0, totalMs: 3000, htmlBytes: 0 },
     ]);
     expect(s.n).toBe(4);
     expect(s.status).toEqual({ 200: 2, 503: 1, 0: 1 });
     expect(s.ttfbP50).toBe(100);
+    expect(s.htmlBytesP95).toBe(30);
   });
 });
 
 describe("urlList", () => {
   it("covers both locales and trims the base", () => {
     const u = urlList("https://example.test/");
-    expect(u).toHaveLength(12);
+    expect(u).toHaveLength(24);
     expect(u).toContain("https://example.test/en");
     expect(u).toContain("https://example.test/sk/company/AMD");
+    expect(u).toContain("https://example.test/en/stocks");
+    expect(u).toContain("https://example.test/sk/etf/fund/SPY");
+    expect(u).toContain("https://example.test/en/owner/data");
+    expect(u).toContain("https://example.test/sk/owner/horizons");
   });
 });
 
 describe("probe", () => {
   it("reports the first request apart from the warm ones", async () => {
     const { probe } = await import("./perf-probe.mjs");
-    const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
+    const fetchMock = vi.fn(async (url: string, options?: { headers?: Record<string, string> }) => {
+      if (String(url).includes("/_next/static/")) return new Response("javascript");
+      if (options?.headers?.rsc) return new Response("flight");
+      if (url.includes("/owner/")) return new Response("denied", { status: 401 });
+      if (url.includes("/etf")) return new Response("NEXT_HTTP_ERROR_FALLBACK;404", { status: 200 });
+      return new Response('<script src="/_next/static/chunks/shared.js"></script>', { status: 200 });
+    });
     vi.stubGlobal("fetch", fetchMock);
     const out = await probe("https://example.test", 3);
     vi.unstubAllGlobals();
     const entry = out["/en"];
     expect(entry.cold?.status).toBe(200);
     expect(entry.warm.n).toBe(2);
+    expect(entry.flightBytes).toBe(6);
+    expect(entry.flightStatus).toBe(200);
+    expect(entry.jsBytes).toBe(10);
+    expect(entry.jsStatus).toBe(200);
+    expect(entry.jsFiles).toBe(1);
+    expect(out["/en/owner/data"].cold.status).toBe(401);
+    expect(out["/en/etf"].cold.status).toBe(404);
+    expect(violations(out)).toEqual([]);
+  });
+
+  it("fails a size ceiling and an owner gate status", () => {
+    const entry = { cold: { status: 200, ttfbMs: 1, totalMs: 1, htmlBytes: BUDGET.htmlBytes + 1 }, warm: { n: 1, status: { 200: 1 }, ttfbP50: 1, ttfbP95: 1, totalP50: 1, totalP95: 1, htmlBytesP95: 1 }, flightStatus: 200, flightBytes: BUDGET.flightBytes + 1, jsStatus: 200, jsBytes: BUDGET.jsBytes + 1, jsFiles: 1 };
+    expect(violations({ "/en/owner/data": entry })).toHaveLength(4);
+  });
+
+  it("fails the documented warm TTFB budget", () => {
+    const entry = { cold: { status: 200, ttfbMs: 1, totalMs: 1, htmlBytes: 1 }, warm: { n: 1, status: { 200: 1 }, ttfbP50: BUDGET.standardP50Ms + 1, ttfbP95: BUDGET.standardP95Ms + 1, totalP50: 1, totalP95: 1, htmlBytesP95: 1 }, flightStatus: 200, flightBytes: 1, jsStatus: 200, jsBytes: 1, jsFiles: 1 };
+    expect(violations({ "/en/company/NVDA": entry })).toHaveLength(2);
+    expect(violations({ "/en/company/NVDA": entry }, true)).toEqual([]);
+    for (const route of ["/stocks", "/company/NVDA", "/track-record"]) {
+      expect(violations({ [`/en${route}`]: { ...entry, cold: { ...entry.cold, status: 404 } } }, true)).toEqual([`/en${route}: unexpected status 404,200`]);
+    }
+  });
+
+  it("reports failed Flight and JS fetches without stopping the report", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: { headers?: Record<string, string> }) => {
+      if (options?.headers?.rsc && String(url).endsWith("/dashboard")) return new Response("error", { status: 503 });
+      if (options?.headers?.rsc) throw new Error("Flight unavailable");
+      if (String(url).includes("/_next/static/")) return new Response("missing", { status: 404 });
+      return new Response('<script src="/_next/static/chunks/shared.js"></script>');
+    }));
+    const out = await probe("https://example.test", 1);
+    vi.unstubAllGlobals();
+    expect(out["/en"].flightStatus).toBe(0);
+    expect(out["/en"].jsStatus).toBe(0);
+    expect(violations({ "/en": out["/en"] }, true)).toEqual(["/en: Flight status 0", "/en: JS asset status 0"]);
+    expect(out["/en/dashboard"].flightStatus).toBe(503);
+    expect(violations({ "/en/dashboard": out["/en/dashboard"] }, true)).toContain("/en/dashboard: Flight status 503");
   });
 });

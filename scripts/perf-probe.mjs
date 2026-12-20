@@ -1,13 +1,11 @@
 #!/usr/bin/env node
-// Repeatable TTFB probe for the public pages. No dependencies, read-only GETs.
-// Usage: node scripts/perf-probe.mjs [--base https://host] [--runs 10] [--out file.json]
-// Defaults: base http://localhost:3000, 10 runs per URL. Prints JSON per URL: the first (cold) request and p50/p95 TTFB of the rest (warm).
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-export const PATHS = ["", "/dashboard", "/company/NVDA", "/company/AMD", "/track-record", "/methodology"];
+export const PATHS = ["", "/dashboard", "/company/NVDA", "/company/AMD", "/track-record", "/methodology", "/stocks", "/etf", "/etf/fund/SPY", "/etf/track-record", "/owner/data", "/owner/horizons"];
 export const LOCALES = ["en", "sk"];
 export const PRODUCTION_HOST = "invest.filipcsupka.online";
+export const BUDGET = { standardP50Ms: 300, standardP95Ms: 800, dashboardP50Ms: 500, dashboardP95Ms: 1200, stocksP95Ms: 1200, htmlBytes: 1_000_000, flightBytes: 600_000, jsBytes: 1_000_000 };
 
 export function assertSafeBase(base, allowProd = process.env.ALLOW_PROD === "1") {
   const url = new URL(base);
@@ -26,7 +24,6 @@ export function urlList(base) {
   return LOCALES.flatMap((l) => PATHS.map((p) => `${root}/${l}${p}`));
 }
 
-// Nearest-rank percentile on an unsorted list. p in 0..100. Empty list gives null.
 export function percentile(values, p) {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -38,6 +35,7 @@ export function summarize(samples) {
   const ok = samples.filter((s) => s.status > 0);
   const ttfb = ok.map((s) => s.ttfbMs);
   const total = ok.map((s) => s.totalMs);
+  const htmlBytes = ok.map((s) => s.htmlBytes);
   const status = {};
   for (const s of samples) status[s.status] = (status[s.status] ?? 0) + 1;
   const r = (n) => (n === null ? null : Math.round(n * 10) / 10);
@@ -48,7 +46,12 @@ export function summarize(samples) {
     ttfbP95: r(percentile(ttfb, 95)),
     totalP50: r(percentile(total, 50)),
     totalP95: r(percentile(total, 95)),
+    htmlBytesP95: percentile(htmlBytes, 95),
   };
+}
+
+function responseStatus(status, body) {
+  return status === 200 && body.includes("NEXT_HTTP_ERROR_FALLBACK;404") ? 404 : status;
 }
 
 async function sample(url) {
@@ -56,22 +59,80 @@ async function sample(url) {
   try {
     const res = await fetch(url, { redirect: "manual", headers: { "user-agent": "investbuddy-perf-probe" } });
     const ttfbMs = performance.now() - t0;
-    await res.arrayBuffer();
-    return { status: res.status, ttfbMs, totalMs: performance.now() - t0 };
+    const body = Buffer.from(await res.arrayBuffer());
+    const html = body.toString("utf8");
+    return { status: responseStatus(res.status, html), ttfbMs, totalMs: performance.now() - t0, htmlBytes: body.byteLength, body: html };
   } catch {
-    return { status: 0, ttfbMs: 0, totalMs: performance.now() - t0 };
+    return { status: 0, ttfbMs: 0, totalMs: performance.now() - t0, htmlBytes: 0, body: "" };
   }
+}
+
+async function routeBytes(url, html, assets) {
+  let flightStatus = 0;
+  let flightBytes = 0;
+  try {
+    const response = await fetch(url, { headers: { rsc: "1", accept: "text/x-component", "user-agent": "investbuddy-perf-probe" } });
+    flightStatus = response.status;
+    flightBytes = (await response.arrayBuffer()).byteLength;
+  } catch {
+    flightStatus = 0;
+  }
+  const paths = [...new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^" ]+\.js(?:\?[^" ]*)?)"/g)].map((match) => match[1]))];
+  let jsBytes = 0;
+  let jsStatus = 200;
+  for (const path of paths) {
+    try {
+      if (!assets.has(path)) {
+        const asset = await fetch(new URL(path, url), { headers: { "user-agent": "investbuddy-perf-probe" } });
+        if (!asset.ok) {
+          jsStatus = 0;
+          continue;
+        }
+        assets.set(path, (await asset.arrayBuffer()).byteLength);
+      }
+      jsBytes += assets.get(path);
+    } catch {
+      jsStatus = 0;
+    }
+  }
+  return { flightStatus, flightBytes, jsStatus, jsBytes, jsFiles: paths.length };
+}
+
+export function violations(results, fixture = false) {
+  const failures = [];
+  for (const [path, result] of Object.entries(results)) {
+    const route = path.replace(/^\/(en|sk)/, "") || "/";
+    const statuses = [result.cold.status, ...Object.entries(result.warm.status).flatMap(([status, count]) => Array(count).fill(Number(status)))];
+    const gated = route.startsWith("/etf") || route.startsWith("/owner/");
+    const allowed = gated ? [401, 404] : !fixture && (route === "/stocks" || route.startsWith("/company/") || route === "/track-record") ? [200, 401, 404] : [200];
+    if (statuses.some((status) => !allowed.includes(status))) failures.push(`${path}: unexpected status ${statuses.join(",")}`);
+    const served = statuses.includes(200);
+    if (!fixture && served && result.warm.n && result.warm.status[200] === result.warm.n) {
+      const p50 = route === "/dashboard" ? BUDGET.dashboardP50Ms : route === "/stocks" ? null : BUDGET.standardP50Ms;
+      const p95 = route === "/dashboard" ? BUDGET.dashboardP95Ms : route === "/stocks" ? BUDGET.stocksP95Ms : BUDGET.standardP95Ms;
+      if (p50 !== null && result.warm.ttfbP50 > p50) failures.push(`${path}: TTFB p50 ${result.warm.ttfbP50} ms > ${p50} ms`);
+      if (result.warm.ttfbP95 > p95) failures.push(`${path}: TTFB p95 ${result.warm.ttfbP95} ms > ${p95} ms`);
+    }
+    if (!(gated ? [200, 401, 404] : [200]).includes(result.flightStatus)) failures.push(`${path}: Flight status ${result.flightStatus}`);
+    if (result.jsStatus !== 200) failures.push(`${path}: JS asset status ${result.jsStatus}`);
+    if (Math.max(result.cold.htmlBytes, result.warm.htmlBytesP95 ?? 0) > BUDGET.htmlBytes) failures.push(`${path}: HTML exceeds ${BUDGET.htmlBytes} bytes`);
+    if (result.flightBytes > BUDGET.flightBytes) failures.push(`${path}: Flight ${result.flightBytes} bytes > ${BUDGET.flightBytes} bytes`);
+    if (result.jsBytes > BUDGET.jsBytes) failures.push(`${path}: JS ${result.jsBytes} bytes > ${BUDGET.jsBytes} bytes`);
+  }
+  return failures;
 }
 
 export async function probe(base, runs) {
   base = assertSafeBase(base);
   if (!Number.isInteger(runs) || runs < 1) throw new Error("Runs must be a positive integer");
   const results = {};
+  const assets = new Map();
   for (const url of urlList(base)) {
     const samples = [];
     for (let i = 0; i < runs; i++) samples.push(await sample(url));
-    // First request per URL is cold (empty cache, cold connection); report it apart from the warm ones.
-    results[new URL(url).pathname] = { cold: samples[0], warm: summarize(samples.slice(1)) };
+    const { body, ...cold } = samples[0];
+    const bytes = await routeBytes(url, body, assets);
+    results[new URL(url).pathname] = { cold, warm: summarize(samples.slice(1)), ...bytes };
   }
   return results;
 }
@@ -85,8 +146,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const base = arg("--base", process.env.BASE_URL || "http://localhost:3000");
   const runs = Number(arg("--runs", "10"));
   const out = arg("--out", "");
-  const report = { base, runs, at: new Date().toISOString(), results: await probe(base, runs) };
+  const fixture = process.argv.includes("--fixture");
+  const results = await probe(base, runs);
+  const failures = violations(results, fixture);
+  const report = { base, runs, at: new Date().toISOString(), results, failures };
   const text = JSON.stringify(report, null, 2);
   if (out) writeFileSync(out, text + "\n");
   console.log(text);
+  if (failures.length) process.exitCode = 1;
 }
