@@ -98,13 +98,14 @@ jobs:
           kustomize build deploy/gitops/gitops/apps/invest-buddy/overlays/prod | /tmp/kubeconform -strict -summary -ignore-missing-schemas
 
   e2e:
-    # Browser smoke tests against the standalone build in fixture mode (no database).
     needs: [changes]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
+    env:
+      E2E_DATABASE_URL: postgresql://investbuddy:investbuddy@localhost:5432/investbuddy_e2e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,6 +115,19 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Start PostgreSQL
+        run: |
+          set -euo pipefail
+          sudo systemctl start postgresql.service
+          for i in $(seq 1 30); do
+            pg_isready -h localhost -p 5432 && break
+            sleep 2
+          done
+          pg_isready -h localhost -p 5432
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE USER investbuddy WITH SUPERUSER PASSWORD 'investbuddy'" -c "CREATE DATABASE investbuddy_e2e OWNER investbuddy"
+      - run: npm run migrate
+        env:
+          DATABASE_URL: ${{ env.E2E_DATABASE_URL }}
       - run: npm run build
       - name: Cache Playwright browsers
         id: browsers
@@ -149,6 +163,7 @@ jobs:
             test-results/
             /tmp/perf-probe.json
             /tmp/perf-probe-server.log
+            e2e/*-snapshots/
           retention-days: 7
 
   secret-scan:

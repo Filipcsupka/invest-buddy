@@ -9,3 +9,4 @@ docs
 .github
 dist
 *.tsbuildinfo
+e2e/*-snapshots
