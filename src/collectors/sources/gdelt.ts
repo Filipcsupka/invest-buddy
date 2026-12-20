@@ -1,5 +1,5 @@
 import type { CollectedDocument } from "../types";
-import { RateLimitLockout } from "../http";
+import { RateLimitLockout } from "../http-shared";
 import { defaultHttp, NetworkError, type SourceHttp } from "./client";
 import { LICENSES, newsName, parseJson, PING_REQUEST, runPing, sourceDocument, type PingResult, type SourceContext, type SourceOutput } from "./common";
 

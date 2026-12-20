@@ -3,7 +3,7 @@ import { createWriteStream } from "node:fs";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
-import { RateLimitLockout, assertAllowedUrl, secSlot, type Fetcher } from "../http";
+import { RateLimitLockout, assertAllowedUrl, secSlot, type Fetcher } from "../http-shared";
 import { requireSecUserAgent } from "../sec-user-agent";
 import type { Env } from "./common";
 

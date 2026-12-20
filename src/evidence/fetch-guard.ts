@@ -3,7 +3,7 @@ import { request } from "node:https";
 import { isIP } from "node:net";
 import { Readable } from "node:stream";
 import { requireSecUserAgent } from "../collectors/sec-user-agent";
-import { secSlot } from "../collectors/http";
+import { secSlot } from "../collectors/http-shared";
 
 /** Limits of the verifier's fetcher (design doc, Security). */
 export const GUARD_LIMITS = {
