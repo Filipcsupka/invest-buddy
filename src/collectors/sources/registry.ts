@@ -1,7 +1,7 @@
 import type { CollectorRepository, CollectorRun } from "../../db/collectors";
 import type { UsageLedger } from "../../data/usage";
 import type { CusipStore } from "../../db/source-collectors";
-import { RateLimitLockout } from "../http";
+import { RateLimitLockout } from "../http-shared";
 import { EXTRA_SOURCES, type SourceName } from "../types";
 import * as alphavantage from "./alphavantage";
 import * as bls from "./bls";
