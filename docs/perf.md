@@ -1,18 +1,33 @@
 # Performance baseline
 
-Measures time to first byte (TTFB) for the public pages. Script: `scripts/perf-probe.mjs`.
+Measures time to first byte (TTFB), HTML/Flight payloads and route JavaScript for page requests. Script: `scripts/perf-probe.mjs`.
 
 ## Method
 
+Run the standalone fixture build in one terminal:
+
 ```sh
-node scripts/perf-probe.mjs --base http://localhost:3000 --runs 10   # local build: npm run build && npm start
+npm run build
+mkdir -p .next/standalone/.next/static .next/standalone/public
+cp -R .next/static/. .next/standalone/.next/static/
+cp -R public/. .next/standalone/public/
+DATA_MODE=fixture RATE_LIMIT=off npm start
 ```
 
-- URLs: home, dashboard, company NVDA, company AMD, track-record, methodology, each in `en` and `sk`.
+Run the probe and seeded loader test in another terminal:
+
+```sh
+node scripts/perf-probe.mjs --base http://localhost:3000 --runs 10
+npx vitest run src/data/store-perf.test.ts scripts/perf-probe.test.ts
+```
+
+- URLs: home, dashboard, company NVDA, company AMD, track-record, methodology, stocks, ETF catalog, ETF fund SPY, ETF track record, owner data and owner horizons, each in `en` and `sk`.
 - TTFB is the time until response headers arrive. Total includes the body.
+- HTML bytes are the response body size. Flight bytes come from a separate RSC request. JS bytes sum the unique `/_next/static/` scripts referenced by the HTML for each route. Bytes are uncompressed. A streamed Next 404 counts as status 404 when its Flight error marker appears in an HTTP 200 HTML response. The report records failed Flight and JS asset fetches as status 0 violations.
 - p50 and p95 use nearest rank. Status counts include 5xx; connection failures count as status 0.
 - The first request per URL is reported as `cold`; p50/p95 cover the remaining (warm) runs, so use 2 or more runs. Runs of 1 give an empty warm set.
 - Requests run one after another, so this measures latency, not load.
+- The command exits with status 1 when a status, TTFB or byte ceiling is broken. Anonymous ETF and owner routes must return 401 or 404. Stock, company and track-record routes may return 401 or 404 when the target gates them. With `--fixture`, the CI probe requires 200 on those full pages and checks status and byte ceilings; TTFB remains in the report without failing CI. ETF and owner coverage in CI checks only the anonymous gate; their recorded bytes are the 404 shell. The CI probe runs the standalone fixture build with rate limiting off. `src/data/store-perf.test.ts` seeds 540 scores in local PGlite or the runner PostgreSQL test database and runs in `npm test`.
 - Results depend on the caller's network. To split network from app time, run it once from inside the cluster (needs cluster write approval for a one-off Job; not done).
 - The probe and k6 refuse `invest.filipcsupka.online` unless `ALLOW_PROD=1` is set. Do not use the override for load tests.
 
@@ -87,9 +102,25 @@ Proposed from the baseline. Owner confirms. Measured with the script from a home
 |---|---|---|---|
 | home, company, track-record, methodology (cached, after W5) | 300 ms | 800 ms | all 200 |
 | dashboard | 500 ms | 1200 ms | all 200 |
+| stocks | | 1200 ms | 200 in fixture mode; 401 or 404 when gated |
+| ETF and owner routes, anonymous | | | 401 or 404 |
 | any page | no 5xx over a 30 minute probe | | |
 
-Re-run after W4 and W5 and update this table.
+The probe applies the 300/800 ms page budget to home, company, track-record and methodology, the dashboard budget to dashboard, and the scanner p95 budget above to stocks. It checks warm runs only for TTFB; the status and byte limits apply to all routes.
+
+| Fixture probe payload | Ceiling | Largest measured local value | Headroom |
+|---|---:|---:|---:|
+| HTML per route | 1,000,000 bytes | 665,848 bytes | 50% |
+| Flight per route | 600,000 bytes | 363,155 bytes | 65% |
+| JS per route | 1,000,000 bytes | 760,081 bytes | 32% |
+
+| 540-score PGlite listing loader | Ceiling | Measured local value |
+|---|---:|---:|
+| Duration | 500 ms | 20 ms |
+| SQL queries | 2 | 2 |
+| JSON payload | 2,000,000 bytes | 1,377,065 bytes |
+
+The loader uses 64 bars per score in this seed. The duration ceiling leaves room for runner speed while catching a large regression. The payload ceiling leaves 45% headroom.
 
 ## Web pod 5xx count
 
