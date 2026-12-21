@@ -5,7 +5,24 @@ import { fileURLToPath } from "node:url";
 export const PATHS = ["", "/dashboard", "/company/NVDA", "/company/AMD", "/track-record", "/methodology", "/stocks", "/etf", "/etf/fund/SPY", "/etf/track-record", "/owner/data", "/owner/horizons"];
 export const LOCALES = ["en", "sk"];
 export const PRODUCTION_HOST = "invest.filipcsupka.online";
-export const BUDGET = { standardP50Ms: 300, standardP95Ms: 800, dashboardP50Ms: 500, dashboardP95Ms: 1200, stocksP95Ms: 1200, htmlBytes: 1_000_000, flightBytes: 600_000, jsBytes: 1_000_000 };
+export const BUDGET = {
+  standardP50Ms: 300, standardP95Ms: 800, dashboardP50Ms: 500, dashboardP95Ms: 1200, stocksP95Ms: 1200,
+  htmlBytes: 1_000_000, flightBytes: 600_000, jsBytes: 1_000_000,
+  jsBytesByRoute: {
+    "/": 800_000,
+    "/dashboard": 780_000,
+    "/company/NVDA": 785_000,
+    "/company/AMD": 785_000,
+    "/track-record": 785_000,
+    "/methodology": 780_000,
+    "/stocks": 785_000,
+    "/etf": 780_000,
+    "/etf/fund/SPY": 780_000,
+    "/etf/track-record": 780_000,
+    "/owner/data": 5_000,
+    "/owner/horizons": 5_000,
+  },
+};
 
 export function assertSafeBase(base, allowProd = process.env.ALLOW_PROD === "1") {
   const url = new URL(base);
@@ -117,7 +134,8 @@ export function violations(results, fixture = false) {
     if (result.jsStatus !== 200) failures.push(`${path}: JS asset status ${result.jsStatus}`);
     if (Math.max(result.cold.htmlBytes, result.warm.htmlBytesP95 ?? 0) > BUDGET.htmlBytes) failures.push(`${path}: HTML exceeds ${BUDGET.htmlBytes} bytes`);
     if (result.flightBytes > BUDGET.flightBytes) failures.push(`${path}: Flight ${result.flightBytes} bytes > ${BUDGET.flightBytes} bytes`);
-    if (result.jsBytes > BUDGET.jsBytes) failures.push(`${path}: JS ${result.jsBytes} bytes > ${BUDGET.jsBytes} bytes`);
+    const jsCeiling = BUDGET.jsBytesByRoute[route] ?? BUDGET.jsBytes;
+    if (result.jsBytes > jsCeiling) failures.push(`${path}: JS ${result.jsBytes} bytes > ${jsCeiling} bytes`);
   }
   return failures;
 }

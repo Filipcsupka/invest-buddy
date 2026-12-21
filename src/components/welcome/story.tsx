@@ -20,7 +20,7 @@ import { SecFacts } from "./sec-facts";
 import { Checklist, Comparison, NumberTiles, RecordSample, ScannerSample, UniverseGlance } from "./story-visuals";
 import { SignedInSwap } from "./signed-in-swap";
 import { StickyCta } from "./sticky-cta";
-import { WelcomeMotion } from "./welcome-motion";
+import { DeferredWelcomeMotion } from "./deferred-welcome-motion";
 import w from "./welcome.module.css";
 import s from "./story.module.css";
 
@@ -346,7 +346,7 @@ export function Story({ locale }: { locale: Locale }) {
       <StoryFaq locale={locale} />
       <StoryClose locale={locale} />
       <StickyCta locale={locale} label={getWelcomeMessages(locale).sticky} />
-      <WelcomeMotion />
+      <DeferredWelcomeMotion />
     </>
   );
 }

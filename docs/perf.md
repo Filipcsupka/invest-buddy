@@ -110,9 +110,30 @@ The probe applies the 300/800 ms page budget to home, company, track-record and 
 
 | Fixture probe payload | Ceiling | Largest measured local value | Headroom |
 |---|---:|---:|---:|
-| HTML per route | 1,000,000 bytes | 665,848 bytes | 50% |
-| Flight per route | 600,000 bytes | 363,155 bytes | 65% |
-| JS per route | 1,000,000 bytes | 760,081 bytes | 32% |
+| HTML per route | 1,000,000 bytes | 672,155 bytes | 49% |
+| Flight per route | 600,000 bytes | 363,325 bytes | 65% |
+| JS per route | Route ceilings below | 758,172 bytes | About 5% |
+
+| Fixture route in each locale | Raw JS ceiling |
+|---|---:|
+| Home | 800,000 bytes |
+| Dashboard, methodology, ETF catalog, ETF fund SPY, ETF track record | 780,000 bytes each |
+| Company NVDA, company AMD, track record, stocks | 785,000 bytes each |
+| Owner data, owner horizons (anonymous 404 shell) | 5,000 bytes each |
+
+The probe uses the 1,000,000-byte scalar JS ceiling for paths outside this list. Each full-page ceiling is the measured route payload plus about 5% headroom, rounded up to 5,000 bytes. The owner ceilings apply to the anonymous 404 shell and do not measure an authenticated owner page.
+
+| Fixture route group in each locale | Raw / gzip / Brotli JS (bytes) |
+|---|---:|
+| Home | 758,172 / 233,546 / 193,808 |
+| Dashboard, ETF catalog, ETF fund SPY, ETF track record | 742,694 / 229,346 / 190,484 |
+| Methodology | 742,694 / 229,346 / 190,399 |
+| Company NVDA, company AMD | 745,602 / 231,120 / 190,959 |
+| Track record | 743,931 / 229,656 / 190,813 |
+| Stocks | 744,718 / 229,937 / 190,972 |
+| Owner data, owner horizons (anonymous 404 shell) | 0 / 20 / 1 |
+
+The home page loads the welcome motion layer after hydration through `next/dynamic`, so it is not in the HTML-referenced JS. The cold mobile coverage profile uses Chromium at 390 × 844 with 4× CPU throttling, then measures loaded static JS after network idle plus one second. V8 range coverage reports 51.7% unused on home and 50.3% on dashboard. Module sources loaded after first paint count in coverage even when they are absent from the HTML-referenced JS payload above.
 
 | 540-score PGlite listing loader | Ceiling | Measured local value |
 |---|---:|---:|
