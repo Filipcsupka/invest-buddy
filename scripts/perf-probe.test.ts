@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { BUDGET, percentile, probe, summarize, urlList, violations } from "./perf-probe.mjs";
+import { BUDGET, PATHS, percentile, probe, summarize, urlList, violations } from "./perf-probe.mjs";
 
 describe("target guard", () => {
   it("rejects production", async () => {
@@ -62,6 +62,14 @@ describe("urlList", () => {
 });
 
 describe("probe", () => {
+  it("sets a route JS ceiling for every fixture path and uses the scalar for other paths", () => {
+    expect(PATHS.map((path) => path || "/").filter((path) => !(path in BUDGET.jsBytesByRoute))).toEqual([]);
+    const entry = { cold: { status: 200, ttfbMs: 1, totalMs: 1, htmlBytes: 1 }, warm: { n: 1, status: { 200: 1 }, ttfbP50: 1, ttfbP95: 1, totalP50: 1, totalP95: 1, htmlBytesP95: 1 }, flightStatus: 200, flightBytes: 1, jsStatus: 200, jsBytes: BUDGET.jsBytesByRoute["/"] + 1, jsFiles: 1 };
+    expect(violations({ "/en": entry }, true)).toEqual([`/en: JS ${entry.jsBytes} bytes > ${BUDGET.jsBytesByRoute["/"]} bytes`]);
+    expect(violations({ "/sk": entry }, true)).toEqual([`/sk: JS ${entry.jsBytes} bytes > ${BUDGET.jsBytesByRoute["/"]} bytes`]);
+    expect(violations({ "/en/unlisted": entry }, true)).toEqual([]);
+  });
+
   it("reports the first request apart from the warm ones", async () => {
     const { probe } = await import("./perf-probe.mjs");
     const fetchMock = vi.fn(async (url: string, options?: { headers?: Record<string, string> }) => {

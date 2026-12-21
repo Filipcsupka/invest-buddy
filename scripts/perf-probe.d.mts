@@ -1,6 +1,6 @@
 export const PATHS: string[];
 export const LOCALES: string[];
-export const BUDGET: { standardP50Ms: number; standardP95Ms: number; dashboardP50Ms: number; dashboardP95Ms: number; stocksP95Ms: number; htmlBytes: number; flightBytes: number; jsBytes: number };
+export const BUDGET: { standardP50Ms: number; standardP95Ms: number; dashboardP50Ms: number; dashboardP95Ms: number; stocksP95Ms: number; htmlBytes: number; flightBytes: number; jsBytes: number; jsBytesByRoute: Record<string, number> };
 export function urlList(base: string): string[];
 export function percentile(values: number[], p: number): number | null;
 export function summarize(samples: { status: number; ttfbMs: number; totalMs: number; htmlBytes: number }[]): {
