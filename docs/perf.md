@@ -94,6 +94,54 @@ No 5xx seen in 33 requests or the last 400 web log lines.
 
 Five runs make p95 the slowest sample. Use 10 or more runs for a number to compare against.
 
+### Owner routes on a seeded local database
+
+The owner routes `/en/stocks`, `/en/company/NVDA`, `/en/etf` and `/en/dashboard` are measured on the standalone build with `DATA_MODE=db`, a seeded local Postgres and the owner's session cookie. Fixture mode bypasses `webCached`, so it cannot show cold, purged or warm states.
+
+All times are milliseconds on loopback. TTFB is curl `time_starttransfer`, total is `time_total`.
+
+| Route | Cold, `WEB_CACHE_WARM=off` (TTFB / total) | After warm-up (TTFB / total) | First hit after `POST /api/revalidate`, stale serve (TTFB / total) | Warm p50 (TTFB / total) | Warm p95 (TTFB / total) |
+| --- | --- | --- | --- | --- | --- |
+| `/en/stocks` | 129 / 176 | 132 / 175 | 7.4 / 12.7 | 8.0 / 13.4 | 15.1 / 31.5 |
+| `/en/company/NVDA` | 132 / 177 | 136 / 177 | 8.0 / 11.3 | 7.9 / 12.2 | 24.5 / 38.7 |
+| `/en/etf` | 122 / 203 | 133 / 210 | 7.3 / 35.6 | 6.4 / 30.5 | 11.2 / 37.5 |
+| `/en/dashboard` | 85 / 155 | 93 / 148 | 3.9 / 13.1 | 8.7 / 35.9 | 25.3 / 170.8 |
+
+The warm-up (`web_cache_warm`) takes 146 to 185 ms across the runs. The first request after a restart costs 85 to 136 ms TTFB with or without the warm-up; the loaders' statements account for 3 to 19 ms of it (table below). The first authenticated request in a process also runs schema-introspection statements of about 12 ms each, two on most routes and one on `/en/dashboard`.
+
+`purgeWebCache` is a soft purge: the first request after `POST /api/revalidate` is served the old entry and one background read refreshes it. The "first hit after revalidate" column is therefore a stale serve, close to warm, and does not include loader cost. The background refresh costs 2.8 ms of statements on `/en/stocks` (`latestScores` 1.6, `publicHorizons` 1.0).
+
+`/en/etf` and `/en/dashboard` stream: TTFB arrives before the uncached ETF loaders finish, so total is the figure that carries their cost.
+
+#### Slowest loader per route
+
+Statement time per request, summed per loader, from the Postgres statement log. Cold is the first request after a restart with `WEB_CACHE_WARM=off`. Warm is the mean over 20 requests.
+
+| Route | Cold, ms per loader | Warm, ms per loader | Slowest loader |
+| --- | --- | --- | --- |
+| `/en/stocks` | `latestScores` 1.9, `publicHorizons` 1.0 | none, all cached | `latestScores`, `src/data/store.ts:47` |
+| `/en/company/NVDA` | `latestScores` 2.9 | none, all cached | `latestScores`, `src/data/store.ts:47` |
+| `/en/etf` | `etfCatalogList` 6.6, `etfTopRated` 4.4, `etfRatingSummary` 4.3, `latestScores` 1.9, `etfList` 1.8 | `etfCatalogList` 13.5, `etfRatingSummary` 9.8, `etfTopRated` 9.0, `etfList` 1.5 | `etfCatalogList`, `src/db/etf-catalog.ts:241` |
+| `/en/dashboard` | `etfTopRated` 4.9, `latestScores` 2.2, `latestStateChanges` 1.9, `latestEtfBandChanges` 0.4 | `etfTopRated` 6.3, `latestEtfBandChanges` 0.2 | `etfTopRated`, `src/db/etf-catalog.ts:317`, called from `src/app/[locale]/(app)/dashboard/page.tsx:56` |
+
+Other locations: `publicHorizons` `src/data/public-horizons.ts:14`, `latestStateChanges` `src/data/state-changes.ts:29`, `latestEtfBandChanges` `src/data/etf-state-changes.ts:36`, `etfRatingSummary` `src/db/etf-catalog.ts:277`, `etfList` `src/db/etf.ts:48`. The ETF loaders are not wrapped in `webCached`, so every `/en/etf` and `/en/dashboard` request pays them. The ETF statements of one request run concurrently, so a loader's own statement time rises under contention; the order of `etfCatalogList`, `etfRatingSummary` and `etfTopRated` holds in the 20-request means.
+
+#### Method
+
+1. `docker compose up -d db`, `npm run migrate`, then `DATA_MODE=db npm run build` against that database.
+2. Owner account from `e2e/owner-seed.ts`, set in `OWNER_USER_IDS`; server on 127.0.0.1:3200 with `AUTH=on`, `RATE_LIMIT=off`, `OWNER_VIEW=on`, `MARKETS_VIEWS=on`; every request sends the owner's session cookie.
+3. Cold: restart per route, first request. Each cold cell is the median of 3 restarts. After warm-up: restart with the warm-up on, wait for the `web_cache_warm` line, then the first request.
+4. First hit after revalidate: one priming request, `POST /api/revalidate`, then the request; median of 5.
+5. Warm: one priming request, then 25 sequential requests; p50 and p95 by nearest rank.
+6. Loaders: `ALTER SYSTEM SET log_min_duration_statement=0` on the compose Postgres, statements mapped to loaders by their SQL text.
+
+#### Limits
+
+- Seed: 575 score rows (the 35 fixture instruments scored by `runDaily`, cloned to 540 `PF###` tickers), 220 bars per stored audit (6.5 kB average; the listing copy keeps 64), 1,500 rated ETF catalog listings, no ETF fund stats, no portfolio, no ideas.
+- Locally the warm-up takes 146 to 185 ms; production `web_cache_warm` takes 11,316 ms. Local cold figures show the process and render floor, not the production cold cost, and production loader times cannot be read from them.
+- Statement time excludes row transfer and JSON parsing in Node, so a loader's wall time is higher than its statement sum.
+- Each cold cell is 3 samples; the warm and revalidate cells come from 25 and 5. The `/en/dashboard` warm p95 total of 170.8 ms is one slow request in 25.
+
 ## Proposed budget
 
 Proposed from the baseline. Owner confirms. Measured with the script from a home or office network, 10 runs per URL.
