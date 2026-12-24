@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { withPageLog } from "@/app/page-log";
 import { Disclaimer } from "@/components/disclaimer";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { KpiCard, KpiRow, RecordCard, RecordHead } from "@/components/record-parts";
 import { getRecordPagesMessages } from "@/i18n/record-pages-messages";
 import "@/components/record-pages.css";
@@ -10,14 +10,11 @@ import { InsiderPanel } from "@/components/insider-panel";
 import { PaywallSegment } from "@/components/paywall-segment";
 import { flags } from "@/config/flags";
 import { assertViewable } from "@/markets/gate";
-import { canSeeStockData, getViewer, limitFor } from "@/viewer/get-viewer";
-import { withinDays } from "./depth";
-import { insiderEvents } from "@/db/insiders";
+import { canSeeStockData, getViewer } from "@/viewer/get-viewer";
+import { viewerInsiderEvents } from "./events";
 import { formatNumber, getMessages } from "@/i18n";
 import { pageMetadata } from "@/i18n/metadata";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
-
-export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
   const locale = await resolveLocale(params);
@@ -40,7 +37,7 @@ async function Insiders({ params, searchParams }: LocaleParams & { searchParams?
   const ticker = first(query?.ticker)?.trim().toUpperCase().slice(0, 12);
   const rawCode = first(query?.code)?.trim().toUpperCase();
   const code = CODES.find((item) => item === rawCode);
-  const all = withinDays(await insiderEvents(ticker || undefined), limitFor(viewer, "insiderDays"));
+  const all = await viewerInsiderEvents(viewer, ticker || undefined);
   const events = code ? all.filter((event) => event.code === code) : all;
   const href = (next?: string) => {
     const params = new URLSearchParams();
@@ -68,13 +65,13 @@ async function Insiders({ params, searchParams }: LocaleParams & { searchParams?
           </label>
           {code ? <input type="hidden" name="code" value={code} /> : null}
           <button className="button" type="submit">{rp.apply}</button>
-          {ticker || code ? <Link className="button secondary" href={`/${locale}/insiders`}>{rp.reset}</Link> : null}
+          {ticker || code ? <IntentLink className="button secondary" href={`/${locale}/insiders`}>{rp.reset}</IntentLink> : null}
         </form>
         <div className="rp-filter-codes">
           <span id="code-filter">{rp.codeLabel}</span>
           <nav className="kit-tabs" aria-labelledby="code-filter">
-            <Link href={href()} aria-current={code ? undefined : "page"}>{rp.allCodes}</Link>
-            {CODES.map((item) => <Link key={item} href={href(item)} aria-current={code === item ? "page" : undefined} title={m.insiders.codes[item]}>{item}</Link>)}
+            <IntentLink href={href()} aria-current={code ? undefined : "page"}>{rp.allCodes}</IntentLink>
+            {CODES.map((item) => <IntentLink key={item} href={href(item)} aria-current={code === item ? "page" : undefined} title={m.insiders.codes[item]}>{item}</IntentLink>)}
           </nav>
         </div>
       </div>

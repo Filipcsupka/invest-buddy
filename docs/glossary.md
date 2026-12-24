@@ -4,15 +4,17 @@ One Slovak term per concept. Public text, alerts and the digest use these terms.
 
 ## Current verdict
 
-| English | Slovak | Meaning |
-| --- | --- | --- |
-| verdict | vyhodnotenie | The current result for one ticker. |
-| Buy | Kúpiť | Current signal meets Trend setup or Drawdown entry; Conditions met / Podmienky splnené appears while action wording is off. |
-| Watch | Sledovať | No current entry path passes for a nonheld ticker. |
-| Hold | Držať | A held ticker has no new entry path and no confirmed thesis break. |
-| Sell | Predať | Only where the English shows it. |
-| Thesis broken | Téza neplatí | A held ticker meets a fundamental rejection. |
-| Insufficient data | Nedostatok údajov | Current score or signal evidence is absent, invalid or mismatched. |
+Verdict words belong to the stock area. Public pages show the rule state in the last column. `VerdictStates` in `src/components/method.tsx` renders this mapping.
+
+| English | Slovak | Meaning | Rule state on public pages |
+| --- | --- | --- | --- |
+| verdict | vyhodnotenie | The current result for one ticker. | |
+| Buy | Kúpiť | Current signal meets Trend setup or Drawdown entry. | Conditions met / Podmienky splnené |
+| Watch | Sledovať | No current entry path passes for a nonheld ticker. | Watching / Sledované |
+| Hold | Držať | A held ticker has no new entry path and no confirmed thesis break. | Waiting / Čaká sa |
+| Sell | Predať | Only where the English shows it. | |
+| Thesis broken | Téza neplatí | A held ticker meets a fundamental rejection. | Criteria broken / Kritériá porušené |
+| Insufficient data | Nedostatok údajov | Current score or signal evidence is absent, invalid or mismatched. | Not enough data / Nedostatok údajov |
 | Trend setup | Vstup v trende | Company, entry, confirmed-field, score-share and trend checks. |
 | Drawdown entry | Vstup po poklese | Drop, relative, fundamentals and stabilisation checks. |
 | Core rule score | Skóre základných pravidiel | Earned points divided by evidenced points among nine weighted core rules. |
@@ -26,7 +28,7 @@ One Slovak term per concept. Public text, alerts and the digest use these terms.
 | Buy on drawdown | Nákup po poklese | Separate state for a qualifying drawdown-entry Buy; the rule score remains visible. |
 | Watching | Sledované | |
 | Waiting | Čaká sa | |
-| Not now | Teraz nie | |
+| Not now | Teraz nie | Lowest band of the historical Guide score. No verdict maps to it. |
 | Criteria broken | Kritériá porušené | Never "Porušené kritériá". |
 | Not enough data | Nedostatok údajov | Gray, off the scale. |
 | Pullback in uptrend | Pokles v rastúcom trende | |
@@ -70,10 +72,10 @@ State names stay undeclined in quotes inside a sentence: v stave „Sledované�
 | data source | zdroj údajov | |
 | vendor | poskytovateľ údajov | |
 | benchmark | porovnávací index | SPY is the "porovnávací index SPY". |
-| benchmark portfolio | referenčné portfólio | |
+| benchmark portfolio | referenčné portfólio | The public portfolio that carries the In portfolio badge. |
 | screening universe | hodnotené akcie | |
 | sample universe | ukážkové akcie | |
-| screener, scanner | skener akcií | "Skener" in the navigation. ETF screener is "skener ETF". |
+| screener, scanner | skener akcií | Generic term. The `/stocks` page is "Prehľad akcií". ETF screener is "skener ETF". |
 | earnings | hospodárske výsledky | "výsledky" as a short label. |
 | earnings release | zverejnenie výsledkov | Same in judge evidence labels. |
 | SEC filing | hlásenie pre SEC | |
@@ -125,6 +127,22 @@ State names stay undeclined in quotes inside a sentence: v stave „Sledované�
 | free plan | plán Zadarmo, bezplatný plán | |
 | trial | skúšobné obdobie | "Na skúšku" as a short label. |
 | email | e-mail | |
+
+## Pages and plans
+
+| English | Slovak | Note |
+| --- | --- | --- |
+| Stock screen | Prehľad akcií | The `/stocks` page and its navigation label. Plan copy uses this name. |
+| Market lists | Trhové zoznamy | The `/screener` page. |
+| ETF ratings | Hodnotenie ETF | The `/etf` page. |
+| Funds | Fondy | Sidebar group that holds ETF ratings. |
+| Free | Zadarmo | Plan of the Market overview path. |
+| Passive | Pasívny | Plan of the Passive investor path. |
+| Plus | Plus | Plan of the Active investor path. |
+
+## Numbers and units
+
+Slovak copy puts a non-breaking space (`\u00a0`) between a number and `%`, `€` or `EUR`, and inside grouped thousands. English copy writes the percent sign next to the number.
 
 ## Words that stay English
 

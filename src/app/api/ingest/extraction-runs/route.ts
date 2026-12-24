@@ -5,7 +5,6 @@ import { isKnownInstrument } from "../../../../db/universe";
 import { extractionRunSchema, hasOkExtraction, recordExtraction, reviewDueSymbols } from "../../../../db/extraction-runs";
 import { readBoundedBody } from "../read-bounded-body";
 
-export const runtime = "nodejs";
 const limit = 200_000;
 function authorized(header: string | null, token: string) {
   const supplied = header?.startsWith("Bearer ") ? header.slice(7) : "";

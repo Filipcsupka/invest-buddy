@@ -1,24 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { instrumentForTicker } from "@/data/store";
-import { ideasEnabled } from "@/data/ideas-store";
-import { ownerViewEnabled } from "@/data/owner-allocation";
 import { designViewEnabled, flags } from "@/config/flags";
-import { PREVIEW_HEADER, canOpenFunds, canSeeStockData, resolveViewer, stockRoutesGated } from "@/viewer/viewer";
+import { areaAccess, areaOfPath, marketArea } from "@/viewer/area-access";
+import { PREVIEW_HEADER, canOpenFunds, canSeeStockData, isOwner, resolveViewer, stockRoutesGated } from "@/viewer/viewer";
 import { withContentSecurityPolicy } from "@/security/headers";
 import { rateLimit, rateLimitRetryAfter } from "@/security/rate-limit";
 import { writeHttpLog } from "@/app/api/ingest/request-log";
 import { resolveRequestId } from "@/app/request-id";
 import { statusPage } from "@/app/status-page";
 import { isEtfDataPath } from "@/components/etf/tabs";
+import { etfPageExists } from "@/app/[locale]/(app)/etf/fund/availability";
+import { waitlistStore } from "@/app/[locale]/(marketing)/waitlist/store";
 import { FUND_DATA_SECTIONS, PAGE_GATED_SECTIONS, PRIVATE_DATA_SECTIONS } from "@/app/private-data-routes";
 import { hasCustomerCookie } from "@/auth/cookie";
 import type { Viewer } from "@/viewer/viewer";
 import { marketSection, marketsViewable } from "@/markets/gate";
 
-const marketSections = new Set(["indices", "economy", "calendar", "congress", "news", "screener"]);
 const privateDataSections = new Set<string>(PRIVATE_DATA_SECTIONS);
 const fundDataSections = new Set<string>(FUND_DATA_SECTIONS);
 const pageGatedSections = new Set<string>(PAGE_GATED_SECTIONS);
+const sampleIndexedSections = new Set(["dashboard", "stocks", "heatmap", "track-record", "company", "insiders"]);
 const privateHeaders = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
 
 /** Next.js client navigations and prefetches send these; a browser page load sends Accept text/html or Sec-Fetch-Dest document. */
@@ -42,7 +43,9 @@ async function sessionViewer(headers: Headers): Promise<Viewer | null> {
   if (!flags().AUTH || !hasCustomerCookie(headers.get("cookie"))) return null;
   try {
     const { viewerFromHeaders } = await import("@/viewer/get-viewer");
-    const viewer = await viewerFromHeaders(headers);
+    const trusted = new Headers(headers);
+    trusted.delete(PREVIEW_HEADER);
+    const viewer = await viewerFromHeaders(trusted);
     return viewer.userId ? viewer : null;
   } catch {
     return null;
@@ -99,9 +102,14 @@ async function handle(request: NextRequest) {
   // Never trust a client-sent preview header. Only an admin request with ?view=free gets one; resolveViewer ignores it for others.
   incoming.delete(PREVIEW_HEADER);
   const previewParam = request.nextUrl.searchParams.get("view");
-  if (previewParam === "free" && resolveViewer(flags(), "free", await ownerRequest()).preview) incoming.set(PREVIEW_HEADER, "free");
+  const previewing = previewParam === "free" && resolveViewer(flags(), "free", await ownerRequest()).preview;
+  if (previewing) incoming.set(PREVIEW_HEADER, "free");
   const [, locale, section, ticker] = request.nextUrl.pathname.split("/");
   const featureFlags = flags();
+  const pageViewer = async (): Promise<Viewer> => {
+    const who = (await viewer()) ?? resolveViewer(featureFlags);
+    return previewing ? { ...who, tier: "free", preview: true } : who;
+  };
   const privateDataRoute = privateDataSections.has(section);
   if (section === "forex" || section === "crypto") return withPrivate(statusPage("notFound", 404, locale === "sk" ? "sk" : "en", requestId));
   if (section === "insiders" && !featureFlags.INSIDERS_PAGE) return withPrivate(statusPage("notFound", 404, locale === "sk" ? "sk" : "en", requestId));
@@ -111,28 +119,46 @@ async function handle(request: NextRequest) {
     response.headers.set("x-request-id", requestId);
     return response;
   }
+  if (section === "opens-soon" && (locale === "en" || locale === "sk")) {
+    const page = request.nextUrl.searchParams.get("page");
+    const response = NextResponse.redirect(sameOrigin(request, `/${locale}/plus-preview${page ? `?page=${encodeURIComponent(page)}` : ""}`), 308);
+    response.headers.set("X-Robots-Tag", "noindex");
+    response.headers.set("x-request-id", requestId);
+    return response;
+  }
   // Stock sections need the owner or an Active plan (Plus or trial, canSeeStockData) whatever EODHD_PRIVATE_USE and
   // VENDOR_DISPLAY_LICENSE say; only the fixture sample universe with private use off is open. Fund sections need the owner,
   // Active or Passive. owner-allocation stays owner-only. The dashboard gates its own vendor content, so it is not refused here.
   // ETF data tabs and insiders (while markets are enabled) share the market gate.
-  const market = marketSections.has(section) || (section === "insiders" && featureFlags.MARKETS_VIEWS) || isEtfDataPath(request.nextUrl.pathname);
+  const area = areaOfPath(request.nextUrl.pathname);
+  const access = areaAccess(area);
+  const market = marketArea(area);
   // Legal and feature gates that hold a page back for every viewer: they win over the vendor gate, so a closed page is a 404, never
   // a sign-in.
-  const legallyClosed = (market && !featureFlags.MARKETS_VIEWS)
-    || (section === "sizing" && !featureFlags.ADVICE_OUTPUT)
-    || (section === "ideas" && (!ideasEnabled() || !featureFlags.ADVICE_OUTPUT))
-    || (section === "owner-allocation" && !ownerViewEnabled());
+  const legallyClosed = access === "closed";
   if (stockRoutesGated() && privateDataRoute && !pageGatedSections.has(section) && !legallyClosed) {
     const who = await viewer();
-    const asViewer = who ?? resolveViewer(featureFlags);
+    const asViewer = await pageViewer();
     const allowed = section === "owner-allocation" ? who?.owner === true : fundDataSections.has(section) ? canOpenFunds(asViewer) : canSeeStockData(asViewer);
+    if (!allowed && who && access === "owner" && documentRequest(request.headers)) return withPrivate(statusPage("notFound", 404, locale === "sk" ? "sk" : "en", requestId));
     if (!allowed) return denied(request, locale, section, Boolean(who));
   }
-  if (market && featureFlags.MARKETS_VIEWS && !marketsViewable((await viewer()) ?? resolveViewer(featureFlags), process.env, isEtfDataPath(request.nextUrl.pathname) ? "etf" : marketSection(section))) {
+  if (market && featureFlags.MARKETS_VIEWS && !marketsViewable(await pageViewer(), process.env, isEtfDataPath(request.nextUrl.pathname) ? "etf" : marketSection(section))) {
     return denied(request, locale, section, Boolean(await viewer()));
   }
+  if (section === "etf" && !legallyClosed) {
+    const asViewer = await pageViewer();
+    const open = access === "owner" ? isOwner(asViewer) && !asViewer.preview : canOpenFunds(asViewer);
+    if (!open) return withPrivate(statusPage("notFound", 404, locale === "sk" ? "sk" : "en", requestId));
+  }
+  if (section === "account" && featureFlags.AUTH && !ticker && !(await viewer())) {
+    const response = await denied(request, locale, section, false);
+    response.headers.set("Vary", "Cookie");
+    return response;
+  }
   // Owner pages: anonymous browsers go to sign-in, a signed-in non-owner gets the 404 page, other clients a plain 401.
-  if (section === "owner" && featureFlags.OWNER_VIEW && !(await ownerRequest())) {
+  const ownerOnly = (section === "owner" && featureFlags.OWNER_VIEW) || (section === "sizing" && featureFlags.ADVICE_OUTPUT);
+  if (ownerOnly && !(await ownerRequest())) {
     const signedIn = Boolean(await viewer());
     if (signedIn) return withPrivate(statusPage("notFound", 404, locale === "sk" ? "sk" : "en", requestId));
     if (documentRequest(request.headers)) {
@@ -146,19 +172,26 @@ async function handle(request: NextRequest) {
   }
   // Legal and owner gates come first and never read the viewer: admin does not bypass them. PAYWALL no longer hides /scanner.
   const unavailable = legallyClosed
+    || (section === "plus-preview" && areaAccess(request.nextUrl.searchParams.get("page") ?? "") === "closed")
     || (section === "design" && !designViewEnabled())
-    || (section === "owner" && !featureFlags.OWNER_VIEW)
+    || (section === "account" && (!featureFlags.AUTH || (ticker === "magic-link" && !featureFlags.MAGIC_LINK)))
+    || (section === "waitlist" && (!featureFlags.WAITLIST || !waitlistStore()))
+    || (section === "etf" && !(await etfPageExists(area, request.nextUrl.searchParams)))
     || (section === "company" && (!ticker || !(await instrumentForTicker(ticker))));
   if (!unavailable) {
     const response = NextResponse.next({ request: { headers: incoming } });
-    if (customerCookie || section === "account" || section === "owner" || market || privateDataRoute) {
+    const perViewer = customerCookie || section === "account" || ownerOnly || market || privateDataRoute;
+    if (perViewer) {
       response.headers.set("Cache-Control", "private, no-store");
       response.headers.set("Vary", "Cookie");
     }
-    if (section === "account" || section === "owner" || market || privateDataRoute) response.headers.set("X-Robots-Tag", "noindex");
+    if (perViewer || (documentRequest(request.headers) && section !== "opengraph-image")) {
+      response.headers.set("x-request-id", requestId);
+      response.headers.set("server-timing", `rid;desc="${requestId}"`);
+    }
+    const indexedSample = !stockRoutesGated() && sampleIndexedSections.has(section);
+    if (section === "account" || ownerOnly || market || (privateDataRoute && !indexedSample)) response.headers.set("X-Robots-Tag", "noindex");
     if (request.nextUrl.searchParams.has("view")) response.headers.set("X-Robots-Tag", "noindex");
-    response.headers.set("x-request-id", requestId);
-    response.headers.set("server-timing", `rid;desc="${requestId}"`);
     return response;
   }
   const response = statusPage("notFound", 404, locale === "sk" ? "sk" : "en", requestId);
@@ -172,4 +205,4 @@ const withPrivate = (response: Response) => {
 };
 
 // Every path except Next's static assets, so the CSP also reaches unknown paths. `handle` keeps the old scope for everything else.
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.svg).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.svg|fonts/).*)"] };

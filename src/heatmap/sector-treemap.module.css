@@ -1,0 +1,139 @@
+.wrap {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+  container-type: inline-size;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.swatch {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 3px;
+  background: var(--fill);
+}
+.note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+}
+.map {
+  display: block;
+  width: 100%;
+  height: 32rem;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+}
+.wrap [data-state] {
+  --fill: var(--st-none);
+  --on: var(--st-none-on);
+}
+.wrap [data-state="setup"] {
+  --fill: var(--st-setup);
+  --on: var(--st-setup-on);
+}
+.wrap [data-state="watch"] {
+  --fill: var(--st-watch);
+  --on: var(--st-watch-on);
+}
+.wrap [data-state="wait"] {
+  --fill: var(--st-wait);
+  --on: var(--st-wait-on);
+}
+.wrap [data-state="ignore"] {
+  --fill: var(--st-ignore);
+  --on: var(--st-ignore-on);
+}
+.wrap [data-state="broken"] {
+  --fill: var(--st-broken);
+  --on: var(--st-broken-on);
+}
+.tile rect {
+  fill: var(--fill);
+  stroke: var(--sheet);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.tile:hover rect {
+  fill: color-mix(in srgb, var(--fill) 84%, var(--ink));
+}
+.tile:focus-visible {
+  outline: 2px solid var(--on);
+  outline-offset: -5px;
+}
+.tile:focus-visible rect {
+  fill: var(--ink);
+}
+.outline {
+  fill: none;
+  stroke: var(--ground);
+  stroke-width: 5px;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+.labels {
+  pointer-events: none;
+}
+.labels text {
+  fill: var(--on);
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 800;
+}
+.labels .state {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 500;
+}
+.sectorTag {
+  fill: var(--sheet);
+  rx: 4px;
+}
+.labels .sectorName {
+  fill: var(--ink);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+}
+.labels [data-tier="1"],
+.labels [data-tier="2"] {
+  display: none;
+}
+@container (min-width: 560px) {
+  .labels [data-tier="1"] {
+    display: inline;
+  }
+}
+@container (min-width: 900px) {
+  .map {
+    height: 40rem;
+  }
+  .labels [data-tier="2"] {
+    display: inline;
+  }
+}
+.fallback summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--signal);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (forced-colors: active) {
+  .tile rect {
+    stroke: CanvasText;
+  }
+}

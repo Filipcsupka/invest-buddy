@@ -213,13 +213,15 @@ describe("dashboard overview", () => {
     expect(etfChanges).not.toHaveBeenCalled();
   });
 
-  it("shows the free version during owner preview and reads no stock, portfolio or ETF data", async () => {
+  it("shows the visitor version during owner preview and reads no stock, portfolio or ETF data", async () => {
     viewer.mockResolvedValue({ tier: "free", preview: true, owner: true });
     const html = renderToStaticMarkup(await Dashboard(props("en")));
     expect(scores).not.toHaveBeenCalled();
     expect(portfolio).not.toHaveBeenCalled();
     expect(etfTop).not.toHaveBeenCalled();
-    expect(html).toContain("data-investor-paths");
+    expect(html).toContain("data-visitor-board");
+    expect(html).toContain("data-plan-row");
+    expect(html).not.toContain("data-investor-paths");
     expect(html).not.toContain("data-etf-block");
   });
 

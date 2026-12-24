@@ -76,7 +76,7 @@ describe("probe", () => {
       if (String(url).includes("/_next/static/")) return new Response("javascript");
       if (options?.headers?.rsc) return new Response("flight");
       if (url.includes("/owner/")) return new Response("denied", { status: 401 });
-      if (url.includes("/etf")) return new Response("NEXT_HTTP_ERROR_FALLBACK;404", { status: 200 });
+      if (url.includes("/etf")) return new Response("not found", { status: 404 });
       return new Response('<script src="/_next/static/chunks/shared.js"></script>', { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -93,6 +93,22 @@ describe("probe", () => {
     expect(out["/en/owner/data"].cold.status).toBe(401);
     expect(out["/en/etf"].cold.status).toBe(404);
     expect(violations(out)).toEqual([]);
+  });
+
+  it("reports a gated page that streams its 404 inside an HTTP 200 response", async () => {
+    const { probe } = await import("./perf-probe.mjs");
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: { headers?: Record<string, string> }) => {
+      if (String(url).includes("/_next/static/")) return new Response("javascript");
+      if (options?.headers?.rsc) return new Response("flight");
+      if (url.includes("/owner/")) return new Response("denied", { status: 401 });
+      if (url.includes("/etf/track-record")) return new Response("NEXT_HTTP_ERROR_FALLBACK;404", { status: 200 });
+      if (url.includes("/etf")) return new Response("not found", { status: 404 });
+      return new Response("page", { status: 200 });
+    }));
+    const out = await probe("https://example.test", 2);
+    vi.unstubAllGlobals();
+    expect(out["/en/etf/track-record"].cold.status).toBe(200);
+    expect(violations(out)).toEqual(["/en/etf/track-record: unexpected status 200,200", "/sk/etf/track-record: unexpected status 200,200"]);
   });
 
   it("fails a size ceiling and an owner gate status", () => {

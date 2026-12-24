@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { errorReference, subscribeNothing } from "@/app/error-reference";
-import { defaultLocale, getMessages, isLocale, localeCookie, type Locale } from "@/i18n";
+import { defaultLocale, getStatusMessages, isLocale, localeCookie, type Locale } from "@/i18n/status-messages";
 
 function cookieLocale(): Locale {
   try {
@@ -16,7 +16,7 @@ function cookieLocale(): Locale {
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const locale = useSyncExternalStore(subscribeNothing, cookieLocale, () => defaultLocale);
   const reference = useSyncExternalStore(subscribeNothing, () => errorReference(error.digest), () => error.digest);
-  const m = getMessages(locale);
+  const m = getStatusMessages(locale);
   return (
     <html lang={locale}>
       <body style={{ margin: 0, font: "1rem/1.6 system-ui, sans-serif", background: "#f3f5f9", color: "#141b2e" }}>

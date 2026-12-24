@@ -72,21 +72,41 @@ export type ScreenRow = {
  */
 export const displayedState = (result: Pick<ScoreResult, "state" | "ruleHits">): StateKey => displayScore(stateKey(result.state), result.ruleHits ?? []).state;
 
-export function toRow(locale: Locale, { instrument, result }: { instrument: Instrument; result: ScoreResult }, signal?: Signal | null, held?: boolean): ScreenRow {
-  const m = getMessages(locale);
+function rowCore(result: ScoreResult, signal?: Signal | null, held?: boolean) {
   const state = stateKey(result.state);
   const scored = state !== "insufficient";
   const adviceOutput = flags().ADVICE_OUTPUT;
-  const view = statusView({ state, points: scored ? result.total : null, ruleHits: result.ruleHits, adviceOutput });
-  const display = view.display;
-  const label = m.status.labels[display.state];
-  const aria = display.state === "insufficient" ? m.status.summaryAriaNone : display.state === "broken" ? m.status.summaryAriaBroken : m.status.summaryAria;
+  const display = statusView({ state, points: scored ? result.total : null, ruleHits: result.ruleHits, adviceOutput }).display;
   const decision = held === undefined ? undefined : tickerDecision(result, signal, held);
   const scores = signal?.scores ?? dualScore(result.ruleHits);
+  const decisionState: StateKey = decision?.verdict === "buy" ? "setup" : decision?.verdict === "thesis-broken" ? "broken" : decision?.verdict === "hold" ? "wait" : decision?.verdict === "watch" ? "watch" : decision?.verdict === "insufficient" ? "insufficient" : display.state;
+  return { scored, adviceOutput, display, decision, scores, decisionState };
+}
+
+export type RankRow = Pick<ScreenRow, "ticker" | "sector" | "percent" | "fundamentals" | "technical" | "macro" | "state" | "drawdownEntry">;
+
+export function toRankRow(locale: Locale, { instrument, result }: { instrument: Instrument; result: ScoreResult }, signal?: Signal | null, held?: boolean): RankRow {
+  const { scored, decision, scores, decisionState } = rowCore(result, signal, held);
+  return {
+    ticker: instrument.ticker,
+    sector: sectorLabel(locale, instrument.sector),
+    percent: scored ? scores.data.percent : null,
+    fundamentals: result.fundamentals,
+    technical: result.technical,
+    macro: result.macro,
+    state: decisionState,
+    drawdownEntry: decision?.path === "drawdown",
+  };
+}
+
+export function toRow(locale: Locale, { instrument, result }: { instrument: Instrument; result: ScoreResult }, signal?: Signal | null, held?: boolean): ScreenRow {
+  const m = getMessages(locale);
+  const { scored, adviceOutput, display, decision, scores, decisionState } = rowCore(result, signal, held);
+  const label = m.status.labels[display.state];
+  const aria = display.state === "insufficient" ? m.status.summaryAriaNone : display.state === "broken" ? m.status.summaryAriaBroken : m.status.summaryAria;
   const words = dualWords(locale);
   const verdict = decision ? verdictLabel(locale, decision.verdict, adviceOutput) : label;
   const verdictPath = decision?.path ? `${verdict} · ${pathLabel(locale, decision.path)}` : verdict;
-  const decisionState = decision?.verdict === "buy" ? "setup" : decision?.verdict === "thesis-broken" ? "broken" : decision?.verdict === "hold" ? "wait" : decision?.verdict === "watch" ? "watch" : decision?.verdict === "insufficient" ? "insufficient" : display.state;
   return {
     decision,
     scores,
@@ -129,7 +149,7 @@ function agreementSummary(labels: Record<(typeof AGREEMENT_ORDER)[number] | "agr
   return labels[AGREEMENT_ORDER.find((key) => values.includes(key)) ?? "agree"];
 }
 
-export const byScore = (a: ScreenRow, b: ScreenRow) => (b.percent ?? -1) - (a.percent ?? -1) || a.ticker.localeCompare(b.ticker);
+export const byScore = (a: Pick<ScreenRow, "percent" | "ticker">, b: Pick<ScreenRow, "percent" | "ticker">) => (b.percent ?? -1) - (a.percent ?? -1) || a.ticker.localeCompare(b.ticker);
 
 /** One source as the page shows it: a localized label, an optional publish date and an https link only for displayable documents. */
 export type SourceLink = { key: string; kind: SourceKind; label: string; date: string | null; dateLabel: string | null; href: string | null };

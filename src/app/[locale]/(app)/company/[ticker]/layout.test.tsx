@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Viewer } from "@/viewer/viewer";
 
 const universe = vi.fn();
 const scores = vi.fn();
+const who = vi.hoisted(() => ({ viewer: { tier: "free", preview: false } as Viewer }));
+vi.mock("@/viewer/get-viewer", async (importOriginal) => ({ ...await importOriginal<typeof import("@/viewer/get-viewer")>(), getViewer: async () => who.viewer }));
 vi.mock("@/data/held-signals", () => ({ currentSignals: async () => [] }));
 vi.mock("@/data/store", () => ({ latestPortfolio: async () => null, instrumentForTicker: async (ticker: string) => (await universe()).find((item: { ticker: string }) => item.ticker === ticker.toUpperCase()) ?? null, scoreForTicker: async (ticker: string) => { const data = await scores(); return { ...data, rows: data.rows.find((item: { instrument: { ticker: string } }) => item.instrument.ticker === ticker) ?? null }; } }));
 
@@ -11,7 +14,31 @@ import CompanyLayout from "./layout";
 const render = async (ticker: string, locale = "en") => renderToStaticMarkup(await CompanyLayout({ children: <p>body</p>, params: Promise.resolve({ locale, ticker }) }));
 const blocks = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"')));
 
+beforeEach(() => { vi.stubEnv("DATA_MODE", "fixture"); vi.stubEnv("EODHD_PRIVATE_USE", "off"); });
+afterEach(() => { vi.unstubAllEnvs(); universe.mockReset(); scores.mockReset(); who.viewer = { tier: "free", preview: false }; });
+
 describe("company layout JSON-LD", () => {
+  it.each([
+    ["a visitor", { tier: "free", preview: false }],
+    ["a free account", { tier: "free", preview: false, userId: "6", plan: "free" }],
+    ["a Passive account", { tier: "free", preview: false, userId: "5", plan: "passive" }],
+    ["the owner in free preview", { tier: "free", preview: true, owner: true, userId: "1" }],
+  ] as [string, Viewer][])("answers 404 and reads no instrument or score for %s while the stock gate is on", async (_name, viewer) => {
+    vi.stubEnv("DATA_MODE", "db");
+    who.viewer = viewer;
+    universe.mockResolvedValue([{ ticker: "ZZZZ", name: "Zed Corp", sector: "x", tier: null, source: "guide" }]);
+    scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: "2026-10-09", stale: false });
+    await expect(render("ZZZZ")).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
+    expect(universe).not.toHaveBeenCalled();
+    expect(scores).not.toHaveBeenCalled();
+  });
+  it("emits the structured data for a viewer of the stock area while the stock gate is on", async () => {
+    vi.stubEnv("DATA_MODE", "db");
+    who.viewer = { tier: "paid", preview: false, userId: "3", plan: "plus" };
+    universe.mockResolvedValue([{ ticker: "ZZZZ", name: "Zed Corp", sector: "x", tier: null, source: "guide" }]);
+    scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: "2026-10-09", stale: false });
+    expect(blocks(await render("ZZZZ")).map((item) => item["@type"])).toEqual(["WebPage", "Dataset", "BreadcrumbList"]);
+  });
   it("emits parseable page, dataset and breadcrumb without rating fields", async () => {
     universe.mockResolvedValue([{ ticker: "ZZZZ", name: "Zed Corp", sector: "x", tier: null, source: "guide" }]);
     scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: "2026-10-09", stale: false });

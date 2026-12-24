@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { pageMetadata } from "@/i18n/metadata";
 import { withPageLog } from "@/app/page-log";
 import { assertViewable } from "@/markets/gate";
@@ -15,7 +15,6 @@ import { IndexList, type IndexListRow } from "./_components/index-list";
 import { indexRegion } from "./_components/index-region";
 import s from "./_components/index-pages.module.css";
 
-export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
   const locale = await resolveLocale(params);
   const m = indexMessages(locale);
@@ -33,7 +32,7 @@ async function IndicesPage({ params }: LocaleParams) {
     const entry = entries.get(summary.symbol);
     return { summary, price: entry?.price ?? null, rating: entry?.rating ?? null, region: indexRegion(summary.code, entry?.country ?? null) };
   });
-  return <div className="frame page"><RecordHead area={<AreaChip locale={locale} area="indices" />} title={m.title} lede={m.lede} actions={<Link className="button secondary" href="#index-rating">{m.methodology}</Link>} />
+  return <div className="frame page"><RecordHead area={<AreaChip locale={locale} area="indices" />} title={m.title} lede={m.lede} actions={<IntentLink className="button secondary" href="#index-rating">{m.methodology}</IntentLink>} />
     <div className={s.stack}><OperatorDisclosure text={getMessages(locale).common.operatorDisclosure} /><IndexList locale={locale} rows={rows} />
       <section id="index-rating" className={s.method} aria-labelledby="index-method-title"><h2 id="index-method-title">{m.methodology}</h2><p>{m.methodologyIntro}</p><p>{m.methodologyBasis}</p><p>{m.methodologyBands}</p></section>
       <p className={s.note}>{m.source}</p></div></div>;

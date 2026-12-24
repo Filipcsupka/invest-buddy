@@ -13,7 +13,7 @@ Measured on a production build (`DATA_MODE=fixture npm run build`, standalone se
 | `/en` | 194 KB | 35 KB | 144 KB raw, 22 KB gzip |
 | `/sk` | 200 KB | 38 KB | 146 KB raw, 24 KB gzip |
 
-`Cache-Control: s-maxage=3600, stale-while-revalidate`, no `Set-Cookie`. About 62% of the raw HTML is the RSC payload, which repeats the markup as JSON. To stay near the 200 KB budget the story marks (state chips, result marks, locks, arrows) are CSS masks instead of inline SVG, and repeated table rows are styled by structure rather than a class per cell. The shared shell (sidebar, footer) is about 10 KB of markup on top; removing the sidebar for anonymous visitors will lower both figures.
+`Cache-Control: private, no-store` (see the caching section of `docs/perf.md`), no `Set-Cookie`. About 62% of the raw HTML is the RSC payload, which repeats the markup as JSON. To stay near the 200 KB budget the story marks (state chips, result marks, locks, arrows) are CSS masks instead of inline SVG, and repeated table rows are styled by structure rather than a class per cell. The shared shell (sidebar, footer) is about 10 KB of markup on top; removing the sidebar for anonymous visitors will lower both figures.
 
 ### JavaScript (gzip, every script the browser fetched)
 

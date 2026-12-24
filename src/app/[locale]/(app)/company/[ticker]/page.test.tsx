@@ -39,6 +39,8 @@ import { scoredUniverse } from "@/data/scored";
 import { score } from "@/engine";
 import { getMessages, type Locale } from "@/i18n";
 import { sampleIdeas } from "@/ideas/fixtures";
+import { getCompanyTabsMessages } from "@/i18n/company-tabs-messages";
+import { getWatchlistMessages } from "@/i18n/watchlist-messages";
 
 afterEach(() => { heldSignals.mockReset(); heldSignals.mockResolvedValue([]); viewHeader.mockReset(); viewHeader.mockReturnValue(null); shares.mockReset(); shares.mockResolvedValue([]); history.mockReset(); history.mockResolvedValue([]); universe.mockReset(); scores.mockReset(); idea.mockReset(); review.mockReset(); review.mockResolvedValue(null); portfolio.mockReset(); portfolio.mockResolvedValue(null); if (originalAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = originalAdvice; });
 const props = (ticker: string, locale = "en") => ({ params: Promise.resolve({ locale, ticker }) });
@@ -105,10 +107,8 @@ describe("company page", () => {
     }
   });
 
-  it("does not prebuild params from fixtures and allows runtime params", () => {
+  it("does not prebuild params from fixtures", () => {
     expect("generateStaticParams" in page).toBe(false);
-    expect(page.dynamicParams).toBe(true);
-    expect(page.dynamic).toBe("force-dynamic");
   });
 
   it("serves a DB-only instrument that is not in the fixtures", async () => {
@@ -147,7 +147,9 @@ describe("company page", () => {
     }
     const meta = await page.generateMetadata(props(instrument.ticker));
     expect(JSON.stringify(meta)).not.toContain(`${instrument.ticker}, ${instrument.ticker}`);
-    expect(JSON.stringify(meta)).toContain(`"url":"/en/company/${instrument.ticker}/opengraph-image"`);
+    expect(meta.openGraph).not.toHaveProperty("images");
+    expect(meta.twitter).not.toHaveProperty("images");
+    expect(JSON.stringify(meta)).not.toContain("opengraph-image");
   });
 
   it("shows a dated stale notice for an old live score in both languages", async () => {
@@ -343,16 +345,29 @@ describe("company page", () => {
       return renderToStaticMarkup(await Company(props(row.instrument.ticker, opts.locale)));
     }
 
-    it("puts the decision before the chart and gates Buy wording", async () => {
+    it("puts the decision first and gates Buy wording", async () => {
       for (const [locale, off, on] of [["en", "Conditions met", "Buy zone"], ["sk", "Podmienky splnené", "Nákupná zóna"]]) {
         const html = await renderStatus({ locale, advice: false });
         expect(html.indexOf('aria-labelledby="decision-title"')).toBeGreaterThan(-1);
-        expect(html.indexOf('id="decision-title"')).toBeLessThan(html.indexOf('id="chart"'));
-        expect(html.indexOf('id="chart"')).toBeLessThan(html.indexOf('id="rules"'));
+        expect(html.indexOf('id="decision-title"')).toBeLessThan(html.indexOf('id="rules"'));
         expect(html).toContain(off);
         expect(html).not.toContain(on);
         expect((await renderStatus({ locale, advice: true }))).not.toContain(on);
       }
+    });
+
+    it.each(["en", "sk"] as const)("links the section tabs to headings in page order and stars the ticker (%s)", async (locale) => {
+      const html = await renderStatus({ locale, advice: false });
+      const t = getCompanyTabsMessages(locale);
+      const nav = html.slice(html.indexOf('class="kit-tabs co-tabs"'), html.indexOf("</nav>", html.indexOf('class="kit-tabs co-tabs"')));
+      const links = [...nav.matchAll(/href="#([a-z]+)"[^>]*>([^<]+)</g)];
+      expect(links.map((link) => link[2])).toEqual(Object.values(t.tabs));
+      const positions = links.map((link) => html.indexOf(` id="${link[1]}"`));
+      expect(positions.every((position) => position > 0)).toBe(true);
+      expect(positions).toEqual([...positions].sort((a, b) => a - b));
+      expect(nav.match(/aria-current="location"/g)).toHaveLength(1);
+      const [row] = await scoredUniverse();
+      expect(html.slice(0, html.indexOf("</header>"))).toContain(`aria-label="${getWatchlistMessages(locale).star.replace("{ticker}", row.instrument.ticker)}"`);
     });
 
     it("shows no data instead of 0 for unknown rules in the table", async () => {
@@ -550,6 +565,18 @@ describe("company page SEO text", () => {
       expect(html).toContain("data-seo-summary");
       expect(html).toContain(verdict);
     }
+  });
+  it("refuses metadata and the page before any instrument read for a viewer without the stock area", async () => {
+    vi.stubEnv("DATA_MODE", "db");
+    viewHeader.mockReturnValue("free");
+    universe.mockResolvedValue([dbInstrument]);
+    scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
+    try {
+      await expect(page.generateMetadata(props("ZZZZ"))).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
+      await expect(Company(props("ZZZZ"))).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
+      expect(universe).not.toHaveBeenCalled();
+      expect(scores).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
   });
   it("shows Insufficient data across metadata and the page when the ticker has no score", async () => {
     universe.mockResolvedValue([dbInstrument]);

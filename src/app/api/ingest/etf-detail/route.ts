@@ -4,7 +4,6 @@ import { authorized } from "../etf-catalog/route";
 import { readBoundedBody } from "../read-bounded-body";
 import { logIngestRequest, recordIngestError } from "../request-log";
 
-export const runtime = "nodejs";
 export interface EtfDetailIngest { listingKey: string; vendorSymbol: string; data: unknown }
 
 /** Shape checks only; the payload content is parsed by parseEtfData. */

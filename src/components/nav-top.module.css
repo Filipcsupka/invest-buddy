@@ -7,9 +7,12 @@
   color: var(--navy-ink);
   border-bottom: 1px solid var(--navy-line);
 }
+.bar :focus-visible {
+  outline-color: var(--accent);
+}
 .inner {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--s2) var(--s4);
   max-width: 80rem;
@@ -19,6 +22,9 @@
 }
 .brand {
   flex: none;
+}
+.panel {
+  display: contents;
 }
 .links {
   display: flex;
@@ -40,17 +46,19 @@
   color: var(--navy-ink);
   background: var(--navy-2);
 }
-.end {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  margin-inline-start: auto;
+.links .menuOnly {
+  display: none;
+}
+.primary {
+  order: 2;
   min-width: 0;
 }
 .tools {
+  order: 1;
   display: flex;
   align-items: center;
   gap: var(--s2);
+  margin-inline-start: auto;
 }
 .tools :global(.lang-switch) {
   flex: none;
@@ -63,30 +71,55 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* Phone: brand and tools on the first row, links and the account controls on the second. */
-@media (max-width: 719px) {
-  /* Up to three rows here, so it scrolls away instead of covering the page. */
-  .bar {
-    position: static;
-  }
+@media (max-width: 899px) {
   .inner {
-    padding-block: var(--s2);
+    gap: var(--s2);
+    min-height: 3.5rem;
   }
-  .end {
-    display: contents;
-  }
-  .tools {
-    order: 1;
+  .primary {
+    order: 0;
     margin-inline-start: auto;
+  }
+  .primary > div > a:not(:global(.button)),
+  .primary > div > span:not([aria-hidden]) {
+    display: none;
+  }
+  .primary > div > span[aria-hidden] {
+    max-width: 100%;
+  }
+  .links .menuOnly {
+    display: inline-flex;
+  }
+  .panel {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    display: none;
+    gap: var(--s3);
+    padding: var(--s3) var(--gutter, 1rem) var(--s4);
+    background: var(--navy);
+    border-bottom: 1px solid var(--navy-line);
+    box-shadow: var(--shadow-2);
+  }
+  .bar[data-open] .panel {
+    display: grid;
   }
   .links {
-    order: 2;
+    flex-direction: column;
+    align-items: stretch;
   }
-  .links a {
-    padding-inline: var(--s2);
+  .tools {
+    order: 0;
+    margin-inline-start: 0;
   }
-  .end > :first-child {
-    order: 3;
-    margin-inline-start: auto;
+}
+@media (max-width: 479px) {
+  .brandName {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

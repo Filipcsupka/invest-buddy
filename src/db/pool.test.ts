@@ -43,7 +43,7 @@ beforeEach(() => {
   delete process.env.DATA_MODE;
   handler = () => ({ rows: [] });
 });
-afterEach(async () => { await closePool(); delete process.env.DATABASE_URL; delete process.env.DB_POOL_MAX; process.removeAllListeners("SIGTERM"); vi.restoreAllMocks(); });
+afterEach(async () => { await closePool(); delete process.env.DATABASE_URL; delete process.env.DB_POOL_MAX; process.removeAllListeners("SIGTERM"); vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
 describe("shared pool", () => {
   it("returns null without DATABASE_URL and builds one bounded pool otherwise", () => {
@@ -108,12 +108,15 @@ describe("one request", () => {
     expect(pools[0].end).not.toHaveBeenCalled();
   });
 
-  it("builds one pg.Pool for a full render of company/[ticker]", async () => {
+  it.each([["on", 1], ["off", 0]])("builds one pg.Pool for a full render of company/[ticker] with the insiders page %s", async (insidersPage, insiderReads) => {
+    vi.stubEnv("INSIDERS_PAGE", insidersPage);
+    const isInsiderRead = (sql: string) => sql.includes("FROM insider_transactions t");
     const { scoredUniverse } = await import("../data/scored");
     const { instruments } = await import("../data/fixtures");
     const rows = await scoredUniverse();
     const row = rows.find((r) => r.instrument.ticker === instruments[0].ticker)!;
     handler = (sql) => {
+      if (isInsiderRead(sql)) return { rows: [] };
       if (sql.includes("FROM universe_membership m")) return { rows: [row.instrument] };
       if (sql.includes("FROM score_results s") && sql.includes("s.ticker=$1")) return { rows: [{ ...row.instrument, audit: row.result, as_of: row.result.asOf }] };
       return { rows: [] };
@@ -126,7 +129,8 @@ describe("one request", () => {
     expect(html).toContain(row.instrument.ticker);
     expect(pools).toHaveLength(1);
     expect(sqlSeen.filter((sql) => sql.includes("FROM score_results s") && sql.includes("s.ticker=$1"))).toHaveLength(1);
-    expect(sqlSeen.filter((sql) => sql.includes("FROM universe_membership m"))).toHaveLength(2);
+    expect(sqlSeen.filter((sql) => sql.includes("FROM universe_membership m") && !isInsiderRead(sql))).toHaveLength(2);
+    expect(sqlSeen.filter(isInsiderRead)).toHaveLength(insiderReads);
     expect(pools[0].end).not.toHaveBeenCalled();
   });
 });

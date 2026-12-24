@@ -43,7 +43,7 @@ describe("public status panel", () => {
     const m = getMessages(locale);
     const html = renderToStaticMarkup(<StatusPanel locale={locale} view={view} m={m} adviceOutput={false} asOf={null} methodHref="/m" reasons={[]} coreMet={8} />);
     expect(html).toContain(locale === "en" ? "Meets 8 of 9 rules" : "Spĺňa 8 z 9 pravidiel");
-    expect(html).toContain(locale === "en" ? "Conditions met 72%+, Watching 60%+, Waiting 48%+" : "„Podmienky splnené“ od 72 %, „Sledované“ od 60 % a „Čaká sa“ od 48 %");
+    expect(html).toContain(locale === "en" ? "Conditions met 72%+, Watching 60%+, Waiting 48%+" : "„Podmienky splnené“ od 72\u00a0%, „Sledované“ od 60\u00a0% a „Čaká sa“ od 48\u00a0%");
     expect(html).toContain(locale === "en" ? "all 23 core points evidenced that is 17, 14 and 12 points" : "Ak sú údaje dostupné pre všetkých 23 základných bodov, je to 17, 14 a 12 bodov");
     expect(html).toContain(locale === "en" ? "18/15/12 are points of 25" : "Hranice 18/15/12 z príručky sa počítajú z 25 bodov");
     expect(coreRulesMet(hits(["earnings"]).map((hit) => ({ id: hit.id, matched: hit.matched })))).toBe(8);

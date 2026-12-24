@@ -6,7 +6,6 @@ import { readBoundedBody } from "../read-bounded-body";
 import { purgeWebCache } from "../../../../data/purge";
 import { CACHE_TAGS } from "../../../../data/web-cache";
 
-export const runtime = "nodejs";
 const limit = 400_000;
 function authorized(header: string | null, token: string) {
   const supplied = header?.startsWith("Bearer ") ? header.slice(7) : "";

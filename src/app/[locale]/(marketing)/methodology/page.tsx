@@ -8,6 +8,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { DataTable, StateChip } from "@/components/kit";
 import { KpiCard, KpiRow, RecordCard, RecordHead } from "@/components/record-parts";
+import { VerdictStates } from "@/components/method";
 import { ReadingLayout } from "@/components/reading-layout";
 import "@/components/record-pages.css";
 import { RULESET_DATE, RULESET_VERSION } from "@/config/rules";
@@ -49,7 +50,9 @@ async function Methodology({ params }: LocaleParams) {
   const rp = getRecordPagesMessages(locale).method;
   const cols = getKitMessages(locale).rule.columns;
   const toc = [
-    { id: "decision", label: locale === "sk" ? "Aktuálne vyhodnotenie" : "Current verdict" },
+    { id: "read", label: m.methodology.readTitle },
+    { id: "decision", label: m.methodology.decisionTitle },
+    { id: "verdicts", label: m.methodology.verdictMap.title },
     { id: "score", label: m.methodology.scoreTitle },
     { id: "states", label: m.status.legendTitle },
     { id: "profiles", label: profileCopy[locale].methodTitle },
@@ -71,23 +74,36 @@ async function Methodology({ params }: LocaleParams) {
         title={m.methodology.title}
         lede={m.methodology.lede}
         meta={<><span className="rp-pill">{m.methodology.versionLine.replace("{version}", RULESET_VERSION).replace("{date}", RULESET_DATE)}</span><Disclaimer text={m.common.disclaimer} /></>}
-        actions={<Link className="button secondary" href={`/${locale}/track-record`}>{rp.record}</Link>}
+        actions={<Link className="button secondary" href={`/${locale}/track-record`} prefetch={false}>{m.methodology.recordGated}</Link>}
       />
       <p className="small muted">{locale === "sk" ? "Ak je pri firme uvedený ISIN, vyhľadajte ju u brokera podľa neho. Symbol u brokera sa môže líšiť." : "Search your broker by the ISIN shown with each company; broker symbols can differ."}</p>
 
       <KpiRow count={4}>
         <KpiCard featured label={rp.rulesLabel}>{formatNumber(locale, ruleCount)}</KpiCard>
-        <KpiCard label={dualWords(locale).data}>10</KpiCard>
-        <KpiCard label={dualWords(locale).technical}>10</KpiCard>
-        <KpiCard label={dualWords(locale).macro}>5</KpiCard>
+        <KpiCard label={dualWords(locale).data} note={m.methodology.pointsUnit}>10</KpiCard>
+        <KpiCard label={dualWords(locale).technical} note={m.methodology.pointsUnit}>10</KpiCard>
+        <KpiCard label={dualWords(locale).macro} note={m.methodology.pointsUnit}>5</KpiCard>
       </KpiRow>
 
       <ReadingLayout locale={locale} toc={toc}>
-        <RecordCard id="decision" title={locale === "sk" ? "Aktuálne vyhodnotenie" : "Current verdict"}>
-          <p className="prose">{locale === "sk" ? "Každá akcia má jedno aktuálne vyhodnotenie, ktoré vychádza z pevných pravidiel: Kúpiť, Sledovať, Držať, Téza neplatí alebo Nedostatok údajov. Pri vyhodnotení „Kúpiť“ je uvedené, či ide o „Vstup v trende“ alebo „Vstup po poklese“. Ak údaje pre skóre alebo signál chýbajú alebo sa nezhodujú, zobrazí sa „Nedostatok údajov“. „Držať“ a „Téza neplatí“ sa používajú len pri akciách, ktoré sú v referenčnom portfóliu." : "Each ticker has one current verdict from its deterministic signal: Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names either Trend setup or Drawdown entry. Missing or mismatched score and signal data produce Insufficient data. Hold and Thesis broken apply only to benchmark portfolio holdings."}</p>
+        <RecordCard id="read" title={m.methodology.readTitle}>
+          <ol className="prose">
+            {m.methodology.readLines.map((line) => <li key={line}>{fill(line, m.status.labels)}</li>)}
+          </ol>
+        </RecordCard>
+        <RecordCard id="decision" title={m.methodology.decisionTitle}>
+          <p className="prose">{m.methodology.decisionBody}</p>
+          <ul className="rp-list">
+            {m.methodology.decisionPoints.map((line) => <li key={line}>{fill(line, m.status.labels)}</li>)}
+          </ul>
           <p className="prose">{dualWords(locale).policy}</p>
           <p className="prose">{dualWords(locale).provenance}</p>
-          <p className="prose">{locale === "sk" ? "Každé z dvoch hlavných skóre ukazuje, akú časť z pevného maxima 10 bodov akcia získala na základe potvrdených údajov (0 až 100 %). Dostupnosť údajov sa uvádza samostatne. Za neznámy alebo neaktuálny údaj sa body nepripisujú. Neaktuálne údaje zostávajú zobrazené s dátumom ako kontext, vrátane negatívnych zistení pri držaných akciách. Opätovným prevzatím starého zdroja sa platnosť údaja neobnoví. Staršie signály, kontroly a celkové skóre z 25 bodov zostávajú v histórii." : "Each headline is confirmed earned points divided by a fixed maximum of 10 (0 to 100%). Evidence coverage is separate. Unknown or overdue evidence awards no points. Overdue facts remain dated context, including negative findings for holdings. Copying an old source does not renew a claim. Stored signals, audits and the Guide score out of 25 remain in history."}</p>
+          <ul className="rp-list">
+            {m.methodology.headlinePoints.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </RecordCard>
+        <RecordCard id="verdicts" title={m.methodology.verdictMap.title}>
+          <VerdictStates locale={locale} />
         </RecordCard>
         <RecordCard id="profiles" title={profileCopy[locale].methodTitle}><p>{profileCopy[locale].methodBody}</p></RecordCard>
         <RecordCard id="score" title={m.methodology.scoreTitle} lede={dualWords(locale).provenance} flush>
@@ -160,6 +176,10 @@ async function Methodology({ params }: LocaleParams) {
         </RecordCard>
         <RecordCard id="drawdown" title={m.methodology.drawdownTitle}>
           <p className="prose">{m.methodology.drawdownBody}</p>
+          <ul className="rp-list">
+            {m.methodology.drawdownPoints.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+          <p className="prose">{m.methodology.drawdownPortfolio}</p>
           <p className="prose">{m.methodology.drawdownSources}</p>
           <ul className="prose">
             <li><a href="https://www.bauer.uh.edu/tgeorge/papers/gh4-paper.pdf">George and Hwang, The 52-Week High and Momentum Investing</a></li>
@@ -199,7 +219,20 @@ async function Methodology({ params }: LocaleParams) {
         </RecordCard>
 
         <RecordCard id="etf-rating" title={locale === "sk" ? "Hodnotenie ETF" : "ETF rating"}>
-          <p className="prose">{locale === "sk" ? `Verzia ${ETF_RULES_VERSION}. Informačné hodnotenie je podiel získaných bodov z hodnotených bodov. Potrebné sú údaje o nákladoch, veľkosti a aspoň o dvoch z týchto skupín: likvidita, štruktúra, diverzifikácia, trend a riziko. Akumulačné fondy nemajú skupinu Výnosy. Pásma sú „Spĺňa pravidlá“ od 72 %, „Väčšinou spĺňa“ od 60 %, „Čiastočne spĺňa“ od 48 % a „Spĺňa málo pravidiel“ pod 48 %. Ak má fond menej ako 70 hodnotených bodov, najvyššie možné pásmo je „Väčšinou spĺňa“ a zobrazí sa označenie „Neúplné údaje“.` : `Version ${ETF_RULES_VERSION}. This informational rating divides earned points by evidenced points. It needs Cost, Size and two of Liquidity, Structure, Diversification, Trend or Risk. Accumulating funds have no Income group. Bands are Rules met from 72%, Mostly met from 60%, Partly met from 48%, and Few met below 48%. With fewer than 70 evidenced points, the highest band is Mostly met and Incomplete data is shown.`}</p>
+          <p className="prose">{locale === "sk" ? `Verzia ${ETF_RULES_VERSION}. Informačné hodnotenie je podiel získaných bodov z hodnotených bodov.` : `Version ${ETF_RULES_VERSION}. This informational rating divides earned points by evidenced points.`}</p>
+          <ul className="rp-list">
+            {(locale === "sk" ? [
+              "Potrebné sú údaje o nákladoch, veľkosti a aspoň o dvoch z týchto skupín: likvidita, štruktúra, diverzifikácia, trend a riziko.",
+              "Akumulačné fondy nemajú skupinu Výnosy.",
+              "Pásma sú „Spĺňa pravidlá“ od 72\u00a0%, „Väčšinou spĺňa“ od 60\u00a0%, „Čiastočne spĺňa“ od 48\u00a0% a „Spĺňa málo pravidiel“ pod 48\u00a0%.",
+              "Ak má fond menej ako 70 hodnotených bodov, najvyššie možné pásmo je „Väčšinou spĺňa“ a zobrazí sa označenie „Neúplné údaje“.",
+            ] : [
+              "It needs Cost, Size and two of Liquidity, Structure, Diversification, Trend or Risk.",
+              "Accumulating funds have no Income group.",
+              "Bands are Rules met from 72%, Mostly met from 60%, Partly met from 48%, and Few met below 48%.",
+              "With fewer than 70 evidenced points, the highest band is Mostly met and Incomplete data is shown.",
+            ]).map((line) => <li key={line}>{line}</li>)}
+          </ul>
           <ul className="rp-list">
             {(locale === "sk" ? [
               "Náklady (20): výška TER (12) a TER v porovnaní s podobnými fondmi (8).",
@@ -251,5 +284,3 @@ async function Methodology({ params }: LocaleParams) {
 }
 
 export default withPageLog("/methodology", Methodology);
-
-export const dynamic = "force-dynamic";

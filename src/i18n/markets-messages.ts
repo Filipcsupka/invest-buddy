@@ -37,7 +37,7 @@ const en = {
     count: "{n} constituents",
   },
   screener: {
-    title: "Screener",
+    title: "Market lists",
     lede: "Ten fixed screens of plain facts, run once a day by a job. The page shows the stored results; it does not query the vendor.",
     presets: "Screens",
     noRun: "This screen has not been stored yet.",
@@ -118,7 +118,7 @@ const sk: MarketsMessages = {
     count: "Počet zložiek: {n}",
   },
   screener: {
-    title: "Skener akcií",
+    title: "Trhové zoznamy",
     lede: "Desať pevných filtrov podľa základných údajov, ktoré vyhodnocujeme raz denne. Na stránke vidíte výsledky posledného vyhodnotenia, nie údaje v reálnom čase.",
     presets: "Filtre",
     noRun: "Výsledky tohto filtra zatiaľ nie sú k dispozícii.",
@@ -142,13 +142,13 @@ const sk: MarketsMessages = {
       "us-mega-cap": "USA, trhová kapitalizácia nad 200 mld.",
       "us-large-cap": "USA, trhová kapitalizácia 10 až 200 mld.",
       "us-mid-cap": "USA, trhová kapitalizácia 2 až 10 mld.",
-      "us-dividend": "USA, dividendový výnos aspoň 3 %",
+      "us-dividend": "USA, dividendový výnos aspoň 3\u00a0%",
       "us-200d-high": "USA, nové 200-dňové maximum",
       "us-technology": "USA, technologické firmy s trhovou kapitalizáciou nad 10 mld.",
       "us-healthcare": "USA, zdravotnícke firmy s trhovou kapitalizáciou nad 10 mld.",
       "us-financials": "USA, finančné firmy s trhovou kapitalizáciou nad 10 mld.",
       "xetra-large-cap": "XETRA, trhová kapitalizácia nad 10 mld.",
-      "xetra-dividend": "XETRA, dividendový výnos aspoň 3 %",
+      "xetra-dividend": "XETRA, dividendový výnos aspoň 3\u00a0%",
     },
   },
   marketCap: {

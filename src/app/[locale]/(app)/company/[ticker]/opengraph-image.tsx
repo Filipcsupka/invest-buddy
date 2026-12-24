@@ -7,7 +7,6 @@ import { companyImage, OG_CONTENT_TYPE, OG_SIZE } from "@/og/card";
 import { requireCompanyDataAccess } from "../../owner/data/access";
 
 // Same data loaders as the page, so the image follows the W5 cache (300 s, purged with the page data).
-export const dynamic = "force-dynamic";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 export const alt = "InvestBuddy";

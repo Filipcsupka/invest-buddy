@@ -13,7 +13,7 @@ vi.mock("@/viewer/get-viewer", async (importOriginal) => {
 vi.mock("@/db/insiders", () => ({ insiderEvents: () => events() }));
 import Insiders from "./page";
 
-const saved = { AUTH: process.env.AUTH, PAYWALL: process.env.PAYWALL, MARKETS_VIEWS: process.env.MARKETS_VIEWS, INSIDERS_PAGE: process.env.INSIDERS_PAGE, EODHD_PRIVATE_USE: process.env.EODHD_PRIVATE_USE };
+const saved = { AUTH: process.env.AUTH, PAYWALL: process.env.PAYWALL, MARKETS_VIEWS: process.env.MARKETS_VIEWS, INSIDERS_PAGE: process.env.INSIDERS_PAGE, EODHD_PRIVATE_USE: process.env.EODHD_PRIVATE_USE, DATA_MODE: process.env.DATA_MODE };
 const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
 const event = (date: string, ticker: string) => ({
   accession: ticker, lineNo: 1, ticker, ownerName: "Owner", reportingOwners: [], isDirector: true, isOfficer: null, isTenPercentOwner: null, isOther: null,
@@ -38,6 +38,17 @@ it("keeps the insiders page available to the owner when markets are off", async 
   owner.on = true;
   expect(await render()).toContain("NEWR");
   expect(marketGate).not.toHaveBeenCalled();
+});
+
+it.each([false, true])("reads no stored filing in fixture mode (owner session: %s)", async (ownerSession) => {
+  process.env.DATA_MODE = "fixture";
+  process.env.INSIDERS_PAGE = "on";
+  process.env.MARKETS_VIEWS = "off";
+  process.env.EODHD_PRIVATE_USE = "off";
+  owner.on = ownerSession;
+  const html = await render();
+  expect(events).not.toHaveBeenCalled();
+  expect(html).not.toContain("NEWR");
 });
 
 it("shows an admin every event with a Paid badge", async () => {

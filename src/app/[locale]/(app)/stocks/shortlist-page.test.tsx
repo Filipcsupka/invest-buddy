@@ -52,8 +52,7 @@ describe("shortlist visibility", () => {
     expect(en).toContain("Company score");
     expect(en).toContain("Technical score");
     expect(en).not.toContain('data-tier-lock="scanner-shortlist"');
-    // The top picks come before the scanner groups, and the full shortlist and Setup met list are collapsed below them.
-    expect(en.indexOf('data-shortlist="top"')).toBeLessThan(en.indexOf("scanner-group-"));
+    expect(en.indexOf('data-shortlist="top"')).toBeGreaterThan(en.lastIndexOf('id="scanner-group-'));
     expect(en).toMatch(/<details[^>]*data-collapsed="shortlist"/);
     expect(en).toMatch(/<details[^>]*data-collapsed="setup"/);
     expect(en).not.toMatch(/<details[^>]*data-collapsed="[^"]*"[^>]*open/);
@@ -110,7 +109,8 @@ describe("shortlist visibility", () => {
     for (const locale of ["en", "sk"]) {
       const markup = await scanner(locale);
       const start = markup.indexOf(locale === "en" ? "Highest ranked by the rules" : "Najvyššie umiestnené akcie podľa pravidiel");
-      const end = markup.indexOf(`aria-label="${locale === "en" ? "Tickers by current verdict" : "Akcie podľa aktuálneho vyhodnotenia"}"`, start);
+      const end = markup.indexOf(`aria-label="${locale === "en" ? "Preset screens" : "Pripravené filtre"}"`, start);
+      expect(end).toBeGreaterThan(start);
       const block = markup.slice(start, end).replace(/<[^>]+>/g, " ");
       expect(block).not.toMatch(/\b(buy|sell|hold|you should|recommend\w*|kúpiť|predať|odporúč\w*)\b/i);
       expect(block).not.toMatch(/EUR|€/);

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { instruments } from "@/data/fixtures";
 import { SAMPLE_COMPANIES, sampleRows, specimenRow } from "@/components/welcome/sample-data";
-import { storySteps } from "@/components/welcome/sections";
+import { dualScore } from "@/engine/dual-score";
 
 const scores = vi.fn();
 vi.mock("next/headers", () => ({ headers: async () => { throw new Error("headers() must not be read on the Welcome page"); }, cookies: async () => { throw new Error("cookies() must not be read on the Welcome page"); } }));
@@ -49,11 +49,12 @@ describe.each(["en", "sk"])("Welcome (%s)", (locale) => {
     expect(page).not.toMatch(/EODHD|Twelve Data|Alpha Vantage|Tiingo|Finnhub|Polygon|Massive/);
   });
 
-  it("uses the locale's decimal mark for sample scores", async () => {
-    const html = await render(locale);
-    const top = sampleRows()[0]!.percent!;
-    const shown = locale === "sk" ? String(top).replace(".", ",") : String(top);
-    expect(html).toContain(shown);
+  it("shows both sample scores out of 10 on the board", async () => {
+    const board = (await render(locale)).match(/<ol[\s\S]*?<\/ol>/)?.[0] ?? "";
+    for (const row of sampleRows().slice(0, 5)) {
+      expect(board).toMatch(new RegExp(`${row.company.name}[\\s\\S]*?data-score="data"[\\s\\S]*?>${row.scores.data.earned}/10<[\\s\\S]*?data-score="technical"[\\s\\S]*?>${row.scores.technical.earned}/10<`));
+    }
+    expect(board).not.toContain("%");
   });
 
   it("passes the wording gate and keeps the ADR-001 line next to scores", async () => {
@@ -103,11 +104,8 @@ it("keeps the sample universe invented and the story honest", () => {
     expect(real.has(company.ticker), company.ticker).toBe(false);
     expect(instruments.some((i) => i.name === company.name), company.name).toBe(false);
   }
-  // The last step of the scroll story equals the engine's own display score for the specimen.
   const row = specimenRow();
-  const { steps } = storySteps(row);
-  expect(steps.at(-1)!.percent).toBe(Math.round(row.percent! * 10) / 10);
-  expect(steps.map((s) => s.earned)).toEqual([...steps.map((s) => s.earned)].sort((a, b) => a - b));
+  expect(row.scores).toEqual(dualScore(row.result.ruleHits));
 });
 
 it("never imports a request API or the data store in the Welcome page source", () => {

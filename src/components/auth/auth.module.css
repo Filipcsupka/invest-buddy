@@ -60,8 +60,9 @@
 
 .emailForm { display: grid; gap: var(--s4); }
 .field { display: grid; gap: var(--s2); }
-.label { font-size: var(--t-sm); font-weight: 650; }
+.label { color: var(--ink); font-size: var(--t-sm); font-weight: 650; }
 .input {
+  min-inline-size: 0;
   min-block-size: 3rem;
   padding: var(--s2) var(--s3);
   border: 1px solid var(--rule-strong);

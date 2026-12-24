@@ -1,1 +1,3 @@
 .board { display: grid; gap: clamp(var(--s7), 2rem + 3vw, var(--s8)); margin-block: var(--s5) var(--s7); }
+.visitor { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+.visitor h2 { font-size: var(--t-h2); }

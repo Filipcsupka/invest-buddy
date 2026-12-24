@@ -13,7 +13,6 @@ const en = {
   sortLabel: "Sort tickers",
   sortValue: "By value",
   sortAlpha: "Alphabetical",
-  bento: { summary: "Sector summary", strongest: "Strongest sector", weakest: "Weakest sector", breadth: "Breadth", coverage: "Coverage", priceDetail: "{up} up · {down} down · {flat} flat", rulesDetail: "{met} of {known} known rules met", coverageDetail: "{missing} without data", viewSector: "View {sector}" },
   tickers: "{n} of {total} tickers with data",
   noValue: "No data",
   empty: "No tracked tickers yet.",
@@ -27,6 +26,15 @@ const en = {
   scope: "Only tickers in the tracked universe appear. Prices come from the same daily series as the stock screen.",
   asOf: "Scores as of {date}",
   scale: { down: "Down", up: "Up", flat: "Near flat", none: "No data", low: "Fewer rules met", high: "More rules met" },
+  treemapRevenue: {
+    mapLabel: "Sector map by annual revenue. {n} tickers in {sectors} sectors.",
+    legend: "Colour shows the rule state. Area shows the latest annual revenue in USD, as reported in SEC filings.",
+    missing: "Without a reported annual revenue, drawn at the median size: {n}.",
+    tile: "{ticker}, {name}: {state}, annual revenue {revenue} USD",
+    tileMissing: "{ticker}, {name}: {state}, no annual revenue reported",
+    tableLabel: "Tickers by sector, rule state and annual revenue",
+    column: "Annual revenue (USD)",
+  },
 };
 
 const sk: typeof en = {
@@ -41,7 +49,6 @@ const sk: typeof en = {
   sortLabel: "Zoradiť akcie",
   sortValue: "Podľa hodnoty",
   sortAlpha: "Podľa abecedy",
-  bento: { summary: "Prehľad sektorov", strongest: "Sektor s najvyšším priemerom", weakest: "Sektor s najnižším priemerom", breadth: "Šírka trhu", coverage: "Dostupnosť údajov", priceDetail: "Rast: {up} · pokles: {down} · bez zmeny: {flat}", rulesDetail: "Splnené: {met} z {known} pravidiel s údajmi", coverageDetail: "{missing} bez údajov", viewSector: "Zobraziť sektor {sector}" },
   tickers: "Akcie s údajmi: {n} z {total}",
   noValue: "Bez údajov",
   empty: "Zatiaľ nie sú k dispozícii žiadne hodnotené akcie.",
@@ -55,6 +62,15 @@ const sk: typeof en = {
   scope: "Zobrazujú sa len hodnotené akcie. Ceny pochádzajú z rovnakých denných údajov ako prehľad akcií.",
   asOf: "Skóre k {date}",
   scale: { down: "Pokles", up: "Rast", flat: "Takmer bez zmeny", none: "Bez údajov", low: "Menej splnených pravidiel", high: "Viac splnených pravidiel" },
+  treemapRevenue: {
+    mapLabel: "Heatmapa sektorov podľa ročných tržieb. Počet akcií: {n}, počet sektorov: {sectors}.",
+    legend: "Farba ukazuje stav pravidiel. Plocha ukazuje posledné ročné tržby v USD podľa hlásení pre SEC.",
+    missing: "Bez vykázaných ročných tržieb, zobrazené v mediánovej veľkosti: {n}.",
+    tile: "{ticker}, {name}: {state}, ročné tržby {revenue} USD",
+    tileMissing: "{ticker}, {name}: {state}, ročné tržby nie sú vykázané",
+    tableLabel: "Akcie podľa sektora, stavu pravidiel a ročných tržieb",
+    column: "Ročné tržby (USD)",
+  },
 };
 
 export type HeatmapMessages = typeof en;

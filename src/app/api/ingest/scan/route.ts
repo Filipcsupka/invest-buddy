@@ -7,7 +7,6 @@ import { readBoundedBody } from "../read-bounded-body";
 import { purgeWebCache } from "../../../../data/purge";
 import { CACHE_TAGS } from "../../../../data/web-cache";
 
-export const runtime = "nodejs";
 const limit = 1_000_000;
 const buckets = new Map<string, { count: number; until: number }>();
 function authorized(header: string | null, token: string) {

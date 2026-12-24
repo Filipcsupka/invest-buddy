@@ -32,6 +32,7 @@ Every keyframe is a `from` frame over the final state. Reduced motion, no JavaSc
 | `TierBanner` | `mode?: "hidden" \| "admin"`, `title`, `note`, `badgeLabel` | Slim banner under the header. The layout passes `"hidden"` until the tier logic decides. |
 | `SectionHead` | `title`, `as?: "h2" \| "h3"`, `id?`, `lede?`, `meta?`, `rule?: "ink" \| "quiet"` | Rule above, title left, meta right. Nothing goes above the title. |
 | `DataTable` | `label`, `caption?`, `bounded?`, `density?: "default" \| "compact"`, `stickyFirst?`, `describedBy?`, `children` | Labelled, focusable scroll region with a sticky header. Cells take `className="num"`. Mark a selected row with `data-selected`. `DataTableEmpty` gives a full-width empty row. |
+| `IntentLink` | every `next/link` prop except `prefetch` | Client component. Prefetches only after hover, focus or touch, so links in view cost no request. |
 | `Motion`, `MotionRoot` | `as?`, HTML attributes | The island behind `motion="view"`, and the server wrapper that picks it. |
 
 ## Rules for page writers

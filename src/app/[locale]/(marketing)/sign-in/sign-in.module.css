@@ -4,6 +4,11 @@
   align-items: start;
   padding-block: var(--s7) var(--s8);
 }
+.asked { display: grid; gap: var(--s2); justify-items: start; grid-column: 1 / -1; padding: var(--s4) var(--s5); border: 1px solid var(--rule); border-inline-start: 3px solid var(--tier); border-radius: var(--radius); background: var(--sheet); color: var(--ink-2); font-size: var(--t-sm); }
+.asked > * { margin: 0; }
+.askedLabel { color: var(--ink-3); font-size: var(--t-xs); font-weight: 700; }
+.askedPage { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); color: var(--ink); font-size: 1rem; }
+.asked a { color: var(--ink); font-weight: 600; text-underline-offset: 0.2em; }
 .card { display: grid; justify-items: center; padding: var(--s6) var(--s5); }
 .side { display: grid; gap: var(--s3); align-content: start; padding-block-start: var(--s2); }
 .sideTitle { margin: 0; font-family: var(--display); font-size: var(--t-h3); font-weight: 800; }

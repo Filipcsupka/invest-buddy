@@ -23,7 +23,7 @@ npx vitest run src/data/store-perf.test.ts scripts/perf-probe.test.ts
 
 - URLs: home, dashboard, company NVDA, company AMD, track-record, methodology, stocks, ETF catalog, ETF fund SPY, ETF track record, owner data and owner horizons, each in `en` and `sk`.
 - TTFB is the time until response headers arrive. Total includes the body.
-- HTML bytes are the response body size. Flight bytes come from a separate RSC request. JS bytes sum the unique `/_next/static/` scripts referenced by the HTML for each route. Bytes are uncompressed. A streamed Next 404 counts as status 404 when its Flight error marker appears in an HTTP 200 HTML response. The report records failed Flight and JS asset fetches as status 0 violations.
+- HTML bytes are the response body size. Flight bytes come from a separate RSC request. JS bytes sum the unique `/_next/static/` scripts referenced by the HTML for each route. Bytes are uncompressed. The status is the HTTP status of the response, so a 404 streamed inside an HTTP 200 response counts as 200 and fails a gated route. The report records failed Flight and JS asset fetches as status 0 violations.
 - p50 and p95 use nearest rank. Status counts include 5xx; connection failures count as status 0.
 - The first request per URL is reported as `cold`; p50/p95 cover the remaining (warm) runs, so use 2 or more runs. Runs of 1 give an empty warm set.
 - Requests run one after another, so this measures latency, not load.
@@ -158,30 +158,32 @@ The probe applies the 300/800 ms page budget to home, company, track-record and 
 
 | Fixture probe payload | Ceiling | Largest measured local value | Headroom |
 |---|---:|---:|---:|
-| HTML per route | 1,000,000 bytes | 672,155 bytes | 49% |
-| Flight per route | 600,000 bytes | 363,325 bytes | 65% |
-| JS per route | Route ceilings below | 758,172 bytes | About 5% |
+| HTML per route | 300,000 bytes | 260,563 bytes | 15% |
+| Flight per route | 160,000 bytes | 139,561 bytes | 15% |
+| JS per route | Route ceilings below | 665,613 bytes | About 5% |
+
+The largest HTML and Flight payloads are the Slovak track record. In fixture mode it shows one expanded dated score snapshot with links to the other dates. In DB mode it shows 50 signals per page. With `ADVICE_OUTPUT=on`, as the CI probe runs, they are 261,663 and 139,731 bytes.
 
 | Fixture route in each locale | Raw JS ceiling |
 |---|---:|
-| Home | 800,000 bytes |
-| Dashboard, methodology, ETF catalog, ETF fund SPY, ETF track record | 780,000 bytes each |
-| Company NVDA, company AMD, track record, stocks | 785,000 bytes each |
+| Home | 700,000 bytes |
+| Dashboard, methodology, track record, stocks, ETF catalog, ETF fund SPY, ETF track record | 685,000 bytes each |
+| Company NVDA, company AMD | 690,000 bytes each |
 | Owner data, owner horizons (anonymous 404 shell) | 5,000 bytes each |
 
 The probe uses the 1,000,000-byte scalar JS ceiling for paths outside this list. Each full-page ceiling is the measured route payload plus about 5% headroom, rounded up to 5,000 bytes. The owner ceilings apply to the anonymous 404 shell and do not measure an authenticated owner page.
 
 | Fixture route group in each locale | Raw / gzip / Brotli JS (bytes) |
 |---|---:|
-| Home | 758,172 / 233,546 / 193,808 |
-| Dashboard, ETF catalog, ETF fund SPY, ETF track record | 742,694 / 229,346 / 190,484 |
-| Methodology | 742,694 / 229,346 / 190,399 |
-| Company NVDA, company AMD | 745,602 / 231,120 / 190,959 |
-| Track record | 743,931 / 229,656 / 190,813 |
-| Stocks | 744,718 / 229,937 / 190,972 |
+| Home | 665,613 / 201,176 / 167,258 |
+| Dashboard, ETF catalog, ETF fund SPY, ETF track record | 650,369 / 196,686 / 163,549 |
+| Methodology | 650,369 / 196,664 / 163,618 |
+| Company NVDA, company AMD | 652,484 / 197,309 / 164,183 |
+| Track record | 651,619 / 197,022 / 163,912 |
+| Stocks | 652,380 / 197,288 / 164,230 |
 | Owner data, owner horizons (anonymous 404 shell) | 0 / 20 / 1 |
 
-The home page loads the welcome motion layer after hydration through `next/dynamic`, so it is not in the HTML-referenced JS. The cold mobile coverage profile uses Chromium at 390 × 844 with 4× CPU throttling, then measures loaded static JS after network idle plus one second. V8 range coverage reports 51.7% unused on home and 50.3% on dashboard. Module sources loaded after first paint count in coverage even when they are absent from the HTML-referenced JS payload above.
+The home page loads the welcome motion layer after hydration through `next/dynamic`, so it is not in the HTML-referenced JS. The cold mobile coverage profile uses Chromium at 390 × 844 with 4× CPU throttling, then measures loaded static JS after network idle plus one second. V8 range coverage reports 59.7% unused on home (420,094 of 703,672 characters) and 61.2% on dashboard (328,821 of 537,266 characters). Module sources loaded after first paint count in coverage even when they are absent from the HTML-referenced JS payload above.
 
 | 540-score PGlite listing loader | Ceiling | Measured local value |
 |---|---:|---:|
@@ -197,7 +199,11 @@ Not collected here. It needs `kubectl logs` on the web pod, and this change did 
 
 ## W5 caching
 
-Pages stay server-rendered per request. The shared reads (`latestScores`, `instrumentUniverse`, `latestPortfolio`, `latestIdeas`) go through `webCached` in `src/data/web-cache.ts`: 300 s, tags `scores`, `ideas`, `portfolio`. A repeat hit does not query Postgres. Since 2026-11-10 the cache in the Next server is in process memory (see Cold start below); unit tests and jobs still go through `unstable_cache`.
+The locale pages (`/en/...` and `/sk/...`) are partially prerendered: each has a prerendered static shell and streams the rest per request (`cacheComponents` in `next.config.ts`). The root redirect `/`, the unmatched-path handler, the Open Graph images and the API routes are dynamic and have no shell. The home, pricing and reset page bodies use `"use cache"` and refresh hourly through the default `cacheLife` profile. On every other locale page the body renders per request inside a Suspense boundary, and so do the app navigation, the app footer, page metadata, JSON-LD and analytics.
+
+The origin is served without a shared cache in front of it, so marketing documents are not shared-cacheable: they keep the `private, no-store` rule Next sets for a page with per-request parts, and a request with a customer cookie gets `private, no-store` from the proxy. The home, pricing and reset HTML is the same for every viewer: the three pages read no cookie, header or query, and their per-request parts (metadata, JSON-LD, analytics) read deployment settings only. Browsers receive that metadata in the stream after the shell. HTML-limited crawlers, which Next detects by user agent (the default `htmlLimitedBots` list), skip the shell and receive blocking metadata in the head. Next marks the site card (`/{locale}/opengraph-image`) and the segment prefetches of marketing pages as shareable, so the proxy sends `x-request-id` and `server-timing` with page documents and `private, no-store` responses only.
+
+The shared reads (`latestScores`, `instrumentUniverse`, `latestPortfolio`, `latestIdeas`) go through `webCached` in `src/data/web-cache.ts`: 300 s, tags `scores`, `ideas`, `portfolio`. A repeat hit does not query Postgres. The cache in the Next server is in process memory (see Cold start below); unit tests and jobs go through `unstable_cache`.
 
 - Purge: `POST /api/revalidate` with `Authorization: Bearer $INGEST_TOKEN`, optional body `{"tags":["scores"]}`. The scan and ideas ingest routes purge their tag after a successful write.
 - Only viewer-independent reads are wrapped. Anything that reads a session, cookie or header must not use `webCached`; a test checks the store files for `headers()` and `cookies()`.

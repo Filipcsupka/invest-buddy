@@ -13,11 +13,11 @@ import { recordBenchmark } from "@/db/record-benchmark";
 import { DataStatus } from "@/components/data-status";
 import { PaywallSegment } from "@/components/paywall-segment";
 import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { CountUp, DataTable } from "@/components/kit";
 import { JumpTabs, KpiCard, KpiRow, RecordCard, RecordHead } from "@/components/record-parts";
 import { getRecordPagesMessages } from "@/i18n/record-pages-messages";
 import "@/components/record-pages.css";
-export const dynamic = "force-dynamic";
 import { fill, formatDate, formatNumber, formatPercent, getMessages, intlTag, plural, type Locale } from "@/i18n";
 import { pageMetadata } from "@/i18n/metadata";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
@@ -26,24 +26,44 @@ import { flags } from "@/config/flags";
 import { WINDOWS } from "@/track-record/measure";
 import { periodTable } from "@/track-record/period-table";
 
-export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
+type Query = Record<string, string | string[] | undefined>;
+type Props = LocaleParams & { searchParams?: Promise<Query> };
+
+const SIGNAL_PAGE_SIZE = 50;
+const first = (value: Query[string]) => Array.isArray(value) ? value[0] : value;
+
+function requestedPage(value: Query[string]): number {
+  const raw = first(value);
+  if (!raw || !/^[1-9]\d*$/.test(raw)) return 1;
+  const page = Number(raw);
+  return Number.isSafeInteger(page) ? page : 1;
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const locale = await resolveLocale(params);
   const m = getMessages(locale);
-  return pageMetadata(locale, "/track-record", m.meta.trackRecordTitle, m.meta.trackRecordDescription);
+  const metadata = pageMetadata(locale, "/track-record", m.meta.trackRecordTitle, m.meta.trackRecordDescription);
+  if (Object.keys((await searchParams) ?? {}).length) metadata.robots = { index: false, follow: true };
+  return metadata;
 }
 
 function formatMonth(locale: Locale, period: string): string {
   return new Intl.DateTimeFormat(intlTag[locale], { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${period}-01T00:00:00Z`));
 }
 
-async function TrackRecord({ params }: LocaleParams) {
+async function TrackRecord({ params, searchParams }: Props) {
   await requireStockData();
   const locale = await resolveLocale(params);
   const m = getMessages(locale);
+  const query = (await searchParams) ?? {};
   if (process.env.DATA_MODE !== "fixture") {
-    const record = await recordHistory();
+    const [record, instruments] = await Promise.all([recordHistory(), instrumentUniverse()]);
     const benchmark = await recordBenchmark(record.firstDate, record.lastDate);
-    const universe = (await instrumentUniverse()).length;
+    const universe = instruments.length;
+    const signalPages = Math.max(1, Math.ceil(record.signals.length / SIGNAL_PAGE_SIZE));
+    const signalPage = Math.min(requestedPage(query.page), signalPages);
+    const pageSignals = record.signals.slice((signalPage - 1) * SIGNAL_PAGE_SIZE, signalPage * SIGNAL_PAGE_SIZE);
+    const signalsHref = (page: number) => `/${locale}/track-record${page > 1 ? `?page=${page}` : ""}#signals`;
     const periods = periodTable(record.signals, benchmark, new Date().toISOString().slice(0, 10), record.firstDate);
     const periodLabel = (period: string) => periods.grain === "month" ? formatMonth(locale, period) : period;
     const rp = getRecordPagesMessages(locale).record;
@@ -60,7 +80,7 @@ async function TrackRecord({ params }: LocaleParams) {
         title={m.trackRecord.title}
         lede={m.trackRecord.liveLede}
         meta={<><DataStatus locale={locale} lastUpdated={record.lastDate} stale={stale(record.lastDate)} /><OperatorDisclosure text={m.common.operatorDisclosure} /></>}
-        actions={<Link className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</Link>}
+        actions={<IntentLink className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</IntentLink>}
       />
       <p className="notice">{m.trackRecord.liveNote}</p>
       <KpiRow count={hitRate === null ? 4 : 5}>
@@ -126,11 +146,16 @@ async function TrackRecord({ params }: LocaleParams) {
       <PaywallSegment id="track-record-signals"><RecordCard id="signals" title={m.trackRecord.signalsTitle} flush={record.signals.length > 0}>
         {record.signals.length === 0 ? <p className="rp-empty">{record.snapshotCount === 0 ? m.trackRecord.empty : m.trackRecord.noSignals}</p> : <DataTable label={m.trackRecord.signalsTitle} density="compact">
           <thead><tr><th scope="col">{m.trackRecord.date}</th><th scope="col">{m.trackRecord.ticker}</th><th scope="col">{flags().ADVICE_OUTPUT ? m.trackRecord.state : m.trackRecord.stateOnly}</th>{WINDOWS.map((days) => <th scope="col" key={days}>{m.trackRecord[`return${days}`]}</th>)}</tr></thead>
-          <tbody>{record.signals.map((signal) => <tr key={signal.id}>
+          <tbody>{pageSignals.map((signal) => <tr key={signal.id}>
             <td>{formatDate(locale, signal.asOf)}</td><th scope="row">{signal.ticker}</th><td>{recordSignalLabel(locale, signal)}</td>
             {WINDOWS.map((days) => <td key={days}>{signal.windows[days] ? fill(m.trackRecord.returnCell, { stock: formatPercent(locale, signal.windows[days]!.stock), excess: formatPercent(locale, signal.windows[days]!.excess) }) : <span className="muted">{m.trackRecord.pending}</span>}</td>)}
           </tr>)}</tbody>
         </DataTable>}
+        {signalPages > 1 && <nav aria-label={m.trackRecord.signalsTitle} className="rp-pages">
+          {signalPage > 1 ? <Link className="button secondary" href={signalsHref(signalPage - 1)} prefetch={false}>{m.scanner.previousPage}</Link> : null}
+          <span>{fill(m.scanner.pageOf, { page: signalPage, pages: signalPages })}</span>
+          {signalPage < signalPages ? <Link className="button secondary" href={signalsHref(signalPage + 1)} prefetch={false}>{m.scanner.nextPage}</Link> : null}
+        </nav>}
       </RecordCard></PaywallSegment>
       </div>
       <Disclaimer text={m.common.disclaimer} />
@@ -138,9 +163,13 @@ async function TrackRecord({ params }: LocaleParams) {
   }
   const rp = getRecordPagesMessages(locale).record;
   const data = await scoreHistory();
-  const rows = data.rows.map((row) => toRow(locale, row));
-  const dates = [...new Set(rows.map((row) => row.date))].sort().reverse();
-  const byDate = dates.map((date) => ({ date, rows: rows.filter((row) => row.date === date) as ScreenRow[] }));
+  const dates = [...new Set(data.rows.map((row) => row.result.asOf))].sort().reverse();
+  const requestedDate = first(query.date);
+  const selectedDate = requestedDate && dates.includes(requestedDate) ? requestedDate : dates[0];
+  const byDate = dates.map((date) => {
+    const snapshot = data.rows.filter((row) => row.result.asOf === date);
+    return { date, count: snapshot.length, rows: date === selectedDate ? snapshot.map((row): ScreenRow => toRow(locale, row)) : null };
+  });
 
   return (
     <div className="frame page">
@@ -149,7 +178,7 @@ async function TrackRecord({ params }: LocaleParams) {
         lede={data.sample ? m.trackRecord.lede : m.trackRecord.liveLede}
         stamp={data.sample && <SampleStamp text={m.common.sample} />}
         meta={<><DataStatus locale={locale} lastUpdated={data.lastUpdated} stale={data.stale} /><OperatorDisclosure text={m.common.operatorDisclosure} /></>}
-        actions={<Link className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</Link>}
+        actions={<IntentLink className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</IntentLink>}
       />
 
       <p className="notice">{data.sample ? m.trackRecord.note : m.trackRecord.liveNote}</p>
@@ -157,7 +186,7 @@ async function TrackRecord({ params }: LocaleParams) {
       <KpiRow count={3}>
         <KpiCard featured label={rp.firstSnapshot} note={rp.missesStay}>{dates.length ? <time dateTime={dates[dates.length - 1]}>{formatDate(locale, dates[dates.length - 1])}</time> : m.trackRecord.none}</KpiCard>
         <KpiCard label={rp.snapshotsLabel}><CountUp value={dates.length} locale={locale} /></KpiCard>
-        <KpiCard label={rp.tickersLabel}><CountUp value={byDate[0]?.rows.length ?? 0} locale={locale} /></KpiCard>
+        <KpiCard label={rp.tickersLabel}><CountUp value={byDate[0]?.count ?? 0} locale={locale} /></KpiCard>
       </KpiRow>
       <JumpTabs label={rp.jumpLabel} items={[...(data.sample ? [{ id: "benchmark", label: m.trackRecord.benchmarkTitle }] : []), { id: "log", label: m.trackRecord.logTitle }]} />
       <div className="rp-stack">
@@ -173,19 +202,19 @@ async function TrackRecord({ params }: LocaleParams) {
       </RecordCard></PaywallSegment>}
 
       <PaywallSegment id="track-record-history"><RecordCard id="log" title={m.trackRecord.logTitle}>
-        {byDate.map(({ date, rows: list }, i) => {
+        {byDate.map(({ date, count, rows: list }) => {
           const id = `disclaimer-${date}`;
           const title = (
             <span className="snapshot-title">
               <span>{fill(m.trackRecord.snapshot, { date: formatDate(locale, date) })}</span>
-              <span className="muted num">{plural(locale, m.plurals.tickers, list.length)}</span>
+              <span className="muted num">{plural(locale, m.plurals.tickers, count)}</span>
             </span>
           );
-          const table = <ScreenTable locale={locale} rows={list} columns={["company", "score", "state", "reason"]} disclaimerId={id} label={m.trackRecord.logTitle} caption={<Disclaimer text={m.common.disclaimer} id={id} compact />} />;
+          if (!list) return <p key={date} className="snapshot rp-snapshot rp-snapshot-link"><Link href={`/${locale}/track-record?date=${date}#log`} prefetch={false}>{title}</Link></p>;
           return (
-            <details key={date} className="disclosure-block snapshot rp-snapshot" open={i === 0}>
+            <details key={date} className="disclosure-block snapshot rp-snapshot" open>
               <summary>{title}</summary>
-              {table}
+              <ScreenTable locale={locale} rows={list} columns={["company", "score", "state", "reason"]} disclaimerId={id} label={m.trackRecord.logTitle} caption={<Disclaimer text={m.common.disclaimer} id={id} compact />} />
             </details>
           );
         })}

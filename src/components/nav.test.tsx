@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const scores = vi.fn();
 vi.mock("@/data/store", () => ({ latestScores: () => scores() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/en" }));
+import { getMessages } from "@/i18n";
 import { Footer, Nav } from "./nav";
 
 const originalMode = process.env.DATA_MODE;
@@ -10,11 +11,11 @@ const originalAdvice = process.env.ADVICE_OUTPUT;
 const originalVersion = process.env.APP_VERSION;
 afterEach(() => { scores.mockReset(); process.env.DATA_MODE = originalMode; if (originalAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = originalAdvice; if (originalVersion === undefined) delete process.env.APP_VERSION; else process.env.APP_VERSION = originalVersion; });
 
-it.each(["en", "sk"] as const)("hides sizing navigation while advice is off (%s)", (locale) => {
-  process.env.ADVICE_OUTPUT = "off";
-  expect(renderToStaticMarkup(<Nav locale={locale} />)).not.toContain(`href="/${locale}/sizing"`);
-  process.env.ADVICE_OUTPUT = "on";
-  expect(renderToStaticMarkup(<Nav locale={locale} />)).toContain(`href="/${locale}/sizing"`);
+it.each(["en", "sk"] as const)("keeps sizing navigation out of the shared %s shell, advice on or off", (locale) => {
+  for (const advice of ["off", "on"]) {
+    process.env.ADVICE_OUTPUT = advice;
+    expect(renderToStaticMarkup(<Nav locale={locale} />), advice).not.toContain(`href="/${locale}/sizing"`);
+  }
 });
 
 it.each(["en", "sk"] as const)("links Stocks and keeps the heat map link (%s)", (locale) => {
@@ -29,6 +30,7 @@ it.each(["en", "sk"] as const)("links Stocks and keeps the heat map link (%s)", 
   expect(html).not.toContain(`href="/${locale}/portfolio"`);
   expect(html).toContain(`href="/${locale}/pricing"`);
   expect(html).toContain(locale === "en" ? "Stocks" : "Akcie");
+  expect(html).toContain(locale === "en" ? "Stock screen" : "Prehľad akcií");
 });
 
 it("keeps paid sections behind preview links in shared HTML", () => {
@@ -67,9 +69,20 @@ it.each(["en", "sk"] as const)("server-renders no per-user state in the %s shell
 
 it.each(["en", "sk"])("keeps the shared footer free of fixture labels in db mode (%s)", async (locale) => {
   process.env.DATA_MODE = "db";
-  scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });
+  scores.mockResolvedValue({ rows: [], sample: true, lastUpdated: null, stale: false });
   const html = renderToStaticMarkup(await Footer({ locale: locale as "en" | "sk" }));
   expect(html).not.toMatch(/SAMPLE DATA|UKÁŽKOVÉ ÚDAJE|sample data|ukážkových údajoch/i);
+  expect(html).toContain(getMessages(locale as "en" | "sk").footer.liveNote);
+  expect(scores).not.toHaveBeenCalled();
+});
+
+it.each(["en", "sk"] as const)("marks the %s footer as sample data in fixture mode without reading scores", async (locale) => {
+  process.env.DATA_MODE = "fixture";
+  const m = getMessages(locale);
+  const html = renderToStaticMarkup(await Footer({ locale }));
+  expect(html).toContain(`<span>${m.footer.note}</span>`);
+  expect(html).toContain(`<span class="stamp">${m.common.sample}</span>`);
+  expect(scores).not.toHaveBeenCalled();
 });
 
 it.each([["en", "Collapse sidebar"], ["sk", "Zbaliť bočný panel"]] as const)("renders a labelled sidebar collapse button (%s)", (locale, label) => {

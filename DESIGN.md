@@ -80,9 +80,10 @@ Every value is a token in `src/app/globals.css`, set with `light-dark()`. Light 
 - **Navy** (`--navy`, #1c2a4a / #0d121d): the sidebar and dark feature cards. Text on it is `--navy-ink` and `--navy-ink-2`.
 - **Accent orange** (`--accent`, #fb8c09 / #ff9a22): the single call to action per view and the active nav icon. Always dark ink on it (`--accent-on`), never white. `--accent-ink` is the AA text version.
 - **State bands**: green Conditions met, blue Watching, amber Waiting, orange Not now, red Criteria broken, grey Not enough data. Each has a text colour, a wash and an on-colour. A state is always shown with an icon and a label as well as colour.
-- **Heatmap price change**: near zero uses a neutral surface. Gains use a blue scale from faint to strong. Mild losses use orange tints, and larger losses shift through orange-red to red using `--loss`. Nonzero moves carry an arrow and a signed percentage; the dot strip uses the same colour as each name's tile. Rules mode keeps its sequential blue scale.
+- **Sector treemap**: the sector map opens with a treemap grouped by sector. Tile area is market cap in USD for the owner. Every other viewer, and the owner when no market cap is stored, gets tiles sized by the latest annual SEC revenue and no market cap figure. A ticker without a revenue gets the median tile, and the map is equal when no revenue is stored. Tile colour is the rule state, using the state band colours. Each tile carries its ticker and, where it fits, the state word. A legend of state chips and a table of the same tickers sit with the map.
+- **Heatmap price change**: the sector grid under the treemap. Near zero uses a neutral surface. Gains use a blue scale from faint to strong. Mild losses use orange tints, and larger losses shift through orange-red to red using `--loss`. Nonzero moves carry an arrow and a signed percentage; the dot strip uses the same colour as each name's tile. Rules mode keeps its sequential blue scale.
 - **Tier mark**: violet, used only for Paid badges, the paid frame and lock cards.
-- **Area colours** (`--area-stocks`, `--area-etf`, `--area-indices`, each with `-on`, `-wash` and `-nav`): one hue per investor path, so a reader always knows the area. Stocks is teal (Active investor), ETF is indigo (Passive investor), Indices is magenta (Market overview). They mark the sidebar group, the area chip in page headers, the dashboard path cards, the dashboard section titles and the dashboard asset class cards, and nothing else. `-nav` is the value on the navy sidebar. An area colour always comes with the area name or its icon.
+- **Area colours** (`--area-stocks`, `--area-etf`, `--area-indices`, each with `-on`, `-wash` and `-nav`): one hue per investor path, so a reader always knows the area. Stocks is teal (Active investor), ETF is indigo (Passive investor), Indices is magenta (Market overview). They mark the Stocks and Funds sidebar groups, the area chip in page headers, the dashboard path cards, the dashboard section titles and the dashboard asset class cards, and nothing else. Indices has no sidebar group: its link sits in the Markets group, which carries no area colour. `-nav` is the value on the navy sidebar. An area colour always comes with the area name or its icon.
 - **Neutrals**: ground, sheet (white), sheet-hover, sheet-raised, ink, ink-2, ink-3, rule, rule-strong.
 
 Rules: orange is rare. Red and green never carry meaning alone. Area colours never stand for a state or a score. Dark mode is designed, not inverted: near-black ground, lifted sheets, lighter signal and state colours.
@@ -123,7 +124,7 @@ Two soft, cool shadows (`--shadow-1`, `--shadow-2`) with offset and blur, plus a
 - **Cards and tabs.** `.kit-card` (optionally `data-tone="navy"` or interactive), `.kit-tabs` pill tab bar with a navy active tab, `.kit-input`.
 - **Tier marks.** Pill `Paid` badge in violet, 14px paid frame, lock card.
 - **Area chip (`AreaChip`).** Pill with a dot and the area name (Stocks, ETFs, Indices) in the area colour on its wash. Sits above the title on the Stocks, ETF and Indices pages and their detail pages, and at the top of each dashboard path card.
-- **Navigation.** Navy sidebar, icon plus label rows, 8px radius, the current page on navy-2 with an orange icon. The Stocks, ETFs and Indices groups take their area colour instead: a dot and coloured group label, coloured icons, and the current-page mark in the area colour. Footer in the content column.
+- **Navigation.** Navy sidebar, icon plus label rows, 8px radius, the current page on navy-2 with an orange icon. The Stocks and Funds groups take their area colour instead, teal and the ETF indigo: a dot and coloured group label, coloured icons, and the current-page mark in the area colour. The Indices link is the first item of the Markets group and uses the plain navigation style. Footer in the content column.
 - **Title block.** A 14px card of fields separated by hairlines.
 - **Price chart.** Unchanged: close 1.75px ink, MA50 and MA200 lines, a signal-wash dip band.
 - **Motion.** Unchanged vocabulary: settle, check in, count, reveal, strip, plot. Every animation is a `from` keyframe over a final state; reduced motion, no JavaScript and print show the final reading.
@@ -136,7 +137,7 @@ Two soft, cool shadows (`--shadow-1`, `--shadow-2`) with offset and blur, plus a
 - Use one orange call to action per view.
 - Keep state colours paired with an icon and a label.
 - Check any new colour pair in `scripts/check-contrast.ts`.
-- Use the same area colour for an area everywhere: sidebar group, page header chip, dashboard path card.
+- Use the same area colour for an area everywhere it is marked: sidebar group (Stocks and Funds), page header chip, dashboard path card.
 
 ### Don't
 - Don't use buy, sell, recommend, best or pick wording, or show prices in the beta (ADR-001).

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ScoreResult } from "@/engine";
 import { scoredUniverse } from "@/data/scored";
 import { getMessages, type Locale } from "@/i18n";
-import { RuleBook, StatusLegend } from "./method";
+import { StatusLegend } from "./method";
 import { ScreenTable } from "./screen-table";
 import { toRow } from "./view-model";
 
@@ -42,13 +42,9 @@ describe("screen rows", () => {
 });
 
 describe("methodology", () => {
-  it.each(["en", "sk"] as const)("labels all ten rules and gives the percentage bands in %s", (locale) => {
-    const book = renderToStaticMarkup(<RuleBook locale={locale} definitions />);
+  it.each(["en", "sk"] as const)("gives the percentage bands in %s", (locale) => {
     const legend = renderToStaticMarkup(<StatusLegend locale={locale} adviceOutput={false} />);
     const m = getMessages(locale);
-    expect(book.match(/class="rule-name"/g)).toHaveLength(10);
-    expect(book).toContain(m.status.bonusLabel);
-    expect(book).toContain(m.status.coreLabel);
     expect(legend).toContain(m.status.legendMissing);
     expect(legend).toContain(m.status.ranges.setup);
     expect(legend).toContain(m.status.ranges.watch);

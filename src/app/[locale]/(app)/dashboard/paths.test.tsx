@@ -8,13 +8,14 @@ const viewer = vi.fn();
 const changes = vi.fn();
 const etfTop = vi.fn();
 const etfChanges = vi.fn();
+const macro = vi.fn();
 vi.mock("@/data/store", () => ({ latestScoreSummaries: () => scores(), latestScores: () => scores(), latestPortfolio: () => portfolio(), brokerSymbolsForOwner: async () => ({}) }));
 vi.mock("@/data/state-changes", () => ({ latestStateChanges: () => changes() }));
 vi.mock("@/viewer/get-viewer", () => ({ getViewer: () => viewer() }));
-vi.mock("@/data/macro-calendar-store", () => ({ storedMacroEvents: async () => [] }));
+vi.mock("@/data/macro-calendar-store", () => ({ storedMacroEvents: () => macro() }));
 vi.mock("@/data/etf-state-changes", () => ({ latestEtfBandChanges: () => etfChanges() }));
 vi.mock("@/db/etf-catalog", async (importOriginal) => ({ ...await importOriginal<typeof import("@/db/etf-catalog")>(), etfTopRated: () => etfTop() }));
-import Dashboard, { dashboardStockAccess } from "./page";
+import Dashboard, { dashboardStockAccess, generateMetadata } from "./page";
 
 const props = (locale: "en" | "sk") => ({ params: Promise.resolve({ locale }) });
 const viewers: Record<string, Viewer> = {
@@ -39,6 +40,7 @@ beforeEach(() => {
   changes.mockResolvedValue([]);
   etfTop.mockResolvedValue({ groups: [], sample: false });
   etfChanges.mockResolvedValue({ asOf: null, comparable: false, changes: [] });
+  macro.mockResolvedValue([]);
 });
 afterEach(() => { process.env = { ...env }; vi.clearAllMocks(); });
 
@@ -63,14 +65,16 @@ describe("dashboard stock access", () => {
 });
 
 describe("choose your path", () => {
-  it.each(["anonymous", "free", "passive"] as const)("%s: renders the paths and reads no stock, portfolio or market data", async (name) => {
+  it.each(["anonymous", "free", "passive"] as const)("%s: renders the plans and reads no stock, portfolio or market data", async (name) => {
     viewer.mockResolvedValue(viewers[name]);
     const html = renderToStaticMarkup(await Dashboard(props("en")));
-    expect(html).toContain("Choose your path");
+    expect(html.includes("Choose your path")).toBe(name !== "anonymous");
+    expect(html.includes("data-plan-row")).toBe(name === "anonymous");
     expect(scores).not.toHaveBeenCalled();
     expect(portfolio).not.toHaveBeenCalled();
     expect(changes).not.toHaveBeenCalled();
-    expect(html).not.toContain("data-state=\"setup\"");
+    expect(html.includes("data-state=\"setup\"")).toBe(name === "anonymous");
+    expect(html.includes("Sample data")).toBe(name === "anonymous");
     expect(html).not.toContain("data-portfolio");
     expect(html).not.toContain("data-stocks-block");
     expect(html.includes("data-etf-block")).toBe(name === "passive");
@@ -79,8 +83,8 @@ describe("choose your path", () => {
   it.each([
     ["en", "Active investor", "Passive investor", "Market overview", "€9.90 a month", "€5 a month", "or €99 a year", "or €50 a year", "Free"],
     ["sk", "Aktívny investor", "Pasívny investor", "Prehľad trhu", "9,90 € mesačne", "5 € mesačne", "alebo 99 € ročne", "alebo 50 € ročne", "Zadarmo"],
-  ] as const)("shows three cards with plan, price and links in %s for a visitor", async (locale, active, passive, overview, activePrice, passivePrice, activeYear, passiveYear, free) => {
-    viewer.mockResolvedValue(viewers.anonymous);
+  ] as const)("shows three cards with plan, price and links in %s for a free account", async (locale, active, passive, overview, activePrice, passivePrice, activeYear, passiveYear, free) => {
+    viewer.mockResolvedValue(viewers.free);
     const html = renderToStaticMarkup(await Dashboard(props(locale)));
     const normal = html.replace(/[\u00a0\u202f]/g, " ");
     for (const text of [active, passive, overview, activePrice, passivePrice, activeYear, passiveYear, free]) expect(normal).toContain(text);
@@ -88,9 +92,42 @@ describe("choose your path", () => {
     expect(card(html, "active")).toContain(`href="/${locale}/pricing#plus"`);
     expect(card(html, "passive")).toContain('data-state="locked"');
     expect(card(html, "passive")).toContain(`href="/${locale}/pricing#passive"`);
-    expect(card(html, "overview")).toContain('data-state="open"');
+    expect(card(html, "overview")).toContain('data-state="current"');
     expect(card(html, "overview")).toContain(`href="/${locale}/methodology"`);
-    expect(html).not.toContain('data-state="current"');
+    expect(html).not.toContain("data-plan-row");
+    expect(html).not.toContain("data-visitor-board");
+  });
+
+  it.each([
+    ["en", "The stock screen, part of Plus", "Sample data", "Real filings, plain numbers", "Plans", "Compare the plans", ["Free", "Passive", "€5 a month", "Plus", "€9.90 a month"], "A sample scoreboard with invented companies"],
+    ["sk", "Prehľad akcií, súčasť plánu Plus", "Ukážkové údaje", "Skutočné hlásenia, jasné čísla", "Plány", "Porovnať plány", ["Zadarmo", "Pasívny", "5 € mesačne", "Plus", "9,90 € mesačne"], "Ukážkový prehľad skóre s vymyslenými firmami"],
+  ] as const)("shows a visitor the sample scoreboard, macro calendar and SEC rows first, then one plan row linking to pricing (%s)", async (locale, board, stamp, facts, plans, action, parts, lede) => {
+    viewer.mockResolvedValue(viewers.anonymous);
+    macro.mockResolvedValue([{ date: new Date().toISOString().slice(0, 10), kind: "CPI", label: "CPI" }]);
+    const html = renderToStaticMarkup(await Dashboard(props(locale))).replace(/[\u00a0\u202f]/g, " ");
+    const order = ["data-visitor-board", board, "<time dateTime=", facts, "data-plan-row", plans, action].map((part) => html.indexOf(part));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(html).toContain(stamp);
+    expect(html).toContain(lede);
+    expect(html).toContain("sec.gov");
+    const row = html.match(/<section[^>]*data-plan-row=""[\s\S]*?<\/section>/)?.[0] ?? "";
+    for (const part of parts) expect(row).toContain(part);
+    expect(row.match(/<li/g)).toHaveLength(3);
+    expect(row.match(/href="/g)).toHaveLength(1);
+    expect(row).toContain(`href="/${locale}/pricing"`);
+    expect(row).not.toMatch(/\b(?:buy|sell|trader|recommend|best|returns?|guarantee)\b|obchodník|kúp|predaj|odporúč|najlepš|výnos|zaručen/i);
+    expect(html).not.toContain("data-investor-paths");
+    expect(html).not.toContain(`href="/${locale}/company/`);
+    expect(scores).not.toHaveBeenCalled();
+    expect(portfolio).not.toHaveBeenCalled();
+    expect(etfTop).not.toHaveBeenCalled();
+  });
+
+  it.each(["en", "sk"] as const)("describes the visitor dashboard in its metadata (%s)", async (locale) => {
+    const meta = await generateMetadata(props(locale));
+    expect(meta.description).toContain(locale === "en" ? "A sample scoreboard" : "Ukážkový prehľad skóre");
+    expect(meta.description).not.toMatch(/owner|prevádzkovateľ|SPY/i);
   });
 
   it("highlights the free account's own path and locks the paid ones", async () => {
@@ -125,14 +162,16 @@ describe("choose your path", () => {
     expect(scores).toHaveBeenCalled();
   });
 
-  it("shows no path cards to the owner, and the free cards in the owner's free preview", async () => {
+  it("shows no path cards to the owner, and the visitor view in the owner's free preview", async () => {
     viewer.mockResolvedValue(viewers.owner);
-    expect(renderToStaticMarkup(await Dashboard(props("en")))).not.toContain("data-investor-paths");
+    const owner = renderToStaticMarkup(await Dashboard(props("en")));
+    expect(owner).not.toContain("data-investor-paths");
+    expect(owner).not.toContain("data-plan-row");
     viewer.mockResolvedValue(viewers.ownerPreview);
     const preview = renderToStaticMarkup(await Dashboard(props("en")));
-    expect(preview).toContain("data-investor-paths");
-    expect(preview).not.toContain('data-state="current"');
-    expect(card(preview, "active")).toContain('data-state="locked"');
+    expect(preview).toContain("data-visitor-board");
+    expect(preview).toContain("data-plan-row");
+    expect(preview).not.toContain("data-investor-paths");
   });
 
   it("describes the free overview with indices once a vendor licence is in place", async () => {
@@ -164,7 +203,7 @@ it("gives a Passive viewer the full overview in the fixture sample universe", as
 });
 
 it.each([["en", "Stocks", "ETFs", "Indices"], ["sk", "Akcie", "ETF", "Indexy"]] as const)("gives each card its area colour and name: Active=Stocks, Passive=ETF, Market overview=Indices (%s)", async (locale, stocks, etf, indices) => {
-  viewer.mockResolvedValue({ tier: "free", preview: false });
+  viewer.mockResolvedValue({ tier: "free", preview: false, userId: "6", plan: "free" });
   const html = renderToStaticMarkup(await Dashboard(props(locale)));
   expect(card(html, "active")).toMatch(/data-area="stocks"/);
   expect(card(html, "active")).toContain(`<span class="kit-area" data-area="stocks"><span class="kit-area-dot" aria-hidden="true"></span><span>${stocks}</span>`);
@@ -184,7 +223,7 @@ it.each([
       process.env.VENDOR_DISPLAY_LICENSE = licence;
       viewer.mockResolvedValue(who);
       const html = renderToStaticMarkup(await Dashboard(props("en")));
-      expect(html).toContain("data-investor-paths");
+      expect(html).toContain("userId" in who ? "data-investor-paths" : "data-plan-row");
       expect(html).not.toContain('href="/en/company/');
       expect(html).not.toContain("data-stocks-block");
       expect(scores).not.toHaveBeenCalled();
@@ -193,13 +232,14 @@ it.each([
     }
 });
 
-it("private use off with a display licence: a visitor still gets only the path cards", async () => {
+it("private use off with a display licence: a visitor still gets only the sample view and the plan row", async () => {
   process.env.EODHD_PRIVATE_USE = "off";
   process.env.DATA_MODE = "db";
   process.env.VENDOR_DISPLAY_LICENSE = "on";
   viewer.mockResolvedValue({ tier: "free", preview: false });
   const html = renderToStaticMarkup(await Dashboard(props("en")));
-  expect(html).toContain("data-investor-paths");
+  expect(html).toContain("data-visitor-board");
+  expect(html).toContain("data-plan-row");
   expect(scores).not.toHaveBeenCalled();
 });
 

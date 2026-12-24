@@ -28,8 +28,9 @@ export async function capture(page: Page, locale: string, route: string, theme: 
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await expect(page.locator("main")).toBeVisible();
+  await expect(page.locator(".page.loading[aria-busy=\"true\"], header.site-header[aria-hidden=\"true\"]")).toHaveCount(0, { timeout: 15_000 });
   if (owner && !["", "methodology", "pricing"].includes(route.slice(`/${locale}`.length).replace(/^\//, ""))) {
-    await expect(page.locator('nav[data-audience="owner"]')).toBeAttached();
+    await expect(page.locator('nav[data-audience="owner"]').first()).toBeAttached();
   } else if (owner) {
     await expect(page.locator(`header a[href="/${locale}/dashboard"]`)).toBeVisible();
   }
