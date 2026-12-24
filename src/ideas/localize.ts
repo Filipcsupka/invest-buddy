@@ -11,6 +11,6 @@ export function localizeCodes(locale: Locale, text: string): string {
   return text.replace(pattern, (code) => codes[code]);
 }
 
-const EVIDENCE_SK: Record<string, string> = { "Earnings release": "Výsledková správa", "SEC XBRL": "Výkaz SEC XBRL", "SEC XBRL facts": "Výkaz SEC XBRL", "Earnings call": "Hovor o výsledkoch", "Press release": "Tlačová správa", "Investor presentation": "Prezentácia pre investorov" };
+const EVIDENCE_SK: Record<string, string> = { "Earnings release": "Zverejnenie výsledkov", "SEC XBRL": "Údaje SEC XBRL", "SEC XBRL facts": "Údaje SEC XBRL", "Earnings call": "Konferenčný hovor k výsledkom", "Press release": "Tlačová správa", "Investor presentation": "Prezentácia pre investorov", "Výsledková správa": "Zverejnenie výsledkov", "Výkaz SEC XBRL": "Údaje SEC XBRL", "Hovor o výsledkoch": "Konferenčný hovor k výsledkom" };
 /** Source labels the judge left in English; form names such as 10-Q stay as they are. */
 export const localizeEvidenceLabel = (locale: Locale, label: string): string => (locale === "sk" ? EVIDENCE_SK[label] ?? label : label);

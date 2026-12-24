@@ -46,15 +46,15 @@ export const DISCOVERY_TEXT: Record<AlertLocale, Text> = {
     empty: "No candidates this week.",
   },
   sk: {
-    title: (week) => `Noví kandidáti · týždeň od ${week}`,
-    intro: "Firmy mimo sledovaného univerza, ktoré prešli týždenným výberom. Sú len na posúdenie a zatiaľ sa denne neskórujú.",
-    surfaced: "Prečo sa objavila",
-    rule: "Skóre pravidiel",
-    growth: (current, prior) => `Rast tržieb ${current} % medziročne (predchádzajúci štvrťrok ${prior} %)`,
-    kinds: { edgar: "SEC 8-K", price_volume: "Pohyb ceny a objemu", theme: "Téma", frames: "Rast tržieb, údaje SEC", clinical_trial: "Aktualizácia klinickej štúdie", ownership: "Oznámenie o vlastníctve (13D/13G)", thirteenf: "Držba z 13F" },
+    title: (week) => `Nové akcie zo skenera · týždeň od ${week}`,
+    intro: "Akcie mimo stáleho zoznamu hodnotených akcií, ktoré tento týždeň splnili podmienky skenera. Uvádzame ich na posúdenie, denné skóre zatiaľ nemajú.",
+    surfaced: "Prečo je v zozname",
+    rule: "Skóre podľa pravidiel",
+    growth: (current, prior) => `Medziročný rast tržieb ${current.replace(".", ",")} % (predchádzajúci štvrťrok ${prior.replace(".", ",")} %)`,
+    kinds: { edgar: "SEC 8-K", price_volume: "Pohyb ceny a objemu", theme: "Téma", frames: "Rast tržieb, údaje SEC", clinical_trial: "Nové informácie o klinickej štúdii", ownership: "Hlásenie o vlastníckom podiele (13D/13G)", thirteenf: "Pozícia v hlásení 13F" },
     other: "Zdroj",
     methodology: "Metodika",
-    empty: "Tento týždeň bez kandidátov.",
+    empty: "Tento týždeň nepribudli žiadne nové akcie zo skenera.",
   },
 };
 

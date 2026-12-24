@@ -24,23 +24,23 @@ const en = {
 
 const sk: typeof en = {
   title: "Stav údajov",
-  note: "Najnovší uložený dátum každej sady údajov, z ktorej stránka vychádza. Len na informáciu.",
+  note: "Dátum najnovších údajov, z ktorých táto stránka vychádza. Len na informáciu.",
   datasets: {
-    prices: { label: "Ceny", source: "Denný zdroj záverečných cien" },
-    fundamentals: { label: "Fundamenty", source: "Finančné výkazy SEC EDGAR" },
-    filings: { label: "Podania a 8-K", source: "SEC EDGAR" },
-    insider: { label: "Insider Form 4", source: "SEC EDGAR" },
-    macro: { label: "Makro údaje", source: "Časové rady vlády USA" },
+    prices: { label: "Ceny", source: "Denné záverečné ceny" },
+    fundamentals: { label: "Fundamenty", source: "Finančné výkazy zo SEC EDGAR" },
+    filings: { label: "Hlásenia a 8-K", source: "SEC EDGAR" },
+    insider: { label: "Obchody insiderov (Form 4)", source: "SEC EDGAR" },
+    macro: { label: "Makroekonomické údaje", source: "Štatistiky amerických vládnych úradov" },
     news: { label: "Správy", source: "Spravodajské zdroje" },
   },
-  state: { current: "aktuálne", stale: "zastarané", none: "bez údajov" },
+  state: { current: "aktuálne", stale: "neaktuálne", none: "bez údajov" },
   updated: "Aktualizované {date}",
-  coverageLabel: "Pokrytie údajmi",
-  coverage: "{known} z {total} základných pravidiel má údaje",
-  coveragePoints: "{points} z {max} základných bodov má údaje. Hranica: {guard}.",
-  level: { full: "Úplné", partial: "Čiastočné", limited: "Obmedzené", none: "Žiadne" },
-  limitedNote: "Pokrytie je pod hranicou {percent} %, preto má skóre označenie Neúplné údaje.",
-  noScore: "Skóre zatiaľ nie je, preto nie je čo ukázať o pokrytí pravidiel.",
+  coverageLabel: "Dostupnosť údajov",
+  coverage: "Údaje pre {known} z {total} základných pravidiel",
+  coveragePoints: "Údaje sú dostupné pre {points} z {max} základných bodov. Potrebné minimum: {guard}.",
+  level: { full: "Úplná", partial: "Čiastočná", limited: "Obmedzená", none: "Žiadna" },
+  limitedNote: "Údaje sú dostupné pre menej ako {percent} % bodov, preto má skóre označenie „Neúplné údaje“.",
+  noScore: "Akcia zatiaľ nemá skóre, preto dostupnosť údajov nezobrazujeme.",
 };
 
 export type DataStatusMessages = typeof en;

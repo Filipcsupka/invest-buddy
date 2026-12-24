@@ -15,6 +15,6 @@ it("localizes score and judge record codes", () => {
 it("shows rule states without action or tier labels when advice is off", () => {
   process.env.ADVICE_OUTPUT = "off";
   expect(recordSignalLabel("en", { tier: "ADD_THIRD", state: "ADD" })).toBe("Recorded rule event");
-  expect(recordSignalLabel("sk", { tier: "STARTER", state: "START_POSITION" })).toBe("Zaznamenaná udalosť pravidiel");
+  expect(recordSignalLabel("sk", { tier: "STARTER", state: "START_POSITION" })).toBe("Zaznamenaná udalosť podľa pravidiel");
   expect(recordSignalLabel("en", { tier: "SETUP", state: "Setup met (>=18)" })).toBe("Conditions met");
 });

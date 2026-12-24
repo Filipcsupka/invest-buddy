@@ -264,7 +264,7 @@ function mergeOne(idea, sig, modelInput, notes) {
     if (idea.evidence.length < 2 && !NO_EVIDENCE_OK.includes(sig.action) && !(item?.context?.structuredFacts?.length)) {
       const have = new Set(idea.evidence.map((e) => e.url));
       const extra = (item?.context?.evidence ?? []).filter((e) => e.label && !have.has(e.url));
-      for (const e of extra) { if (idea.evidence.length >= 3) break; idea.evidence.push({ url: e.url, label: e.label }); idea.sk.evidence.push({ url: e.url, label: { "Earnings release": "Výsledková správa", "SEC XBRL": "Výkaz SEC XBRL" }[e.label] ?? (/^(?:10-[KQ]|8-K|Form 4)$/.test(e.label) ? e.label : "Zdroj") }); notes.push(`${idea.symbol}: evidence link added from the input: ${e.label}`); }
+      for (const e of extra) { if (idea.evidence.length >= 3) break; idea.evidence.push({ url: e.url, label: e.label }); idea.sk.evidence.push({ url: e.url, label: { "Earnings release": "Zverejnenie výsledkov", "SEC XBRL": "Údaje SEC XBRL" }[e.label] ?? (/^(?:10-[KQ]|8-K|Form 4)$/.test(e.label) ? e.label : "Zdroj") }); notes.push(`${idea.symbol}: evidence link added from the input: ${e.label}`); }
     }
     if (idea.evidence.length < 2 && !NO_EVIDENCE_OK.includes(sig.action) && !(item?.context?.structuredFacts?.length)) throw new Error(`${idea.symbol}: fewer than two evidence links for ${sig.action}`);
     for (const k of ["downgrade", "conflict"]) if (idea[k] && !urls.has(idea[k].evidenceUrl)) throw new Error(`${idea.symbol}: ${k} cites a url not in the input`);

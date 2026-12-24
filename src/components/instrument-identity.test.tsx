@@ -15,8 +15,8 @@ describe("instrument identity line", () => {
 
   it("marks an unavailable ISIN", () => {
     const html = renderToStaticMarkup(<InstrumentIdentityLine identity={{ ...san, ticker: "ET", isin: null }} locale="sk" />);
-    expect(html).toContain("ISIN nedostupný");
+    expect(html).toContain("ISIN nie je k dispozícii");
     expect(html).not.toContain("Kopírovať ISIN");
-    expect(html).not.toContain("V brokeri hľadaj podľa ISIN");
+    expect(html).not.toContain("U brokera vyhľadávajte podľa ISIN");
   });
 });

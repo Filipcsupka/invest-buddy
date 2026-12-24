@@ -52,43 +52,43 @@ const en = {
 export type PathMessages = typeof en;
 
 const sk: PathMessages = {
-  title: "Vyberte si cestu",
-  lede: "Tri spôsoby, ako prehľad používať, podľa toho, ako investujete. Každá cesta používa rovnaké zverejnené pravidlá a žiadna z nich nie je osobným poradenstvom.",
+  title: "Vyberte si plán podľa toho, ako investujete",
+  lede: "InvestBuddy môžete používať tromi spôsobmi. Všetky vychádzajú z rovnakých zverejnených pravidiel a žiadny z nich nie je osobným poradenstvom.",
   yourPlan: "Váš plán",
   included: "Súčasť vášho plánu",
   lockedNote: "Nie je vo vašom pláne",
-  seePlan: "Pozrieť plán",
+  seePlan: "Zobraziť plán",
   free: "Zadarmo",
   perMonth: "{price} mesačne",
   perYear: "alebo {price} ročne",
-  vat: "Vrátane DPH. Platené plány zatiaľ nie sú otvorené a nič sa neúčtuje.",
+  vat: "Vrátane DPH. Platené plány ešte nie sú spustené a nič neúčtujeme.",
   paths: {
     active: {
       name: "Aktívny investor",
       plan: "Plus",
-      body: "Pre investorov, ktorí si vyberajú jednotlivé akcie. Všetko z plánu Pasívny a k tomu prehľad akcií.",
+      body: "Pre investorov, ktorí si vyberajú jednotlivé akcie. Všetko z plánu Pasívny a navyše hodnotenie akcií.",
       action: "Otvoriť akcie",
-      items: ["Skóre akcií so všetkými pravidlami", "Skener a užší výber", "Stránky spoločností", "Prehľady ETF a trhov z plánu Pasívny"],
+      items: ["Skóre akcií so všetkými pravidlami", "Skener a užší výber", "Stránky firiem", "Prehľady ETF a trhov z plánu Pasívny"],
     },
     passive: {
       name: "Pasívny investor",
       plan: "Pasívny",
-      body: "Pre investorov, ktorí držia fondy. Hodnotenie ETF a stránky fondov spolu s kontextom trhu.",
+      body: "Pre investorov, ktorí držia fondy. Hodnotenie ETF a stránky fondov spolu s dianím na trhu.",
       action: "Otvoriť ETF",
-      items: ["Hodnotenie ETF so všetkými pravidlami", "Stránky fondov", "Indexy a stránka ekonomiky", "Kalendár výsledkov a makroudalostí"],
+      items: ["Hodnotenie ETF so všetkými pravidlami", "Stránky fondov", "Indexy a stránka Ekonomika", "Kalendár hospodárskych výsledkov a ekonomických udalostí"],
     },
     overview: {
       name: "Prehľad trhu",
       plan: "Zadarmo",
-      body: "Bezplatný účet. Metodika a makrokalendár sú prístupné. Indexy a ekonomika pribudnú, keď to dovolí licencia na údaje; dovtedy sú v pláne Pasívny.",
+      body: "Bezplatný účet. Metodika a ekonomický kalendár sú prístupné. Indexy a stránka Ekonomika pribudnú, keď to umožní licencia na údaje. Dovtedy sú v pláne Pasívny.",
       action: "Prečítať metodiku",
-      items: ["Metodika so všetkými pravidlami a prahmi", "Americký makrokalendár: zverejnenia údajov a rozhodnutia Fedu", "Indexy a ekonomika, keď to licencia na údaje dovolí"],
+      items: ["Metodika so všetkými pravidlami a prahovými hodnotami", "Ekonomický kalendár USA: zverejnenia údajov a rozhodnutia Fedu", "Indexy a stránka Ekonomika, keď to umožní licencia na údaje"],
     },
   },
   overviewLicensed: {
-    body: "Bezplatný účet s kontextom trhu: indexy, stránka ekonomiky, kalendár a metodika.",
+    body: "Bezplatný účet s prehľadom o dianí na trhu: indexy, stránka Ekonomika, kalendár a metodika.",
     action: "Otvoriť prehľad trhu",
-    items: ["Metodika so všetkými pravidlami a prahmi", "Indexy a stránka ekonomiky", "Kalendár výsledkov a makroudalostí"],
+    items: ["Metodika so všetkými pravidlami a prahovými hodnotami", "Indexy a stránka Ekonomika", "Kalendár hospodárskych výsledkov a ekonomických udalostí"],
   },
 };
 

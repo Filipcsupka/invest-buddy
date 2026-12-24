@@ -11,7 +11,7 @@ import { InstrumentIdentityLine } from "./instrument-identity";
 import type { InstrumentIdentity } from "@/db/instrument-identities";
 
 const RATING_KEY = { "Very strong": "Very strong", Strong: "Strong", Good: "Good", Neutral: "Neutral", Weak: "Weak" } as const;
-const PUBLIC_SOURCE_LABEL = /^(?:Sample )?(?:Earnings release|Výsledková správa|10-[QK]|8-K|Form [345]|Proxy statement|Annual report|Quarterly report|Press release|Tlačová správa)$/i;
+const PUBLIC_SOURCE_LABEL = /^(?:Sample )?(?:Earnings release|Výsledková správa|Zverejnenie výsledkov|10-[QK]|8-K|Form [345]|Proxy statement|Annual report|Quarterly report|Press release|Tlačová správa)$/i;
 
 /**
  * One alert in the fixed layout: headline, verdict, what happened, why it matters, setup, numbers, plan, evidence.
@@ -24,7 +24,7 @@ export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = f
   if (!flags().ADVICE_OUTPUT) {
     const H = nested ? "h3" : "h2";
     return <article className={styles.card} aria-labelledby={`idea-${stored.id}-title`}>
-      <H id={`idea-${stored.id}-title`} className={styles.headline}>{stored.symbol} · {locale === "sk" ? "Uložená udalosť" : "Recorded event"} · {formatDate(locale, stored.asOf)}{drawdownBuy ? ` · ${publicStateLabel}` : ""}</H>
+      <H id={`idea-${stored.id}-title`} className={styles.headline}>{stored.symbol} · {locale === "sk" ? "Zaznamenaná udalosť" : "Recorded event"} · {formatDate(locale, stored.asOf)}{drawdownBuy ? ` · ${publicStateLabel}` : ""}</H>
       <InstrumentIdentityLine identity={identity} locale={locale} compact />
       {decision && <p>{verdictLabel(locale, decision.verdict, false)} · {decisionSentence(locale, decision)}</p>}
       {stored.evidence.length > 0 && <section aria-label={m.evidence}>
@@ -68,7 +68,7 @@ export function IdeaCard({ idea: stored, locale, showAmounts = false, nested = f
     <article className={styles.card} aria-labelledby={`${id}-title`} data-action={idea.action}>
       <header className={styles.head}>
         {decision && <p>{verdictLabel(locale, decision.verdict, true)} · {decisionSentence(locale, decision)}</p>}
-        <H id={`${id}-title`} className={styles.headline}>{locale === "sk" ? "Uložená udalosť" : "Recorded event"}: {headline}{held && <span className="tag"> · {getMessages(locale).portfolio.held}</span>}</H>
+        <H id={`${id}-title`} className={styles.headline}>{locale === "sk" ? "Zaznamenaná udalosť" : "Recorded event"}: {headline}{held && <span className="tag"> · {getMessages(locale).portfolio.held}</span>}</H>
         <InstrumentIdentityLine identity={identity} locale={locale} compact />
         <p className={styles.meta}>
           <span>{fill(m.dated, { date: formatDate(locale, idea.asOf) })}</span>

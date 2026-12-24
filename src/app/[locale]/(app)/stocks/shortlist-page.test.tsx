@@ -59,7 +59,7 @@ describe("shortlist visibility", () => {
     expect(en).not.toMatch(/<details[^>]*data-collapsed="[^"]*"[^>]*open/);
     const sk = await scanner("sk");
     expect(sk).toContain("Užší výber");
-    expect(sk).toContain("Najvyššie podľa pravidiel");
+    expect(sk).toContain("Najvyššie umiestnené akcie podľa pravidiel");
     expect(await dashboard()).not.toContain("data-shortlist=");
   });
 
@@ -109,8 +109,8 @@ describe("shortlist visibility", () => {
     who.viewer = plus;
     for (const locale of ["en", "sk"]) {
       const markup = await scanner(locale);
-      const start = markup.indexOf(locale === "en" ? "Highest ranked by the rules" : "Najvyššie podľa pravidiel");
-      const end = markup.indexOf(`aria-label="${locale === "en" ? "Tickers by current verdict" : "Tickery podľa aktuálneho záveru"}"`, start);
+      const start = markup.indexOf(locale === "en" ? "Highest ranked by the rules" : "Najvyššie umiestnené akcie podľa pravidiel");
+      const end = markup.indexOf(`aria-label="${locale === "en" ? "Tickers by current verdict" : "Akcie podľa aktuálneho vyhodnotenia"}"`, start);
       const block = markup.slice(start, end).replace(/<[^>]+>/g, " ");
       expect(block).not.toMatch(/\b(buy|sell|hold|you should|recommend\w*|kúpiť|predať|odporúč\w*)\b/i);
       expect(block).not.toMatch(/EUR|€/);

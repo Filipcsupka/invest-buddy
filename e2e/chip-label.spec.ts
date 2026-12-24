@@ -9,7 +9,7 @@ test("the longest Slovak state label stays inside a 150 px pill and a 197 px til
     element.style.width = "197px";
     const chip = element.querySelector<HTMLElement>(".kit-chip")!;
     chip.style.width = "150px";
-    chip.querySelector<HTMLElement>(".kit-chip-label")!.textContent = "Pokles v rastovom trende";
+    chip.querySelector<HTMLElement>(".kit-chip-label")!.textContent = "Pokles v rastúcom trende";
     const label = chip.querySelector<HTMLElement>(".kit-chip-label")!.getBoundingClientRect();
     const pill = chip.getBoundingClientRect();
     const card = element.getBoundingClientRect();

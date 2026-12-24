@@ -25,9 +25,9 @@ it.each(["en", "sk"])("shows the current verdict tally above stock filters (%s)"
   process.env.DATA_MODE = "fixture";
   try {
     const html = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({}) }));
-    expect(html).toContain(locale === "en" ? "Tickers by current verdict" : "Tickery podľa aktuálneho záveru");
+    expect(html).toContain(locale === "en" ? "Tickers by current verdict" : "Akcie podľa aktuálneho vyhodnotenia");
     expect(html.match(/data-state="(setup|drawdown|watch|wait|broken|insufficient)"/g)?.length).toBeGreaterThanOrEqual(6);
-    expect(html.indexOf('aria-label="' + (locale === "en" ? "Tickers by current verdict" : "Tickery podľa aktuálneho záveru") + '"')).toBeLessThan(html.indexOf('name="state"'));
+    expect(html.indexOf('aria-label="' + (locale === "en" ? "Tickers by current verdict" : "Akcie podľa aktuálneho vyhodnotenia") + '"')).toBeLessThan(html.indexOf('name="state"'));
   } finally {
     if (oldMode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = oldMode;
   }
@@ -74,10 +74,10 @@ describe("scanner route", () => {
       expect(await renderRow()).toContain(locale === "en" ? "Drawdown entry" : "Vstup po poklese");
       expect(await renderRow()).toContain(locale === "en" ? "Company data" : "Údaje o firme");
       expect(await renderRow()).toContain(locale === "en" ? "Technical score" : "Technické skóre");
-      expect(await renderRow()).toContain(locale === "en" ? "Evidence coverage" : "Pokrytie dôkazmi");
+      expect(await renderRow()).toContain(locale === "en" ? "Evidence coverage" : "Dostupnosť údajov");
       current.reason = "Ordinary score threshold";
       current.ordinarySetup = true;
-      expect(await renderRow()).toContain(locale === "en" ? "Trend setup" : "Trendové nastavenie");
+      expect(await renderRow()).toContain(locale === "en" ? "Trend setup" : "Vstup v trende");
     } finally { if (savedMode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = savedMode; }
   });
   it.each(["en", "sk"])("places the benchmark holding badge beside the stock state (%s)", async (locale) => {
@@ -262,7 +262,7 @@ describe("scanner route", () => {
       }
       expect(out.en).toContain("Core rules · data");
       expect(out.en).toContain("3 rules");
-      expect(out.sk).toContain("Hlavné pravidlá · údaje");
+      expect(out.sk).toContain("Základné pravidlá · údaje");
       expect(out.sk).toContain("3 pravidlá");
     } finally {
       if (paywall === undefined) delete process.env.PAYWALL; else process.env.PAYWALL = paywall;

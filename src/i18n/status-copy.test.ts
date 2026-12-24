@@ -32,13 +32,13 @@ describe("status spec copy", () => {
   });
 
   it("matches the lane labels with ADVICE_OUTPUT off", () => {
-    const labels = { broken: ["Criteria broken", "Kritériá porušené"], ignore: ["Not now", "Mimo výberu"], wait: ["Waiting", "Čakanie"], watch: ["Watching", "Sledovanie"], setup: ["Conditions met", "Podmienky splnené"], insufficient: ["Not enough data", "Nedostatok údajov"] };
+    const labels = { broken: ["Criteria broken", "Kritériá porušené"], ignore: ["Not now", "Teraz nie"], wait: ["Waiting", "Čaká sa"], watch: ["Watching", "Sledované"], setup: ["Conditions met", "Podmienky splnené"], insufficient: ["Not enough data", "Nedostatok údajov"] };
     for (const [state, [en, sk]] of Object.entries(labels)) expect(copy.get(`status.labels.${state}`), state).toMatchObject({ en, sk });
-    expect(copy.get("status.labelsAdvice.setup")).toMatchObject({ en: "Buy zone", sk: "Zóna nákupu" });
+    expect(copy.get("status.labelsAdvice.setup")).toMatchObject({ en: "Buy zone", sk: "Nákupná zóna" });
   });
 
   it("keeps advice wording only in the flag key", () => {
-    for (const row of rows) if (!row.key.startsWith("status.labelsAdvice.")) expect(/buy zone|zóna nákupu/i.test(`${row.en} ${row.sk}`), row.key).toBe(false);
+    for (const row of rows) if (!row.key.startsWith("status.labelsAdvice.")) expect(/buy zone|nákupná zóna/i.test(`${row.en} ${row.sk}`), row.key).toBe(false);
   });
 });
 

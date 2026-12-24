@@ -51,8 +51,8 @@ it.each(["en", "sk"])("shows vendor gaps as no data, never zero, in %s", async (
   viewable.mockReturnValue(true);
   detail.mockResolvedValue(fundView({ ...empty, stats, vendorSymbol: "IWDA.AS", currency: "EUR" }));
   const html = renderToStaticMarkup(await Page(props("overview", locale)));
-  expect(html).toContain(locale === "en" ? "Not recorded" : "Nezaznamenané");
-  expect(html).toContain(locale === "en" ? "UCITS hint (unconfirmed)" : "Náznak UCITS (nepotvrdený)");
+  expect(html).toContain(locale === "en" ? "Not recorded" : "Neuvedené");
+  expect(html).toContain(locale === "en" ? "UCITS hint (unconfirmed)" : "UCITS (neoverený údaj)");
   expect(html).toContain('aria-current="page"');
   expect(html).not.toMatch(/Buy zone|BUY_ZONE|Watch|Avoid/);
 });
@@ -143,7 +143,7 @@ it.each([
   for (const locale of ["en", "sk"]) {
     const html = renderToStaticMarkup(await Page(props("performance", locale)));
     expect(html).toContain(name);
-    expect(html).toContain(locale === "en" ? "a regional index or a world ETF price series in the fund&#x27;s currency" : "regionálneho indexu alebo z cenovej série svetového ETF v mene fondu");
+    expect(html).toContain(locale === "en" ? "a regional index or a world ETF price series in the fund&#x27;s currency" : "regionálneho indexu alebo svetového ETF v mene fondu");
     expect(html).not.toContain(benchmarkSymbol);
   }
 });

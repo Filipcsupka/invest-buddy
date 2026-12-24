@@ -39,9 +39,9 @@ it("keeps same-date positive and negative revisions as overdue held context with
   for (const locale of ["en", "sk"] as const) {
     const html = renderToStaticMarkup(createElement(LastKnownEvidence, { locale, result, held: true }));
     expect(html).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
-    expect(html).toContain(locale === "en" ? "Overdue" : "Po platnosti");
+    expect(html).toContain(locale === "en" ? "Overdue" : "Neaktuálny údaj");
     expect(html).toContain(locale === "en" ? "Guidance cut" : "Znížený výhľad");
-    expect(html).not.toContain(locale === "en" ? "Missing evidence" : "Chýbajúce údaje");
+    expect(html).not.toContain(locale === "en" ? "Missing evidence" : "Údaje chýbajú");
   }
   expect((await ctx.db.query("SELECT * FROM consensus_findings_history ORDER BY id")).rows).toEqual(history.rows);
 });

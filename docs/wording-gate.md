@@ -14,21 +14,21 @@ The current decision is Buy, Watch, Hold, Thesis broken or Insufficient data. Bu
 | Card size tiers, `ideas.tiers` and `ideas.tiersShort` | “About 1/3 of a full position”, “About 1/2 of a full position”, “1/3”, “1/2” | “Asi 1/3 plnej pozície”, “Asi 1/2 plnej pozície”, “1/3”, “1/2” | All tiers are absent. |
 | Card plan, `ideas.trigger` and stored plan text | “Add or upgrade trigger”, plus stored trigger, invalidation and opportunity cost | Translated plan text, with English fallback | The plan, verdict, ratings and model text are absent. |
 | Ideas list | The same card strings | The same card strings | `/ideas` returns 404, including when `IDEAS_PAGE` is on or fixture data is selected. |
-| Sizing metadata and page, `meta.sizingDescription` and `sizing.*` | “add rules”, “Add rows”, “Add one third of full”, “Add one half of full”, “Before an add”, “At most one add per month”, “a Buy signal is shown for a stock already held”, “Never add past the cap”, “REDUCE signal” | “Riadky prikúpenia”, “Prikúpenie tretiny plnej”, “Prikúpenie polovice plnej”, “Pred prikúpením”, “Najviac jedno prikúpenie za mesiac”, “pri držanej akcii zobrazuje signál Kúpiť”, “Nikdy neprikupujte nad limit”, “Signál na zníženie pozície”, “Prikúpenie tretiny plnej pozície” | `/sizing` returns 404. Navigation and sitemap omit it. |
-| Track record tiers, `trackRecord.signalTiers` | “Buy · 1/3”, “Buy · 1/2” | “Kúpiť · 1/3”, “Kúpiť · 1/2” | Score rows show the rule state. Judge rows say “Recorded rule event” or “Zaznamenaná udalosť pravidiel”. |
+| Sizing metadata and page, `meta.sizingDescription` and `sizing.*` | “add rules”, “Add rows”, “Add one third of full”, “Add one half of full”, “Before an add”, “At most one add per month”, “a Buy signal is shown for a stock already held”, “Never add past the cap”, “REDUCE signal” | “pravidlami navyšovania”, “Riadky s navýšením”, “Navýšenie o tretinu plnej pozície”, “Navýšenie o polovicu plnej pozície”, “Pred navýšením pozície”, “Najviac jedno navýšenie za mesiac”, “pri akcii, ktorú už držíte, zobrazuje signál „Kúpiť“”, “Nikdy nenavyšujte pozíciu nad limit”, “Signál „Znížiť“” | `/sizing` returns 404. Navigation and sitemap omit it. |
+| Track record tiers, `trackRecord.signalTiers` | “Buy · 1/3”, “Buy · 1/2” | “Kúpiť · 1/3”, “Kúpiť · 1/2” | Score rows show the rule state. Judge rows say “Recorded rule event” or “Zaznamenaná udalosť podľa pravidiel”. |
 
 Public cards never show the stored EUR amount, even when `ADVICE_OUTPUT` is on. The amount belongs to the owner's private workflow under ADR-001.
 
 ## Wording that stays visible with the flag off
 
-- Home: “Nine core rules make the public percentage” describes the method. “no position sizes, price targets or personal trade instructions” and “ani cieľové ceny ani osobné pokyny k obchodom” state the product limit.
+- Home: “Nine core rules make the public percentage” describes the method. “no position sizes, price targets or personal trade instructions” and “Nenájdete tu veľkosti pozícií, cieľové ceny ani osobné pokyny k obchodom” state the product limit.
 - Disclaimer: `common.disclaimer` reads “Informational screening only. Same rules for every visitor. No personal investment advice.” and in Slovak “Iba informačný prehľad podľa pravidiel. Rovnaké pravidlá pre každého návštevníka. Nejde o osobné investičné poradenstvo.” Share images use the shorter `common.ogDisclaimer`: “Informational screening only. No personal investment advice.” The pricing page repeats the same ADR-001 line and says that both tiers show the same rules and scores.
 - Track record window: forward returns and the beat rate use 20 trading days (`trackRecord.hitRate`, `trackRecord.periodNote`).
 - Track record: “measured buy signals”, “buy signals, too few to conclude”, “Podiel nákupných signálov” and “Počet nákupných signálov” describe historical counts, not an action for the reader. “Start at zero”, “since start” and “SPY since start” refer to chart time.
-- Company and dashboard: “Nákupy insiderov alebo inštitúcií” describes source data. “Bez signálu na ďalší nákup” states that no purchase signal exists. “Znížený výhľad” and related rejection text describe guidance changes.
+- Company and dashboard: “Nákupy insiderov alebo inštitúcií” describes source data. “bez signálu na ďalší nákup” states that no purchase signal exists. “Znížený výhľad” and related rejection text describe guidance changes.
 - Owner allocation: `ownerAllocation.*` contains add, buy and reduce terms in both locales. It remains behind `OWNER_VIEW`; it is not a public route while that flag is off.
 - The daily digest and Telegram post use localized rule states only. Future email templates must follow the same rule while `ADVICE_OUTPUT` is off.
-- A qualifying drawdown-entry Buy shows “Buy on drawdown” / “Nákup pri prepade” as its state. Its percentage remains the rule score; “Conditions met” / “Podmienky splnené” names the score-threshold Setup state.
+- A qualifying drawdown-entry Buy shows “Buy on drawdown” / “Nákup po poklese” as its state. Its percentage remains the rule score; “Conditions met” / “Podmienky splnené” names the score-threshold Setup state.
 
 Before enabling the flag, check the English and Slovak company card, ideas list, sizing page, track record and alert templates with the lawyer. Rule state labels are still visible with the flag off; a legal objection to those labels requires a separate product decision.
 
@@ -84,21 +84,21 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | `en.ownerAllocation.reasons.CASH_LIMIT` | Owner | Remaining cash limited this add. |
 | `en.ownerAllocation.reasons.ADD_ALREADY_THIS_MONTH` | Owner | An add is already recorded for this ticker this month. |
 | `en.ownerAllocation.reasons.ADD_HISTORY_UNKNOWN` | Owner | Executed add history is unavailable; confirm it before assigning money. |
-| `sk.meta.sizingDescription` | Hidden | Ilustračné percentá pozície podľa veľkosti účtu a hotovosti, s limitom na jednu firmu a pravidlami prikupovania. |
+| `sk.meta.sizingDescription` | Hidden | Ilustračné percentá pozície podľa veľkosti účtu a hotovosti, s limitom na jednu firmu a pravidlami navyšovania. |
 | `sk.rules.accumulation` | Visible | Nákupy insiderov alebo inštitúcií |
-| `sk.ruleDefinitions.accumulation` | Visible | Je nastavený príznak nákupov insiderov alebo inštitúcií. |
-| `sk.reasons.earningsMiss` | Visible | Zisk pod odhadom a znížený výhľad |
-| `sk.home.leavesOutBody` | Visible | Každý návštevník vidí rovnaký výsledok. Nenájdete tu veľkosť pozícií, cieľové ceny ani osobné pokyny k obchodom. Skóre hovorí, ktoré zverejnené podmienky akcia dnes spĺňa, a o vašich peniazoch ani cieľoch nevie nič. |
+| `sk.ruleDefinitions.accumulation` | Visible | Údaje ukazujú nákupy insiderov alebo inštitúcií. |
+| `sk.reasons.earningsMiss` | Visible | EPS pod odhadom a znížený výhľad |
+| `sk.home.leavesOutBody` | Visible | Každý návštevník vidí rovnaký výsledok. Nenájdete tu veľkosti pozícií, cieľové ceny ani osobné pokyny k obchodom. Skóre hovorí, ktoré zverejnené podmienky akcia dnes spĺňa. Vaše financie ani investičné ciele skóre nezohľadňuje. |
 | `sk.company.inputs.guidanceCut` | Visible | Znížený výhľad |
-| `sk.company.inputs.earningsMissAndGuidanceCut` | Visible | Zisk pod odhadom so zníženým výhľadom |
+| `sk.company.inputs.earningsMissAndGuidanceCut` | Visible | EPS pod odhadom a znížený výhľad |
 | `sk.company.inputs.insiderOrInstitutionalAccumulation` | Visible | Nákupy insiderov alebo inštitúcií |
 | `sk.trackRecord.hitRate` | Visible | Podiel nákupných signálov, ktoré za 20 obchodných dní prekonali SPY: {rate} z {n} vyhodnotených. |
-| `sk.trackRecord.smallSample` | Visible | Počet nákupných signálov: {n}. Vzorka je príliš malá na záver. |
+| `sk.trackRecord.smallSample` | Visible | Počet nákupných signálov: {n}. Na spoľahlivý záver je to príliš málo. |
 | `sk.trackRecord.signalTiers.ADD_THIRD` | Hidden | Kúpiť · 1/3 |
 | `sk.trackRecord.signalTiers.ADD_HALF` | Hidden | Kúpiť · 1/2 |
 | `sk.portfolio.heldNoSignal` | Visible | V portfóliu, bez signálu na ďalší nákup |
-| `sk.methodology.scoreBody` | Visible | Deväť hlavných pravidiel používa údaje zbierané aspoň štvrťročne. Percento je podiel splnených bodov z bodov hlavných pravidiel s údajmi. Hlavné pravidlo bez údajov sa vynechá a stránka uvádza, koľko hlavných pravidiel má údaje. Príležitostné zistenia o katalyzátoroch sa zobrazujú osobitne ako bonus a nemenia percento ani zobrazený stupeň. |
-| `sk.methodology.rejectionBody` | Visible | Klesajúce tržby, zisk pod odhadom spolu so zníženým výhľadom a príznak firmy bez tržieb alebo meme pumpy majú prednosť pred súčtom. Cena pod MA200 alebo MA50 pod MA200 vylučuje iba spolu s poškodenými fundamentmi vrátane zmeny príbehu firmy. |
+| `sk.methodology.scoreBody` | Visible | Deväť základných pravidiel používa údaje, ktoré sa obnovujú aspoň raz za štvrťrok. Percento je podiel získaných bodov na hodnotených bodoch týchto pravidiel. Základné pravidlo bez údajov sa vynechá a stránka uvádza, pre koľko základných pravidiel máme údaje. Jednorazové zistenia o katalyzátoroch sa zobrazujú samostatne ako bonus a nikdy nemenia percento ani zobrazený stupeň. |
+| `sk.methodology.rejectionBody` | Visible | Klesajúce tržby, EPS pod odhadom spolu so zníženým výhľadom a firma bez tržieb alebo s podozrením na umelé nafúknutie ceny akcie majú prednosť pred súčtom bodov. Záverečná cena pod MA200 alebo MA50 pod MA200 akciu vylúči len vtedy, keď sa zároveň zhoršia fundamenty, vrátane zmeny investičného príbehu firmy. |
 | `sk.ideas.tiers.ADD_THIRD` | Hidden | Asi 1/3 plnej pozície |
 | `sk.ideas.tiers.ADD_HALF` | Hidden | Asi 1/2 plnej pozície |
 | `sk.ideas.tiersShort.ADD_THIRD` | Hidden | 1/3 |
@@ -107,29 +107,29 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | `sk.ideas.actions.ADD` | Hidden | Kúpiť |
 | `sk.ideas.actions.HIGH_CONVICTION_ADD` | Hidden | Kúpiť |
 | `sk.ideas.actions.REDUCE` | Hidden | Znížiť |
-| `sk.ideas.downgraded` | Hidden | Znížené z {action} |
-| `sk.sizing.matrixNote` | Hidden | Tabuľka počíta s 10 až 30 % hotovosti. Percentá sa vzťahujú na celé portfólio, nie na hotovosť. Riadky prikúpenia znamenajú zvýšenie existujúcej pozície. |
-| `sk.sizing.addThird` | Hidden | Prikúpenie tretiny plnej |
-| `sk.sizing.addHalf` | Hidden | Prikúpenie polovice plnej |
-| `sk.sizing.addTitle` | Hidden | Pred prikúpením |
-| `sk.sizing.addRule` | Hidden | Najviac jedno prikúpenie za mesiac a len vtedy, keď sa pri držanej akcii zobrazuje signál Kúpiť. Nechajte rezervu pod limitom. Ak rast ceny už dostal pozíciu na limit alebo nad neho, počkajte. Nikdy neprikupujte nad limit. |
-| `sk.sizing.reduceRule` | Hidden | Signál na zníženie pozície ukazuje späť k štandardnej veľkosti alebo k limitu. Neurčuje sumu transakcie. |
-| `sk.sizing.example` | Hidden | Pri ilustračnom portfóliu 20 000 EUR s 20 % hotovosti tvorí úvodná pozícia 2 % celého portfólia, teda 400 EUR. Limit na jednu firmu je 8 %, teda 1 600 EUR. Prikúpenie tretiny plnej pozície pridáva ďalšie 2 percentuálne body, až po kontrole existujúcej pozície voči limitu. |
-| `sk.ownerAllocation.reserve` | Owner | Rezerva na prikúpenie |
-| `sk.ownerAllocation.monthlyMissing` | Owner | Mesačný vklad chýba, preto nie je možné určiť rezervu na prikúpenie ani upozornenie na nevyužitú hotovosť. |
-| `sk.ownerAllocation.cashDrag` | Owner | Voľná hotovosť presahuje tri mesačné vklady. Skontrolujte ju, nákup sa však nevynucuje. |
-| `sk.ownerAllocation.historyNote` | Owner | Podklad Flex neobsahuje dátumy vykonaných prikúpení. Prikúpenia čakajú na potvrdenie obchodov v tomto mesiaci. |
-| `sk.ownerAllocation.tiers.ADD_THIRD` | Owner | Prikúpenie |
-| `sk.ownerAllocation.tiers.ADD_HALF` | Owner | Silné prikúpenie |
-| `sk.ownerAllocation.reasons.ORDER_CEILING` | Owner | Horná hranica objednávky znížila sumu. |
-| `sk.ownerAllocation.reasons.CASH_LIMIT` | Owner | Prikúpenie obmedzila zostávajúca hotovosť. |
-| `sk.ownerAllocation.reasons.RESERVE_LIMIT` | Owner | Novú pozíciu obmedzila rezerva na prikúpenie. |
-| `sk.ownerAllocation.reasons.ADD_ALREADY_THIS_MONTH` | Owner | Pri tomto tickeri už bolo v mesiaci zaznamenané prikúpenie. |
-| `sk.ownerAllocation.reasons.ADD_HISTORY_UNKNOWN` | Owner | Chýba história vykonaných prikúpení; pred pridelením sumy ju treba potvrdiť. |
+| `sk.ideas.downgraded` | Hidden | Znížené zo signálu „{action}“ |
+| `sk.sizing.matrixNote` | Hidden | Tabuľka počíta s 10 až 30 % hotovosti. Percentá sa vzťahujú na celé portfólio, nie na zostatok hotovosti. Riadky s navýšením sa vzťahujú na existujúcu pozíciu. |
+| `sk.sizing.addThird` | Hidden | Navýšenie o tretinu plnej pozície |
+| `sk.sizing.addHalf` | Hidden | Navýšenie o polovicu plnej pozície |
+| `sk.sizing.addTitle` | Hidden | Pred navýšením pozície |
+| `sk.sizing.addRule` | Hidden | Najviac jedno navýšenie za mesiac, a to len vtedy, keď sa pri akcii, ktorú už držíte, zobrazuje signál „Kúpiť“. Nechajte si rezervu pod limitom. Ak pozícia vplyvom rastu ceny limit už dosiahla alebo prekročila, počkajte. Nikdy nenavyšujte pozíciu nad limit. |
+| `sk.sizing.reduceRule` | Hidden | Signál „Znížiť“ naznačuje návrat k štandardnej veľkosti alebo k limitu. Neurčuje sumu transakcie. |
+| `sk.sizing.example` | Hidden | Pri ilustračnom portfóliu 20 000 EUR s 20 % hotovosti tvorí úvodná pozícia 2 % celého portfólia, teda 400 EUR. Limit na jednu firmu je 8 %, teda 1 600 EUR. Navýšenie o tretinu plnej pozície znamená ďalšie 2 percentuálne body. Existujúcu pozíciu treba ešte porovnať s týmto limitom. |
+| `sk.ownerAllocation.reserve` | Owner | Rezerva na navýšenia |
+| `sk.ownerAllocation.monthlyMissing` | Owner | Mesačný vklad chýba, preto sa nedá vypočítať rezerva na navýšenia ani posúdiť nevyužitá hotovosť. |
+| `sk.ownerAllocation.cashDrag` | Owner | Voľná hotovosť presahuje tri mesačné vklady. Skontrolujte nevyužitú hotovosť, nákup však nie je nutný. |
+| `sk.ownerAllocation.historyNote` | Owner | Navýšenie sa odkladá, ak dostupná história obchodov Flex nepotvrdzuje obchody z tohto mesiaca. |
+| `sk.ownerAllocation.tiers.ADD_THIRD` | Owner | Navýšenie |
+| `sk.ownerAllocation.tiers.ADD_HALF` | Owner | Navýšenie s vyššou váhou |
+| `sk.ownerAllocation.reasons.ORDER_CEILING` | Owner | Sumu znížil horný limit pokynu. |
+| `sk.ownerAllocation.reasons.CASH_LIMIT` | Owner | Navýšenie obmedzila zostávajúca hotovosť. |
+| `sk.ownerAllocation.reasons.RESERVE_LIMIT` | Owner | Nové pozície obmedzuje rezerva na navýšenia. |
+| `sk.ownerAllocation.reasons.ADD_ALREADY_THIS_MONTH` | Owner | Pri tejto akcii už tento mesiac evidujeme navýšenie pozície. |
+| `sk.ownerAllocation.reasons.ADD_HISTORY_UNKNOWN` | Owner | História vykonaných navýšení nie je k dispozícii. Pred pridelením sumy ju potvrďte. |
 | `en.ownerAllocation.reasons.MAX_POSITIONS` | Owner | The open position limit is reached, so a new name waits. |
 | `en.ownerAllocation.overLimitNote` | Owner | Shown for review only. The allocation never sells to bring a holding back under a limit. |
-| `sk.ownerAllocation.reasons.MAX_POSITIONS` | Owner | Limit počtu otvorených pozícií je naplnený, nová firma preto čaká. |
-| `sk.ownerAllocation.overLimitNote` | Owner | Len na kontrolu. Rozdelenie nikdy nepredáva, aby pozíciu vrátilo pod limit. |
+| `sk.ownerAllocation.reasons.MAX_POSITIONS` | Owner | Počet otvorených pozícií dosiahol limit, nová firma preto čaká. |
+| `sk.ownerAllocation.overLimitNote` | Owner | Len na kontrolu. Rozdelenie hotovosti nikdy nepočíta s predajom, ktorý by pozíciu vrátil pod limit. |
 
 ## Shortlist (`shortlist.*`)
 
@@ -137,10 +137,10 @@ The shortlist on the scanner (docs/shortlist.md) is visible to the owner and to 
 
 ## Dashboard (`dashboard-messages.*`)
 
-The dashboard shows the owner's portfolio against SPY with the `portfolio.*` strings, then the stock state changes and highest scores, then the ETF rating band changes and highest ratings. The asset class cards show each class's share of the portfolio, the number of positions and “Return against cost (past, not a forecast)” / “Výnos voči nákupnej cene (minulosť, nie prognóza)”. They give no amount. With no ETF held, the ETF card says “No ETF held” / “Žiadne ETF v portfóliu”. Stock states use the rule state labels: score-threshold Setup reads “Conditions met” and qualifying drawdown-entry Buy reads “Buy on drawdown” while `ADVICE_OUTPUT` is off. ETF bands use the `etf-messages` band names. The tile notes say that a score or rating is the share of rule points met and not a forecast.
+The dashboard shows the owner's portfolio against SPY with the `portfolio.*` strings, then the stock state changes and highest scores, then the ETF rating band changes and highest ratings. The asset class cards show each class's share of the portfolio, the number of positions and “Return against cost (past, not a forecast)” / “Výnos oproti nákupnej cene (doterajší, nie prognóza)”. They give no amount. With no ETF held, the ETF card says “No ETF held” / “Žiadne ETF v portfóliu”. Stock states use the rule state labels: score-threshold Setup reads “Conditions met” and qualifying drawdown-entry Buy reads “Buy on drawdown” while `ADVICE_OUTPUT` is off. ETF bands use the `etf-messages` band names. The tile notes say that a score or rating is the share of rule points met and not a forecast.
 
 The ranked order is still an open lawyer question in `legal-pack.md`. The dashboard places ranked stocks and ETFs near the portfolio's past returns. Review that combined presentation before public release.
 
 ## Status label (ST1)
 
-`status.advice.setup` ("Buy zone", "Zóna nákupu") and `status.headlineAdvice.setup` are used only when `ADVICE_OUTPUT` is on. The score-threshold Setup state reads "Conditions met" / "Podmienky splnené". A qualifying drawdown-entry Buy reads "Buy on drawdown" / "Nákup pri prepade".
+`status.advice.setup` ("Buy zone", "Nákupná zóna") and `status.headlineAdvice.setup` are used only when `ADVICE_OUTPUT` is on. The score-threshold Setup state reads "Conditions met" / "Podmienky splnené". A qualifying drawdown-entry Buy reads "Buy on drawdown" / "Nákup po poklese".

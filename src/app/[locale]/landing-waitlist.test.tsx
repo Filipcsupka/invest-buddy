@@ -13,7 +13,7 @@ it.each(["en", "sk"])("marks Plus as not open yet and sells nothing while BILLIN
   process.env.WAITLIST = "on";
   delete process.env.BILLING;
   const html = renderToStaticMarkup(await Welcome(props(locale)));
-  expect(html).toContain(locale === "en" ? "Opens when the data licence and billing are ready." : "Otvoríme, keď bude pripravená licencia na údaje a platby.");
+  expect(html).toContain(locale === "en" ? "Opens when the data licence and billing are ready." : "Spustíme, keď budeme mať licenciu na údaje a pripravené platby.");
   expect(html).not.toMatch(/checkout|stripe|card number|číslo karty/i);
   expect(html).not.toMatch(/most popular|najobľúbenejš|spots left|zostáva miest/i);
 });

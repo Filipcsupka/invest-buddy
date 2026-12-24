@@ -1,5 +1,5 @@
 import { upcomingMacroEvents, type MacroEvent } from "@/data/macro-calendar";
-import { fill, formatDate, getMessages, intlTag, type Locale } from "@/i18n";
+import { formatDate, getMessages, intlTag, plural, type Locale } from "@/i18n";
 import styles from "./macro-events.module.css";
 
 const calendar = (
@@ -23,7 +23,7 @@ export function MacroEvents({ locale, today = new Date().toISOString().slice(0, 
             <span className={styles.date} aria-hidden="true"><span className={styles.day}>{part(e.date, { day: "numeric" })}</span><span className={styles.month}>{part(e.date, { month: "short" })}</span></span>
             <span className={styles.what}>
               <span className={styles.kind}>{m.kinds[e.kind]}</span>
-              <span className={styles.when}><time dateTime={e.date}>{formatDate(locale, e.date)}</time> ({e.sessions === 0 ? m.today : fill(m.inSessions, { n: String(e.sessions) })})</span>
+              <span className={styles.when}><time dateTime={e.date}>{formatDate(locale, e.date)}</time> ({e.sessions === 0 ? m.today : plural(locale, m.inSessions, e.sessions)})</span>
             </span>
           </li>
         ))}

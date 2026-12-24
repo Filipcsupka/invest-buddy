@@ -23,7 +23,7 @@ type Search = Record<string, string>;
 const props = (locale: string, searchParams?: Search) => ({ params: Promise.resolve({ locale }), searchParams: Promise.resolve(searchParams ?? {}) });
 const render = async (locale: string, searchParams?: Search) => renderToStaticMarkup(await Page(props(locale, searchParams)));
 const section = (html: string, id: string) => html.slice(html.indexOf(`aria-labelledby="${id}"`), html.indexOf("</section>", html.indexOf(`aria-labelledby="${id}"`)));
-const MODEL_OUTPUT = /Buy zone|Nákupná zóna|Avoid|Vyhnúť sa|BUY_ZONE|AVOID|Conviction|Presvedčenie|This week|Tipy na tento týždeň|Model research notes|Poznámky výskumného modelu|href="\/(en|sk)\/etf\/VWRA"|track-record/;
+const MODEL_OUTPUT = /Buy zone|Nákupná zóna|Avoid|Vyhnúť sa|BUY_ZONE|AVOID|Conviction|Presvedčenie|This week|Výber týždňa|Model research notes|Poznámky výskumného modelu|href="\/(en|sk)\/etf\/VWRA"|track-record/;
 
 it.each(["en", "sk"])("opens on the rule rating for a customer in %s", async (locale) => {
   process.env.DATA_MODE = "fixture";

@@ -41,7 +41,7 @@ it("states every disclaimer point in both languages", () => {
 it("privacy covers logs, cookies, analytics off, waitlist email, retention and deletion in both languages", () => {
   const topics = {
     en: [/server logs/i, /no tracking or advertising cookies/i, /off by default/i, /waitlist/i, /until you unsubscribe/i, /suppression list/i, /delete/i],
-    sk: [/záznamy servera/i, /nenastavuje sledovacie ani reklamné cookies/i, /predvolene vypnutá/i, /čakacia listina/i, /kým sa neodhlásite/i, /zozname vylúčených/i, /vymazať/i],
+    sk: [/záznamy servera/i, /nenastavuje sledovacie ani reklamné cookies/i, /predvolene vypnutá/i, /čakací zoznam/i, /kým sa neodhlásite/i, /zozname adries, na ktoré e-maily neposielame/i, /vymazať/i],
   };
   for (const locale of ["en", "sk"] as const) {
     const all = leaves(getLegalMessages(locale).privacy).map(([, v]) => v).join("\n");

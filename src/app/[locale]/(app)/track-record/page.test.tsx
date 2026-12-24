@@ -112,9 +112,9 @@ it("shows the same figures in Slovak", async () => {
   benchmark.mockResolvedValue([]);
   const html = renderToStaticMarkup(await TrackRecord({ params: Promise.resolve({ locale: "sk" }) }));
   expect(html).toContain("Podľa obdobia");
-  expect(html).toContain("Zoznam: 36 tickerov.");
-  expect(html).toContain("Bez nákladov a preklzu.");
-  expect(html).toContain("Spätný test: nezobrazený");
+  expect(html).toContain("Počet hodnotených akcií: 36.");
+  expect(html).toContain("Poplatky ani cenový sklz (slippage) nie sú zahrnuté.");
+  expect(html).toContain("Spätný test neuvádzame");
   expect(html).toContain("-6,0");
 });
 

@@ -13,7 +13,7 @@ describe("methodology page", () => {
     const html = renderToStaticMarkup(await Methodology(props(locale)));
     expect(html).toContain('id="drawdown"');
     expect(html).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
-    expect(html).toContain(locale === "en" ? "Thesis broken" : "Investičná téza neplatí");
+    expect(html).toContain(locale === "en" ? "Thesis broken" : "Téza neplatí");
     expect(html).toContain("252");
     expect(html).toContain("63");
     expect(html).toContain("SPY");
@@ -26,14 +26,14 @@ describe("methodology page", () => {
     expect(html).toContain(phrase);
     expect(html).toContain("etf-v3-2026-11-13");
     for (const symbol of ["ACWI.US", "URTH.US", "IUSQ.XETRA", "EUNL.XETRA"]) expect(html).toContain(symbol);
-    expect(html).toContain(locale === "en" ? "currency-matched ETF price series" : "cenové série ETF v mene fondu");
+    expect(html).toContain(locale === "en" ? "currency-matched ETF price series" : "Svetové fondy sa porovnávajú s cenami ETF v rovnakej mene");
     expect(html).toContain("The Journal of Wealth Management");
     expect(html).not.toContain("abstract_id=962461");
     expect(html).not.toContain("eodhd.com");
   });
   it.each([
     ["en", ["Cost, Size and two of Liquidity", "Cost (20)", "TER at or below 0.10", "fewer than 70 evidenced points", "more than 30 days", "ISIN mismatch", "not_etf", "insufficient-data results hide the percentage"]],
-    ["sk", ["náklady, veľkosť a dve zo skupín", "Náklady (20)", "TER do 0,10", "menej ako 70 doložených bodoch", "starší než 30 dní", "nesúlad ISIN", "not_etf", "nedostatok údajov skryjú percento"]],
+    ["sk", ["nákladoch, veľkosti a aspoň o dvoch z týchto skupín", "Náklady (20)", "TER do 0,10", "menej ako 70 hodnotených bodov", "viac ako 30 dňami", "nezhodou ISIN", "produkt, ktorý nie je ETF", "„Nedostatok údajov“ sa percento nezobrazuje"]],
   ] as const)("explains ETF evidence and hidden percentages in %s", async (locale, phrases) => {
     const html = renderToStaticMarkup(await Methodology(props(locale)));
     for (const phrase of phrases) expect(html).toContain(phrase);

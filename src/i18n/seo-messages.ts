@@ -29,12 +29,12 @@ export const seoMessages: Record<"en" | "sk", SeoMessages> = {
   sk: {
     rulesTotal: { one: "{n} pravidla", few: "{n} pravidiel", many: "{n} pravidla", other: "{n} pravidiel" },
     title: "{label}: spĺňa {met} z {rules}",
-    titleNoScore: "{label}: nedostatok údajov na skóre",
+    titleNoScore: "{label}: nedostatok údajov na výpočet skóre",
     description: "{ticker} spĺňa {met} z {rules} k {date}. Stav: {state}. Údaje sú dostupné pre {known} z {rules}. Informačný prehľad, nie poradenstvo.",
     descriptionNoDate: "{ticker} spĺňa {met} z {rules}. Stav: {state}. Údaje sú dostupné pre {known} z {rules}. Informačný prehľad, nie poradenstvo.",
-    descriptionNoScore: "{ticker} nemá k {date} dosť údajov na skóre. Informačný prehľad, nie poradenstvo.",
-    summary: "K {date} spĺňa {ticker} {met} z {rules} zverejnenej metodiky. Stav: {state}. Údaje pokrývajú {known} z {rules}.",
-    summaryNoDate: "{ticker} spĺňa {met} z {rules} zverejnenej metodiky. Stav: {state}. Údaje pokrývajú {known} z {rules}.",
-    summaryNoScore: "K {date} {ticker} nemá dosť údajov na skóre.",
+    descriptionNoScore: "{ticker} nemá k {date} dosť údajov na výpočet skóre. Informačný prehľad, nie poradenstvo.",
+    summary: "K {date} spĺňa {ticker} podľa zverejnenej metodiky {met} z {rules}. Stav: {state}. Údaje sú dostupné pre {known} z {rules}.",
+    summaryNoDate: "{ticker} spĺňa podľa zverejnenej metodiky {met} z {rules}. Stav: {state}. Údaje sú dostupné pre {known} z {rules}.",
+    summaryNoScore: "{ticker} k {date} nemá dosť údajov na výpočet skóre.",
   },
 };

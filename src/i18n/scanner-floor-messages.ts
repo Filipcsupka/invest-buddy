@@ -18,18 +18,18 @@ const en = {
 };
 
 const sk: typeof en = {
-  result: "{count} z {total} tickerov, filter likvidity použitý",
-  resultOff: "{count} z {total} tickerov, filter likvidity vypnutý",
-  remove: "Zrušiť filter likvidity",
-  apply: "Použiť filter likvidity",
-  rule: "Filter: priemerná denná obchodovaná hodnota aspoň {volume} za {days} obchodných dní a trhová kapitalizácia aspoň {cap}. Tickery bez týchto údajov zostávajú v zozname.",
-  hiddenOne: "{n} ticker je pod filtrom, preto je skrytý. Tickery v portfóliu sa zobrazujú vždy.",
-  hiddenFew: "{n} tickery sú pod filtrom, preto sú skryté. Tickery v portfóliu sa zobrazujú vždy.",
-  hiddenMany: "{n} tickerov je pod filtrom, preto sú skryté. Tickery v portfóliu sa zobrazujú vždy.",
-  hiddenNone: "Žiadny ticker nie je pod filtrom.",
-  ruleOff: "Filter je vypnutý, preto sa zobrazia aj málo obchodované a malé spoločnosti. Filter vyžaduje priemernú dennú obchodovanú hodnotu aspoň {volume} a trhovú kapitalizáciu aspoň {cap}.",
+  result: "{count} z {total} akcií, filter likvidity je zapnutý",
+  resultOff: "{count} z {total} akcií, filter likvidity je vypnutý",
+  remove: "Vypnúť filter likvidity",
+  apply: "Zapnúť filter likvidity",
+  rule: "Filter likvidity: priemerný denný obrat aspoň {volume} za {days} obchodných dní a trhová kapitalizácia aspoň {cap}. Akcie bez týchto údajov zostávajú v zozname.",
+  hiddenOne: "Filter skryl {n} akciu, ktorá nespĺňa jeho podmienky. Akcie v portfóliu sa zobrazujú vždy.",
+  hiddenFew: "Filter skryl {n} akcie, ktoré nespĺňajú jeho podmienky. Akcie v portfóliu sa zobrazujú vždy.",
+  hiddenMany: "Filter skryl {n} akcií, ktoré nespĺňajú jeho podmienky. Akcie v portfóliu sa zobrazujú vždy.",
+  hiddenNone: "Filter neskryl žiadnu akciu.",
+  ruleOff: "Filter likvidity je vypnutý, preto vidíte aj akcie s nízkym obratom a akcie malých firiem. Filter vyžaduje priemerný denný obrat aspoň {volume} a trhovú kapitalizáciu aspoň {cap}.",
   noData: "bez údajov",
-  noDataNote: "Chýba údaj pre filter: málo denných cien alebo nie je uložený počet akcií.",
+  noDataNote: "Chýba údaj pre filter: krátka história cien alebo neznámy počet akcií.",
   millions: "{n} mil. USD",
 };
 

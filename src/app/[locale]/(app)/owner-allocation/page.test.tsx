@@ -30,7 +30,7 @@ describe("owner allocation page", () => {
     expect(en).toContain("Tier share of starting free cash.");
     const sk = renderToStaticMarkup(await OwnerAllocationPage(props("sk")));
     expect(sk).toContain("40,00 EUR");
-    expect(sk).toContain("Podiel stupňa na počiatočnej voľnej hotovosti.");
+    expect(sk).toContain("Podiel z počiatočnej voľnej hotovosti podľa úrovne.");
   });
   it("keeps sale proceeds and holding facts on the private owner page", async () => {
     enabled.mockReturnValue(true);
@@ -65,6 +65,6 @@ describe("owner allocation page", () => {
     expect(en).not.toMatch(/\bsell\b(?! to bring)/i);
     const sk = renderToStaticMarkup(await OwnerAllocationPage(props("sk")));
     expect(sk).toContain("Technológie: 35,0 % celkovej hodnoty vrátane hotovosti, limit 30,0 %");
-    expect(sk).toContain("Objednávku obmedzil limit na jeden sektor.");
+    expect(sk).toContain("Pokyn obmedzil limit na jeden sektor.");
   });
 });

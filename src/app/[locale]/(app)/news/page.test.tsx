@@ -48,5 +48,5 @@ it("draws the sentiment sparkline with an accessible name, or says it is empty",
   expect(html).toContain('role="img"');
   expect(html).toContain("Daily news sentiment for AAPL.US, 2 days");
   expect(html).toContain("Latest 0.74 (46 articles)");
-  expect(renderToStaticMarkup(<SentimentSparklineView locale="sk" symbol="X" points={[]} />)).toContain("nie je uložený");
+  expect(renderToStaticMarkup(<SentimentSparklineView locale="sk" symbol="X" points={[]} />)).toContain("zatiaľ nemáme sentiment správ");
 });

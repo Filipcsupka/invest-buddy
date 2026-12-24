@@ -21,7 +21,7 @@ describe("HeatmapBento", () => {
     const rows = [row("A", "Technology", null)];
     rows[0].result.ruleHits = [{ id: "a", label: "", points: 1, matched: true, detail: "" }, { id: "b", label: "", points: 1, matched: false, detail: "" }];
     const markup = renderToStaticMarkup(<HeatmapBento locale="sk" metric="rules" summary={summarizeHeatmap(aggregateSectors(rows, "rules"), rows)} />);
-    expect(markup).toContain("1 z 2 známych pravidiel splnených");
+    expect(markup).toContain("Splnené: 1 z 2 pravidiel s údajmi");
     expect(markup).toContain("0 bez údajov");
   });
   it("keeps the signed decimal average in both locales", () => {

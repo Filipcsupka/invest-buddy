@@ -22,7 +22,7 @@ it.each(["en", "sk"] as const)("lists only the entries the real %s sidebar has, 
   for (const key of ["method", "pricing"] as const) expect(html, key).toMatch(new RegExp(`${t.previewItems[key]}<span[^>]*data-chip="open"`));
   expect(html).toContain(`${t.previewItems.myPortfolio}</li>`);
   expect(html).not.toContain(`${t.previewItems.myPortfolio}<span`);
-  for (const gone of ["Watchlist", "Alerts", "CSV export", "Company pages", "Score history", "Sledované tickery", "Upozornenia", "Export do CSV"]) expect(html).not.toContain(gone);
+  for (const gone of ["Watchlist", "Alerts", "CSV export", "Company pages", "Score history", "Sledované tickery", "Zoznam sledovaných", "Upozornenia", "Export do CSV"]) expect(html).not.toContain(gone);
   expect(html).not.toContain("data-chip=\"soon\"");
   expect(html).not.toMatch(/Soon|Čoskoro/);
 });

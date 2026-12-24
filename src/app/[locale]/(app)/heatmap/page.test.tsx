@@ -20,7 +20,7 @@ afterEach(() => scores.mockReset());
 const leaves = (value: unknown): string[] => (typeof value === "string" ? [value] : Object.values(value as object).flatMap(leaves));
 
 describe("sector heat map page", () => {
-  it.each([["en", "Sector map", "Colour by"], ["sk", "Mapa sektorov", "Farba podľa"]])("renders sectors with text values in %s", async (locale, title, toggle) => {
+  it.each([["en", "Sector map", "Colour by"], ["sk", "Heatmapa", "Farba podľa"]])("renders sectors with text values in %s", async (locale, title, toggle) => {
     const rows = await scoredUniverse();
     scores.mockResolvedValue({ rows, sample: true, lastUpdated: rows[0].result.asOf, stale: false });
     const html = renderToStaticMarkup(await Heatmap(props(locale)));

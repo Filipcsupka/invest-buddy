@@ -6,11 +6,11 @@ type AuthMailInput = { to: string; url: string; locale: "en" | "sk" };
 const copy = {
   "magic-link": {
     en: { subject: "Sign in to InvestBuddy", intro: "Open this sign-in link. It expires in 15 minutes and can be used once.", action: "Continue", ignore: "If you did not request this link, ignore this email." },
-    sk: { subject: "Prihlásenie do InvestBuddy", intro: "Otvorte odkaz na prihlásenie. Platí 15 minút a dá sa použiť iba raz.", action: "Pokračovať", ignore: "Ak ste o odkaz nežiadali, tento e-mail ignorujte." },
+    sk: { subject: "Prihlásenie do InvestBuddy", intro: "Prihláste sa cez tento odkaz. Platí 15 minút a dá sa použiť iba raz.", action: "Pokračovať", ignore: "Ak ste o odkaz nepožiadali, tento e-mail ignorujte." },
   },
   "verify-email": {
     en: { subject: "Confirm your InvestBuddy email", intro: "Open this link to confirm your email address.", action: "Confirm email", ignore: "If you did not create an account, ignore this email." },
-    sk: { subject: "Potvrďte e-mail pre InvestBuddy", intro: "Otvorte tento odkaz a potvrďte svoju e-mailovú adresu.", action: "Potvrdiť e-mail", ignore: "Ak ste si účet nevytvorili, tento e-mail ignorujte." },
+    sk: { subject: "Potvrďte svoju e-mailovú adresu v InvestBuddy", intro: "Otvorením tohto odkazu potvrdíte svoju e-mailovú adresu.", action: "Potvrdiť e-mail", ignore: "Ak ste si účet nevytvorili, tento e-mail ignorujte." },
   },
 } as const;
 
@@ -30,7 +30,7 @@ export const verifyEmailMail = (input: AuthMailInput) => authLinkMail("verify-em
 
 const resetNotice = {
   en: { subject: "Your InvestBuddy password was reset", body: "The password for your InvestBuddy account was just reset with a recovery code, and every signed-in session was signed out.", warn: "If this was not you, someone has one of your recovery codes. Sign in another way if you can and generate new codes." },
-  sk: { subject: "Heslo k InvestBuddy bolo zmenené", body: "Heslo k vášmu účtu InvestBuddy bolo práve zmenené pomocou záchranného kódu a všetky prihlásenia boli odhlásené.", warn: "Ak ste to neboli vy, niekto má jeden z vašich záchranných kódov. Ak môžete, prihláste sa inak a vytvorte nové kódy." },
+  sk: { subject: "Vaše heslo do InvestBuddy bolo zmenené", body: "Heslo k vášmu účtu InvestBuddy bolo práve zmenené pomocou obnovovacieho kódu. Zároveň ste boli odhlásení na všetkých zariadeniach.", warn: "Ak ste to neboli vy, niekto má jeden z vašich obnovovacích kódov. Ak môžete, prihláste sa iným spôsobom a vytvorte si nové kódy." },
 } as const;
 
 /** Sent to the account address after a recovery-code reset, so a takeover does not go unnoticed. */

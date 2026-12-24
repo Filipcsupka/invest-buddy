@@ -41,11 +41,11 @@ describe("formatNewCandidates", () => {
 
   it("renders Slovak labels and states", () => {
     const text = formatNewCandidates({ ...base, locale: "sk" });
-    expect(text).toContain("Noví kandidáti · týždeň od 2026-10-05");
-    expect(text).toContain("Skóre pravidiel: 17 / 25 · 🔵 Sledovanie");
-    expect(text).toContain("Rast tržieb 40.0 % medziročne");
+    expect(text).toContain("Nové akcie zo skenera · týždeň od 2026-10-05");
+    expect(text).toContain("Skóre podľa pravidiel: 17 / 25 · 🔵 Sledované");
+    expect(text).toContain("Medziročný rast tržieb 40,0 %");
     expect(text).toContain('<a href="https://invest.test/sk/methodology">Metodika</a>');
-    expect(text).toContain("nie osobné odporúčanie");
+    expect(text).toContain("Nejde o osobné investičné poradenstvo");
   });
 
   it("uses neutral wording while ADVICE_OUTPUT is off and the advice label only when it is on", () => {
@@ -55,7 +55,7 @@ describe("formatNewCandidates", () => {
       expect(off).not.toMatch(/\b(buy|sell|kúpiť|nakúpiť|predať)\b/i);
     }
     expect(formatNewCandidates({ ...base, adviceOutput: true })).toContain("Buy zone");
-    expect(formatNewCandidates({ ...base, adviceOutput: true, locale: "sk" })).toContain("Zóna nákupu");
+    expect(formatNewCandidates({ ...base, adviceOutput: true, locale: "sk" })).toContain("Nákupná zóna");
   });
 
   it("keeps an unknown stored state as plain text and handles an empty list", () => {

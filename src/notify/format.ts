@@ -1,5 +1,6 @@
 /** Telegram HTML event alert: one message per ticker that moved between status bands. EN and SK. Also the idea card (AL3). */
 import type { StoredIdea } from "../db/ideas";
+import { localizeEvidenceLabel } from "../ideas/localize";
 import { stripEur } from "../ideas/public";
 import { getMessages } from "../i18n";
 import { identityText, type InstrumentIdentity } from "../db/instrument-identities";
@@ -94,20 +95,20 @@ export const ALERT_TEXT: Record<AlertLocale, Text> = {
     disclaimer: "Informational screening under the published methodology, not personal advice.",
   },
   sk: {
-    bands: { red: "Kritériá porušené", orange: "Mimo výberu", yellow: "Čakanie", blue: "Sledovanie", green: "Podmienky splnené", gray: "Nedostatok údajov" },
-    greenAdvice: "Zóna nákupu",
+    bands: { red: "Kritériá porušené", orange: "Teraz nie", yellow: "Čaká sa", blue: "Sledované", green: "Podmienky splnené", gray: "Nedostatok údajov" },
+    greenAdvice: "Nákupná zóna",
     noData: "bez údajov",
-    was: "Bolo",
+    was: "Predtým",
     now: "Teraz",
     first: "Prvé hodnotenie",
     confirmations: "Potvrdenia",
     noLongerMeets: "Už nespĺňa",
     nowMeets: "Teraz spĺňa",
-    chips: { revenue: "Rast tržieb", eps: "EPS", guidance: "Zvýšený výhľad", catalyst: "Produktový katalyzátor", volume: "Objem", insider: "Insideri (Form 4)" },
-    coverage: (known, total) => `Údaje: ${known} z ${total} bodov má overené zdroje`,
+    chips: { revenue: "Rast tržieb", eps: "EPS", guidance: "Zvýšený výhľad", catalyst: "Produktový katalyzátor", volume: "Objem", insider: "Obchody insiderov (Form 4)" },
+    coverage: (known, total) => `Overené zdroje pre ${known} z ${total} bodov`,
     open: (ticker) => `Otvoriť ${ticker}`,
     methodology: "Metodika",
-    disclaimer: "Informačný skríning podľa zverejnenej metodiky, nie osobné odporúčanie.",
+    disclaimer: "Informačný prehľad podľa zverejnenej metodiky. Nejde o osobné investičné poradenstvo.",
   },
 };
 
@@ -149,7 +150,7 @@ export function formatEventAlert(input: EventAlertInput): string {
   const text = ALERT_TEXT[locale];
   const ticker = escapeHtml(input.ticker);
   const band = bandOf(input.current.state);
-  const lines: string[] = [`${BAND_EMOJI[band]} <b>${ticker}</b> · ${escapeHtml(bandLabel(locale, band, adviceOutput))}`, ...(input.identity ? [escapeHtml(identityText(input.identity, locale)), ...(input.identity.isin ? [locale === "sk" ? "V brokeri hľadaj podľa ISIN" : "Search your broker by ISIN"] : [])] : []), ...sliderLines(band)];
+  const lines: string[] = [`${BAND_EMOJI[band]} <b>${ticker}</b> · ${escapeHtml(bandLabel(locale, band, adviceOutput))}`, ...(input.identity ? [escapeHtml(identityText(input.identity, locale)), ...(input.identity.isin ? [locale === "sk" ? "U brokera vyhľadávajte podľa ISIN" : "Search your broker by ISIN"] : [])] : []), ...sliderLines(band)];
 
   const points = pointsText(input.current);
   const nowText = points === null ? `${BAND_EMOJI[band]} (${escapeHtml(text.noData)})` : `${BAND_EMOJI[band]} (${points} / ${MAX_POINTS})`;
@@ -218,12 +219,12 @@ const CARD_TEXT: Record<AlertLocale, CardText> = {
     planPublic: { trigger: "Trigger", invalidation: "Invalidation", cost: "Opportunity cost" },
   },
   sk: {
-    scoreRelative: (p, m, pct, cov) => `Skóre ${p} z ${m} doložených (${pct} %), pokrytie údajov ${cov} %`,
-    scorePlain: (p) => `Skóre ${p} bodov`,
-    whatHappened: "Čo sa stalo", whyItMatters: "Prečo na tom záleží", setup: "Nastavenie", company: "Firma", entry: "Vstup", catalyst: "Katalyzátor", numbers: "Čísla", plan: "Plán", evidence: "Dôkazy",
+    scoreRelative: (p, m, pct, cov) => `Skóre ${p} z ${m} hodnotených bodov (${pct} %), dostupnosť údajov ${cov} %`,
+    scorePlain: (p) => `Počet bodov: ${p}`,
+    whatHappened: "Čo sa stalo", whyItMatters: "Prečo je to dôležité", setup: "Hodnotenie podmienok", company: "Firma", entry: "Vstup", catalyst: "Katalyzátor", numbers: "Čísla", plan: "Plán", evidence: "Podklady",
     ratings: { "Very strong": "Veľmi silné", Strong: "Silné", Good: "Dobré", Neutral: "Neutrálne", Weak: "Slabé" },
-    planOwner: { start: "Kedy začať", add: "Kedy prikúpiť", stop: "Kedy skončiť", cost: "Náklady príležitosti" },
-    planPublic: { trigger: "Spúšťač", invalidation: "Čo nápad zruší", cost: "Náklady príležitosti" },
+    planOwner: { start: "Kedy začať", add: "Kedy navýšiť pozíciu", stop: "Kedy skončiť", cost: "Náklady obetovanej príležitosti" },
+    planPublic: { trigger: "Podmienka zmeny", invalidation: "Kedy nápad prestane platiť", cost: "Náklady obetovanej príležitosti" },
   },
 };
 
@@ -232,7 +233,7 @@ type CardBody = Pick<StoredIdea, "whatHappened" | "whyItMatters" | "numbers" | "
 /** Slovak fields from the stored translation when present, else the English text. */
 function localizedBody(idea: StoredIdea, locale: AlertLocale): CardBody {
   const sk = locale === "sk" ? idea.translations?.sk : undefined;
-  return sk ? { whatHappened: sk.whatHappened, whyItMatters: sk.whyItMatters, numbers: sk.numbers, plan: sk.plan, evidence: sk.evidence } : idea;
+  return sk ? { whatHappened: sk.whatHappened, whyItMatters: sk.whyItMatters, numbers: sk.numbers, plan: sk.plan, evidence: sk.evidence.map((item) => ({ ...item, label: localizeEvidenceLabel("sk", item.label) })) } : idea;
 }
 
 const ACTION_CODE = /\b(?:START_POSITION|HIGH_CONVICTION_ADD|ADD|REDUCE|THESIS_BROKEN)\b/;
@@ -261,7 +262,7 @@ export function formatIdeaCard(input: IdeaCardInput): string {
   // The card always uses the neutral band label; the action word is separate and owner-only.
   const label = (b: Band) => escapeHtml(bandLabel(locale, b, false));
   const head = [`${BAND_EMOJI[band]} <b>${ticker}</b> · ${label(band)}`];
-  if (input.identity) head.push(escapeHtml(identityText(input.identity, locale)), ...(input.identity.isin ? [locale === "sk" ? "V brokeri hľadaj podľa ISIN" : "Search your broker by ISIN"] : []));
+  if (input.identity) head.push(escapeHtml(identityText(input.identity, locale)), ...(input.identity.isin ? [locale === "sk" ? "U brokera vyhľadávajte podľa ISIN" : "Search your broker by ISIN"] : []));
   if (owner) {
     const action = getMessages(locale).ideas.actions[input.idea.action];
     const eur = input.idea.amountMaxEur > 0 ? ` · EUR ${input.idea.amountMinEur}-${input.idea.amountMaxEur}` : "";

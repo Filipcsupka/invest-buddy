@@ -32,11 +32,11 @@ export function buildDigest(to: string, asOf: string, alerts: AlertChange[], loc
   const sorted = [...alerts].sort((a, b) => a.ticker.localeCompare(b.ticker)).map((alert) => ({ ...alert, previousState: alert.previousState === null ? null : stateLabel(locale, alert.previousState), currentState: stateLabel(locale, alert.currentState) }));
   if (locale === "sk") return {
     to,
-    subject: `Denný prehľad pravidiel ${asOf}`,
+    subject: `Denný prehľad hodnotení k ${asOf}`,
     text: [
-      `Zmeny stavov pravidiel k ${asOf}:`,
-      sorted.length ? sorted.map((alert) => `${alert.previousState === null ? `${alert.ticker}: nové hodnotenie ${alert.currentState} (${alert.currentScore} bodov).` : `${alert.ticker}: ${alert.previousState} → ${alert.currentState} (${alert.previousScore} → ${alert.currentScore} bodov).`}${identities[alert.ticker] ? `\n${identityText(identities[alert.ticker], locale)}${identities[alert.ticker].isin ? "\nV brokeri hľadaj podľa ISIN" : ""}` : ""}`).join("\n") : "Dnes sa stav pravidiel nezmenil.",
-      "Tento prehľad je len informačný skríning podľa zverejnenej metodiky. Nie je to osobné investičné odporúčanie. Úplný záznam upozornení a metodiku nájdete v aplikácii.",
+      `Zmeny stavov hodnotených akcií k ${asOf}:`,
+      sorted.length ? sorted.map((alert) => `${alert.previousState === null ? `${alert.ticker}: prvé hodnotenie „${alert.currentState}“ (počet bodov: ${alert.currentScore}).` : `${alert.ticker}: ${alert.previousState} → ${alert.currentState} (počet bodov: ${alert.previousScore} → ${alert.currentScore}).`}${identities[alert.ticker] ? `\n${identityText(identities[alert.ticker], locale)}${identities[alert.ticker].isin ? "\nU brokera vyhľadávajte podľa ISIN" : ""}` : ""}`).join("\n") : "Dnes sa nezmenil stav žiadnej akcie.",
+      "Toto je len informačný prehľad podľa zverejnenej metodiky. Nejde o osobné investičné poradenstvo. Úplný záznam upozornení a metodiku nájdete v aplikácii.",
     ].join("\n\n"),
   };
   return {

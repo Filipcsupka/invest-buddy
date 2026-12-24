@@ -109,7 +109,7 @@ describe("honest source notes (ST7)", () => {
     expect(en("rotation")).toEqual({ replacesSources: true, notes: [expect.objectContaining({ text: "Computed from price data", href: "/en/methodology#source-labels" })] });
     expect(en("macro-data").notes[0].text).toBe("Computed from macro data (FRED)");
     expect(ruleSourceNotes("sk", r, "rotation", false).notes[0]).toMatchObject({ text: "Vypočítané z cenových údajov", href: "/sk/methodology#source-labels" });
-    expect(ruleSourceNotes("sk", r, "macro-data", false).notes[0].text).toBe("Vypočítané z makro údajov (FRED)");
+    expect(ruleSourceNotes("sk", r, "macro-data", false).notes[0].text).toBe("Vypočítané z makroekonomických údajov (FRED)");
   });
   it("insider rule with no purchase names the Form 4 check, the 90-day range and the ticker link, EN and SK", async () => {
     const b = await base();
@@ -123,7 +123,7 @@ describe("honest source notes (ST7)", () => {
     expect(html).toContain('href="/en/insiders?ticker=NVDA"');
     expect(html).not.toContain("No source yet");
     const sk = ruleSourceNotes("sk", r, "accumulation", false);
-    expect(sk.notes[0].text).toContain("žiadne nákupy na voľnom trhu za posledných 90 dní");
+    expect(sk.notes[0].text).toContain("za posledných 90 dní žiadne nákupy na voľnom trhu");
     expect(sk.notes[0].href).toBe("/sk/insiders?ticker=NVDA");
   });
   it("insider rule with a stored purchase keeps the Form 4 source and adds no 'none' note", async () => {
@@ -136,15 +136,15 @@ describe("honest source notes (ST7)", () => {
     expect(await note("productCatalyst", "catalyst", "verified_single", "en")).toEqual(["One reading (model) checked against the quote"]);
     expect(await note("epsBeat", "earnings", "agree", "en")).toEqual(["Two independent sources agree"]);
     expect(await note("revenueAccelerating", "revenue-acceleration", "xbrl_override", "en")).toEqual(["Computed from SEC data"]);
-    expect(await note("productCatalyst", "catalyst", "verified_single", "sk")).toEqual(["Jedno čítanie (model) overené voči citátu"]);
-    expect(await note("epsBeat", "earnings", "agree", "sk")).toEqual(["Dva nezávislé zdroje sa zhodujú"]);
+    expect(await note("productCatalyst", "catalyst", "verified_single", "sk")).toEqual(["Zistené jedným modelom AI, citát overený v hlásení"]);
+    expect(await note("epsBeat", "earnings", "agree", "sk")).toEqual(["Zhodujú sa dva nezávislé zdroje"]);
   });
   it("unknown rows avoid a guaranteed refill, EN and SK", async () => {
     const r = await base();
     const en = ruleSourceNotes("en", r, "catalyst", true);
     expect(en.replacesSources).toBe(true);
     expect(en.notes[0].text).toContain("coverage is not guaranteed");
-    expect(ruleSourceNotes("sk", r, "catalyst", true).notes[0].text).toContain("pokrytie nie je zaručené");
+    expect(ruleSourceNotes("sk", r, "catalyst", true).notes[0].text).toContain("ich dostupnosť však nezaručujeme");
     expect(ruleSourceNotes("en", r, "dip", true).notes[0].text).toContain("price and macro update");
   });
   it("agreement labels no longer say 'one source'", async () => {
@@ -174,7 +174,7 @@ describe("public score view model", () => {
     const { instrument, result } = (await scoredUniverse())[0];
     const item = toRow("sk", { instrument, result: { ...result, state: "Watch", ruleHits: result.ruleHits.map((hit) => ({ ...hit, matched: hit.id !== "catalyst" && hit.id !== "earnings", unknown: hit.id === "catalyst" || hit.id === "earnings" })) } });
     expect(item.pointsKnown).toBe(8);
-    expect(item.statusAria).toContain("Pokrytie dôkazmi");
+    expect(item.statusAria).toContain("Dostupnosť údajov");
     expect(item.bonusLabel).toContain("Katalyzátor");
   });
 });
@@ -194,8 +194,8 @@ describe("partial OR evidence", () => {
     expect(r.ruleHits.find((hit) => hit.id === "accumulation")).toMatchObject({ matched: false, unknown: true, points: 1 });
     const en = ruleSourceNotes("en", r, "accumulation", true);
     expect(en.notes[0].text).toBe("Partial evidence: volume condition not met (up/down ratio 0.65, required 1.25); insider buying unknown.");
-    expect(ruleSourceNotes("sk", r, "accumulation", true).notes[0].text).toContain("0,65, požadovaný 1,25");
-    expect(ruleSourceNotes("sk", r, "accumulation", true).notes[0].text).toContain("podmienka nákupov insiderov neznáma");
+    expect(ruleSourceNotes("sk", r, "accumulation", true).notes[0].text).toContain("je 0,65, potrebný je 1,25");
+    expect(ruleSourceNotes("sk", r, "accumulation", true).notes[0].text).toContain("podmienka nákupov insiderov je neznáma");
     expect(renderToStaticMarkup(<SourceNotes notes={en.notes} />)).toContain("insider buying unknown");
     const known = await partial(false, true, null);
     expect(r.evidencedMax).toBe(known.evidencedMax! - 1);
@@ -206,7 +206,7 @@ describe("partial OR evidence", () => {
     const r = await partial(false, false, null);
     expect(r.ruleHits.find((hit) => hit.id === "earnings")).toMatchObject({ matched: false, unknown: true, points: 3 });
     expect(ruleSourceNotes("en", r, "earnings", true).notes[0].text).toBe("Partial evidence: EPS beat not met; guidance raised unknown.");
-    expect(ruleSourceNotes("sk", r, "earnings", true).notes[0].text).toContain("podmienka prekonania odhadu EPS nesplnená; podmienka zvýšenia výhľadu neznáma");
+    expect(ruleSourceNotes("sk", r, "earnings", true).notes[0].text).toContain("podmienka EPS nad odhadom je nesplnená; podmienka zvýšeného výhľadu je neznáma");
     const known = await partial(false, false, false);
     expect(r.evidencedMax).toBe(known.evidencedMax! - 3);
     expect(r.total).toBe(known.total);

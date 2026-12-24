@@ -13,7 +13,7 @@ export interface InstrumentIdentity {
 }
 
 export function identityText(identity: InstrumentIdentity, locale: "en" | "sk"): string {
-  return [identity.ticker, identity.name, identity.exchange, identity.currency, identity.isin ? `ISIN ${identity.isin}` : locale === "sk" ? "ISIN nedostupný" : "ISIN unavailable", identity.brokerSymbol ? `IBKR: ${identity.brokerSymbol}` : null].filter(Boolean).join(" · ");
+  return [identity.ticker, identity.name, identity.exchange, identity.currency, identity.isin ? `ISIN ${identity.isin}` : locale === "sk" ? "ISIN nie je k dispozícii" : "ISIN unavailable", identity.brokerSymbol ? `IBKR: ${identity.brokerSymbol}` : null].filter(Boolean).join(" · ");
 }
 
 export function unavailableIdentity(ticker: string, name: string): InstrumentIdentity {

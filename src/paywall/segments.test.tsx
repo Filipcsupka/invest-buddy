@@ -60,7 +60,7 @@ it("replaces a locked segment with a lock card for a free viewer, without the ch
   expect(out).toContain('data-tier-lock="scanner-streak"');
   expect(out).toContain("12 signals");
   expect(out).toContain("The status, score and rules stay open to everyone.");
-  expect(renderToStaticMarkup(<PaywallSegment id="scanner-streak" viewer={free} locale="sk"><p>x</p></PaywallSegment>)).toContain("V platenej úrovni");
+  expect(renderToStaticMarkup(<PaywallSegment id="scanner-streak" viewer={free} locale="sk"><p>x</p></PaywallSegment>)).toContain("V platenom pláne");
 });
 
 it("keeps the children of a depth-limited segment and adds a note for a free viewer", () => {

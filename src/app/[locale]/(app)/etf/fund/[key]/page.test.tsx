@@ -19,7 +19,7 @@ it.each(["en", "sk"])("shows catalog facts, source and linked pick in %s", async
   expect(html).toContain(locale === "en" ? "SAMPLE DATA" : "UKÁŽKOVÉ ÚDAJE");
   expect(html).toContain("DE0000000001");
   expect(html).toContain(`href="/${locale}/etf/VWRA"`);
-  expect(html).toContain(locale === "en" ? "Issuer page" : "Stránka správcu");
+  expect(html).toContain(locale === "en" ? "Issuer page" : "Stránka emitenta");
 });
 
 it.each(["en", "sk"])("hides vendor-host URLs on a fund page (%s)", async (locale) => {
@@ -30,7 +30,7 @@ it.each(["en", "sk"])("hides vendor-host URLs on a fund page (%s)", async (local
   try {
     const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ locale, key: fund.listingKey }) }));
     expect(html).not.toContain("eodhd.com");
-    expect(html).toContain(locale === "en" ? "Stored provider data" : "Uložené údaje dodávateľa");
+    expect(html).toContain(locale === "en" ? "Stored provider data" : "Údaje poskytovateľa");
   } finally { fund.sourceUrl = previous; }
 });
 
@@ -63,7 +63,7 @@ it.each(["en", "sk"])("shows the scored rules and methodology in %s", async (loc
   expect(html).toContain(locale === "en" ? "How the rating was calculated" : "Výpočet hodnotenia");
   expect(html).toContain(locale === "en" ? "Total expense ratio" : "Celkové náklady");
   expect(html).toContain(`href="/${locale}/methodology"`);
-  expect(html).toContain(locale === "en" ? "UCITS hint (unconfirmed)" : "Náznak UCITS (nepotvrdený)");
+  expect(html).toContain(locale === "en" ? "UCITS hint (unconfirmed)" : "UCITS (neoverený údaj)");
 });
 
 it.each(["en", "sk"])("keeps weekly pick data out of nonowner HTML and the route payload in %s", async (locale) => {

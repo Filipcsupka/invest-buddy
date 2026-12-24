@@ -12,7 +12,7 @@ it.each([["en", "Too many requests", "Back to home"], ["sk", "Príliš veľa po�
   expect(body).toContain("req-12345678");
 });
 
-it.each([["en", "Back shortly"], ["sk", "Čoskoro späť"]] as const)("503 page (%s)", async (locale, title) => {
+it.each([["en", "Back shortly"], ["sk", "Čoskoro sa vrátime"]] as const)("503 page (%s)", async (locale, title) => {
   const response = statusPage("maintenance", 503, locale, "req-12345678");
   expect(response.status).toBe(503);
   expect(await response.text()).toContain(title);

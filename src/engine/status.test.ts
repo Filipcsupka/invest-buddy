@@ -46,7 +46,7 @@ describe("statusView", () => {
     expect(get("en", off.labelKey)).toBe("Conditions met");
     expect(get("sk", off.labelKey)).toBe("Podmienky splnené");
     expect(get("en", on.labelKey)).toBe("Buy zone");
-    expect(get("sk", on.labelKey)).toBe("Zóna nákupu");
+    expect(get("sk", on.labelKey)).toBe("Nákupná zóna");
     expect(on.headlineKey).toBe("status.headlineAdvice.setup");
     expect(get("en", off.headlineKey)).not.toMatch(/buy/i);
   });
@@ -73,7 +73,7 @@ describe("statusView", () => {
     const en = stateOrder.map((state) => get("en", statusView({ state, points: 1, ruleHits: [], adviceOutput: false }).labelKey));
     const sk = stateOrder.map((state) => get("sk", statusView({ state, points: 1, ruleHits: [], adviceOutput: false }).labelKey));
     expect(en).toEqual(["Conditions met", "Watching", "Waiting", "Not now", "Criteria broken", "Not enough data"]);
-    expect(sk).toEqual(["Podmienky splnené", "Sledovanie", "Čakanie", "Mimo výberu", "Kritériá porušené", "Nedostatok údajov"]);
+    expect(sk).toEqual(["Podmienky splnené", "Sledované", "Čaká sa", "Teraz nie", "Kritériá porušené", "Nedostatok údajov"]);
   });
 
   describe("coverage", () => {

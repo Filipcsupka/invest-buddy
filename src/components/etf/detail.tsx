@@ -151,7 +151,7 @@ export function FundOverview({ locale, fund, view }: { locale: Locale; fund: Cat
   const ter = view.terPct;
   return <div className={s.stack}>
     <RecordCard id="fund-price" title={m.price} meta={stamp(locale, view.dates.bars)}>
-      {d.bars.length >= 2 ? <><Chart bars={d.bars} locale={locale} count={260} dipZone={false} labels={{ name: fund.name, aria: locale === "sk" ? `${fund.name}: história ceny` : `${fund.name}: price history`, close: m.price, ma50: m.ma50, ma200: m.ma200, dip: "", last: "{value}" }} /><PriceStrips locale={locale} view={view} /><p className={f.note}>{m.chartNote}</p></> : <p>{m.insufficient}</p>}
+      {d.bars.length >= 2 ? <><Chart bars={d.bars} locale={locale} count={260} dipZone={false} labels={{ name: fund.name, aria: locale === "sk" ? `${fund.name}: vývoj ceny` : `${fund.name}: price history`, close: m.price, ma50: m.ma50, ma200: m.ma200, dip: "", last: "{value}" }} /><PriceStrips locale={locale} view={view} /><p className={f.note}>{m.chartNote}</p></> : <p>{m.insufficient}</p>}
     </RecordCard>
     <RecordCard id="fund-cost" title={m.cost} meta={stamp(locale, view.dates.stats ?? view.dates.catalog)}><dl className={f.facts}>
       <div><dt>{m.ter}</dt><dd>{moneyPct(locale, ter)}</dd></div><div><dt>{m.categoryMedian}</dt><dd>{moneyPct(locale, view.categoryMedianTer)}</dd></div><div><dt>{m.category}</dt><dd>{valueOr(locale, view.category)}</dd></div>

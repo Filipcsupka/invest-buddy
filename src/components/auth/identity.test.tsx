@@ -20,7 +20,7 @@ it("reserves the space with a skeleton and a live region while the state loads",
   expect(html).not.toContain("Sign out");
 });
 
-it.each([["en", "Not signed in", "Sign in", "Create free account"], ["sk", "Neprihlásený", "Prihlásiť sa", "Vytvoriť účet zdarma"]] as const)("shows %s visitors the state and both buttons when AUTH is on", (locale, state, signIn, create) => {
+it.each([["en", "Not signed in", "Sign in", "Create free account"], ["sk", "Neprihlásený", "Prihlásiť sa", "Vytvoriť bezplatný účet"]] as const)("shows %s visitors the state and both buttons when AUTH is on", (locale, state, signIn, create) => {
   ready({ kind: "anon", markets: false });
   const html = renderToStaticMarkup(<IdentityPanel locale={locale} auth />);
   expect(text(html)).toContain(state);
@@ -57,7 +57,7 @@ it("shows a customer's email, plan with trial days, Account and Sign out", () =>
   expect(html).toContain('href="/en/account"');
   expect(html).toContain('action="/api/auth/account/sign-out"');
   ready({ kind: "customer", email: "ana@example.com", plan: "trial", trialDaysLeft: 3, markets: false });
-  expect(text(renderToStaticMarkup(<IdentityPanel locale="sk" auth />))).toContain("Skúška · zostáva 3 dni");
+  expect(text(renderToStaticMarkup(<IdentityPanel locale="sk" auth />))).toContain("Na skúšku · zostávajú 3 dni");
   for (const plan of ["free", "plus"] as const) {
     ready({ kind: "customer", email: "ana@example.com", plan, markets: false });
     expect(text(renderToStaticMarkup(<IdentityPanel locale="en" auth />))).toContain(plan === "free" ? "Free" : "Plus");

@@ -24,7 +24,7 @@ const rowCount = (html: string) => [...html.matchAll(/<tbody>(.*?)<\/tbody>/g)]
 describe("scanner floor page", () => {
   it.each([
     ["en", /(\d+) of (\d+) tickers, floor applied/, "Remove the floor", "no data", /\d+ tickers? (is|are) below the floor/],
-    ["sk", /(\d+) z (\d+) tickerov, filter likvidity použitý/, "Zrušiť filter likvidity", "bez údajov", /\d+ tickerov? (je|sú) pod filtrom/],
+    ["sk", /(\d+) z (\d+) akcií, filter likvidity je zapnutý/, "Vypnúť filter likvidity", "bez údajov", /Filter skryl \d+ akci(?:u|e|í), ktor(?:á|é) nespĺňa(?:jú)? jeho podmienky/],
   ])("hides tickers below the market cap floor by default and links to remove it, %s", async (locale, line, remove, noData, hidden) => {
     shares.mockImplementation(async (tickers: string[]) => Object.fromEntries(tickers.map((t) => [t, 1_000])));
     const html = await render(locale);

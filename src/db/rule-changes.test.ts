@@ -69,7 +69,7 @@ describe("ruleHistory", () => {
     const { db, calls } = fake([days]);
     const page = await ruleHistory(db, "AMD", { limit: 2, locale: "sk" });
     expect(calls[0].params).toEqual(["AMD", null, 3]);
-    expect(page.rows).toEqual([{ asOf: "2026-10-14", ruleId: "uptrend", label: "Rastový trend trvá", from: "pass", to: "fail" }]);
+    expect(page.rows).toEqual([{ asOf: "2026-10-14", ruleId: "uptrend", label: "Rastúci trend trvá", from: "pass", to: "fail" }]);
     expect(page.nextCursor).toBe("2026-10-13");
   });
 

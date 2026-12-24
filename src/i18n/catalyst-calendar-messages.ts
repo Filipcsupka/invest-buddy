@@ -17,15 +17,15 @@ const en = {
 
 const sk: typeof en = {
   title: "Nadchádzajúce termíny",
-  note: "Iba plánované termíny. Skóre sa kvôli nim nemení.",
+  note: "Iba plánované termíny. Na skóre nemajú vplyv.",
   earnings: "Zverejnenie výsledkov",
   timeOfDay: { "pre-market": "pred otvorením trhu", "post-market": "po zatvorení trhu" },
   today: "dnes",
   tomorrow: "zajtra",
   inDays: "o {n} dní",
   inDaysFew: "o {n} dni",
-  macroSource: "Termíny správ: harmonogramy amerického Úradu pre štatistiku práce (BLS) a Federálneho rezervného systému.",
-  earningsSource: "Termín výsledkov: kalendár výsledkov Alpha Vantage.",
+  macroSource: "Termíny zverejnenia ekonomických údajov: kalendáre amerického Úradu pre štatistiku práce (BLS) a Fedu.",
+  earningsSource: "Termín výsledkov: kalendár Alpha Vantage.",
 };
 
 export function getCatalystCalendarMessages(locale: Locale): typeof en {

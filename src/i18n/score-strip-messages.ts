@@ -8,9 +8,9 @@ const en = {
   ariaItem: "{ticker}, {state}, {score}",
 };
 const sk = {
-  title: "Prehľad najvyšších skóre",
-  note: "{n} najvyššie hodnotených z {total} spoločností v poslednom skene so stavom pravidiel. Skóre je podiel splnených bodov pravidiel, nie predpoveď.",
-  all: "Všetky spoločnosti sú v tabuľke nižšie",
+  title: "Akcie s najvyšším skóre",
+  note: "Akcie s najvyšším skóre z posledného hodnotenia ({n} z {total}) a ich stav podľa pravidiel. Skóre je podiel získaných bodov, nie predpoveď.",
+  all: "Všetky firmy sú v tabuľke nižšie",
   ariaItem: "{ticker}, {state}, {score}",
 };
 export function getScoreStripMessages(locale: Locale) {

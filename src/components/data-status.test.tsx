@@ -16,7 +16,7 @@ describe("data freshness", () => {
       const empty = renderToStaticMarkup(<DataStatus locale={locale} lastUpdated={null} stale={false} />);
       expect(empty).toContain(locale === "en" ? "No data yet" : "Zatiaľ tu nie sú údaje");
       const staleHtml = renderToStaticMarkup(<DataStatus locale={locale} lastUpdated="2026-10-01" stale />);
-      expect(staleHtml).toContain(locale === "en" ? "Stale since" : "Zastarané od");
+      expect(staleHtml).toContain(locale === "en" ? "Stale since" : "Neaktuálne od");
       expect(staleHtml).toContain("2026");
     }
   });

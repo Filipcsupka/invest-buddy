@@ -61,9 +61,9 @@ describe("scanner floor", () => {
     expect(Object.keys(sk).sort()).toEqual(Object.keys(en).sort());
     const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((x) => x[1]).sort().join();
     for (const key of Object.keys(en) as (keyof typeof en)[]) expect(ph(sk[key]), key).toBe(ph(en[key]));
-    expect(hiddenText("sk", 1)).toContain("1 ticker je");
-    expect(hiddenText("sk", 3)).toContain("3 tickery sú");
-    expect(hiddenText("sk", 5)).toContain("5 tickerov je");
+    expect(hiddenText("sk", 1)).toContain("1 akciu, ktorá nespĺňa");
+    expect(hiddenText("sk", 3)).toContain("3 akcie, ktoré nespĺňajú");
+    expect(hiddenText("sk", 5)).toContain("5 akcií, ktoré nespĺňajú");
     expect(hiddenText("en", 1)).toContain("1 ticker is");
     expect(hiddenText("en", 2)).toContain("2 tickers are");
     const banned = /\bbuy\b|\bsell\b|recommend|hot stocks?|opportunit|\bbest\b|top picks?|\bkúp\w*|\bpredaj\w*|\bpredať|odporúč(?!anie)\w*|príležitos\w*|najlepš\w*|horúc\w*/i;

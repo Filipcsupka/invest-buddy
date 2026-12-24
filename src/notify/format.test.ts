@@ -11,7 +11,7 @@ describe("formatEventAlert", () => {
     const identity = { ticker: "SAN.PA", eodhdCode: "SAN", name: "Sanofi SA", country: "France", exchange: "Euronext Paris", currency: "EUR", isin: "FR0000120578" };
     const text = formatEventAlert({ ...base, ticker: "SAN.PA", identity });
     expect(text).toContain("SAN.PA · Sanofi SA · Euronext Paris · EUR · ISIN FR0000120578");
-    expect(text).toContain("V brokeri hľadaj podľa ISIN");
+    expect(text).toContain("U brokera vyhľadávajte podľa ISIN");
     expect(text).not.toContain("IBKR:");
   });
   it("renders the full Slovak alert", () => {
@@ -20,11 +20,11 @@ describe("formatEventAlert", () => {
       "🟢 <b>NVDA</b> · Podmienky splnené",
       "🔴🟠🟡🔵🟢",
       "▫️▫️▫️▫️⬆️",
-      "Bolo: 🔵 Sledovanie (16) → Teraz: 🟢 (18 / 25)",
-      "Potvrdenia: ✓ Rast tržieb ✓ EPS ✓ Insideri (Form 4)",
-      "Údaje: 23 z 25 bodov má overené zdroje",
+      "Predtým: 🔵 Sledované (16) → Teraz: 🟢 (18 / 25)",
+      "Potvrdenia: ✓ Rast tržieb ✓ EPS ✓ Obchody insiderov (Form 4)",
+      "Overené zdroje pre 23 z 25 bodov",
       '<a href="https://invest.test/sk/company/NVDA">Otvoriť NVDA</a> · <a href="https://invest.test/sk/methodology">Metodika</a>',
-      "Informačný skríning podľa zverejnenej metodiky, nie osobné odporúčanie.",
+      "Informačný prehľad podľa zverejnenej metodiky. Nejde o osobné investičné poradenstvo.",
     ]);
   });
 
@@ -49,7 +49,7 @@ describe("formatEventAlert", () => {
     expect(formatEventAlert({ ...base, locale: "en", adviceOutput: false })).toContain("Conditions met");
     expect(formatEventAlert({ ...base, locale: "en", adviceOutput: true })).toContain("· Buy zone");
     expect(formatEventAlert({ ...base, adviceOutput: false })).not.toMatch(/nákup/i);
-    expect(formatEventAlert({ ...base, adviceOutput: true })).toContain("· Zóna nákupu");
+    expect(formatEventAlert({ ...base, adviceOutput: true })).toContain("· Nákupná zóna");
     // Other bands never change with the flag.
     const waiting = { ...base, previous: null, current: { state: "Wait", points: 13 } } as EventAlertInput;
     expect(formatEventAlert({ ...waiting, adviceOutput: true })).toBe(formatEventAlert({ ...waiting, adviceOutput: false }));
@@ -64,8 +64,8 @@ describe("formatEventAlert", () => {
       expect(text).not.toContain("/ 25");
     }
     const from = formatEventAlert({ ...base, previous: { state: "Insufficient/invalid data", points: 0 } });
-    expect(from).toContain("Bolo: ⚪ Nedostatok údajov (bez údajov)");
-    expect(formatEventAlert({ ...base, previous: { state: "Watch", points: null } })).toContain("🔵 Sledovanie (bez údajov)");
+    expect(from).toContain("Predtým: ⚪ Nedostatok údajov (bez údajov)");
+    expect(formatEventAlert({ ...base, previous: { state: "Watch", points: null } })).toContain("🔵 Sledované (bez údajov)");
   });
 
   it("labels a first rating and leaves out unknown optional lines", () => {
@@ -123,8 +123,8 @@ describe("rule change lines", () => {
   });
 
   it("renders the Slovak lines and escapes the label", () => {
-    const text = formatEventAlert({ ...base, ruleChanges: [{ label: "Rastový trend <trvá>", from: "pass", to: "fail" }, { label: "Katalyzátor", from: "fail", to: "pass" }] });
-    expect(text).toContain("Už nespĺňa: Rastový trend &lt;trvá&gt;");
+    const text = formatEventAlert({ ...base, ruleChanges: [{ label: "Rastúci trend <trvá>", from: "pass", to: "fail" }, { label: "Katalyzátor", from: "fail", to: "pass" }] });
+    expect(text).toContain("Už nespĺňa: Rastúci trend &lt;trvá&gt;");
     expect(text).toContain("Teraz spĺňa: Katalyzátor");
   });
 

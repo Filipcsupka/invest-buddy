@@ -26,7 +26,7 @@ it("keeps vendor columns and tab links off the public pages", async () => {
 
 it.each([
   ["en", "3 rated · 34 with data · 38 listed", "Rating"],
-  ["sk", "3 hodnotených · 34 s údajmi · 38 v zozname", "Hodnotenie"],
+  ["sk", "Hodnotené: 3 · s údajmi: 34 · v zozname: 38", "Hodnotenie"],
 ])("shows the default rating order and catalog counts in %s", async (locale, summary, label) => {
   process.env.DATA_MODE = "fixture";
   owner.mockReturnValue(false);
@@ -50,7 +50,7 @@ it("adds stored fund statistics columns and the tab links for vendor viewers", a
   expect(listStats).not.toHaveBeenCalled();
   const fund = renderToStaticMarkup(await FundPage({ params: Promise.resolve({ locale: "sk", key: "DE0000000001" }) }));
   expect(fund).toContain('href="/sk/etf/fund/DE0000000001/holdings"');
-  expect(fund).toContain("Uložené údaje o fonde pre predplatiteľov");
+  expect(fund).toContain("Údaje o fonde pre predplatiteľov");
 });
 
 it.each(["owner", "plus", "trial", "free", "anonymous"])("shows ETF score to %s viewer according to vendor permission", async (viewer) => {

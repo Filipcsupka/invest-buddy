@@ -6,7 +6,7 @@ Inputs that bind this spec:
 
 - Lane decisions 1 to 6 (2026-10-11). The engine, the 25 points and the thresholds do not change. Only the display changes.
 - ADR-001: informational screening, the same output for every visitor, rule-state labels, a disclaimer next to each status and alert, no urgency, no targets.
-- `docs/wording-gate.md`: with `ADVICE_OUTPUT` off nothing names a trade. The green label is "Conditions met" / "Podmienky splnené". "Buy zone" / "Zóna nákupu" exists only behind the flag.
+- `docs/wording-gate.md`: with `ADVICE_OUTPUT` off nothing names a trade. The green label is "Conditions met" / "Podmienky splnené". "Buy zone" / "Nákupná zóna" exists only behind the flag.
 - Owner priority: the status is clear and trustworthy at a glance. A rule without data shows "No data", never 0 points.
 
 ## 1. What we borrow from other sites, and why
@@ -34,13 +34,13 @@ Band comes from the engine state only (`ScoreResult.state`, mapped by ST1). Cove
 | Key | Step | Position (ST1) | Points | Hue | Icon (shape) | Telegram | EN label | SK label |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `broken` | 1 of 5 | 0 | any, a rejection rule applies | red | octagon with a slash | 🔴 | Criteria broken | Kritériá porušené |
-| `ignore` | 2 of 5 | 1 | 0 to 11 | orange | circle with a minus | 🟠 | Not now | Mimo výberu |
-| `wait` | 3 of 5 | 2 | 12 to 14 | yellow (amber) | hourglass | 🟡 | Waiting | Čakanie |
-| `watch` | 4 of 5 | 3 | 15 to 17 | blue | eye | 🔵 | Watching | Sledovanie |
+| `ignore` | 2 of 5 | 1 | 0 to 11 | orange | circle with a minus | 🟠 | Not now | Teraz nie |
+| `wait` | 3 of 5 | 2 | 12 to 14 | yellow (amber) | hourglass | 🟡 | Waiting | Čaká sa |
+| `watch` | 4 of 5 | 3 | 15 to 17 | blue | eye | 🔵 | Watching | Sledované |
 | `setup` | 5 of 5 | 4 | 18 to 25 | green | circle with a check | 🟢 | Conditions met | Podmienky splnené |
 | `insufficient` | off the scale | none | not computed | gray | dashed circle with a question mark | ⚪ | Not enough data | Nedostatok údajov |
 
-With `ADVICE_OUTPUT` on, only the `setup` label changes, to "Buy zone" / "Zóna nákupu". Every other string stays as above.
+With `ADVICE_OUTPUT` on, only the `setup` label changes, to "Buy zone" / "Nákupná zóna". Every other string stays as above.
 
 `insufficient` is not a sixth step. The engine returns it when it cannot score at all (invalid inputs, fewer than 200 price bars). The slider is then drawn empty and gray, with no marker.
 
@@ -332,12 +332,12 @@ Placeholders: `{label}` band label, `{step}` 1 to 5, `{points}` total, `{known}`
 | Key | EN | SK |
 | --- | --- | --- |
 | status.labels.broken | Criteria broken | Kritériá porušené |
-| status.labels.ignore | Not now | Mimo výberu |
-| status.labels.wait | Waiting | Čakanie |
-| status.labels.watch | Watching | Sledovanie |
+| status.labels.ignore | Not now | Teraz nie |
+| status.labels.wait | Waiting | Čaká sa |
+| status.labels.watch | Watching | Sledované |
 | status.labels.setup | Conditions met | Podmienky splnené |
 | status.labels.insufficient | Not enough data | Nedostatok údajov |
-| status.labelsAdvice.setup | Buy zone | Zóna nákupu |
+| status.labelsAdvice.setup | Buy zone | Nákupná zóna |
 | status.ranges.broken | any | ľubovoľný počet |
 | status.ranges.ignore | 0 to 11 | 0 až 11 |
 | status.ranges.wait | 12 to 14 | 12 až 14 |
@@ -399,13 +399,13 @@ Placeholders: `{label}` band label, `{step}` 1 to 5, `{points}` total, `{known}`
 | status.legendConfirm | Insider buying, EPS beat, guidance raised, product catalyst and volume are shown next to the status for context. They do not change the step. | Nákupy insiderov, EPS nad odhadom, zvýšený výhľad, produktový katalyzátor a objem sú pri stave len pre kontext. Stupeň nemenia. |
 | home.statusTitle | One status per ticker | Jeden stav pre každý ticker |
 | home.statusBody | Five steps from Criteria broken to {setup}, set by the published rules. Gray means not enough data to score. | Päť stupňov od Kritériá porušené po {setup} podľa zverejnených pravidiel. Sivá znamená, že na skóre nie je dosť údajov. |
-| telegram.changed | Was: {from} → Now: {to} | Bolo: {from} → Teraz: {to} |
+| telegram.changed | Was: {from} → Now: {to} | Predtým: {from} → Teraz: {to} |
 | telegram.first | First rating: {to} | Prvé hodnotenie: {to} |
 | telegram.confirmations | Confirmations: {list} | Potvrdenia: {list} |
 | telegram.confirmationsNone | Confirmations: none | Potvrdenia: žiadne |
 | telegram.open | Open {ticker} | Otvoriť {ticker} |
 | telegram.method | Methodology | Metodika |
-| telegram.disclaimer | Informational screening under the published methodology, not a personal recommendation. | Informačný skríning podľa zverejnenej metodiky, nie osobné odporúčanie. |
+| telegram.disclaimer | Informational screening under the published methodology, not a personal recommendation. | Informačný prehľad podľa zverejnenej metodiky. Nejde o osobné investičné poradenstvo. |
 | telegram.weeklyTitle | Weekly status, week to {date} | Týždenný prehľad stavov, týždeň do {date} |
 | telegram.weeklyUp | Moved up: {list} | Posun vyššie: {list} |
 | telegram.weeklyDown | Moved down: {list} | Posun nižšie: {list} |
@@ -444,11 +444,11 @@ Slovak, flag off:
 ```html
 🟢 <b>NVDA</b> · Podmienky splnené
 ▫️▫️▫️▫️🟢
-Bolo: 🔵 Sledovanie (16) → Teraz: 🟢 Podmienky splnené (18 z 25 bodov)
-Potvrdenia: ✓ Nákupy insiderov (Form 4) ✓ EPS nad odhadom ✓ Objem potvrdzuje
-Údaje: 23 z 25 bodov · Bez údajov: Katalyzátor (2)
+Predtým: 🔵 Sledované (16) → Teraz: 🟢 Podmienky splnené (18 z 25 bodov)
+Potvrdenia: ✓ Obchody insiderov (Form 4) ✓ EPS nad odhadom ✓ Objem potvrdzuje
+Overené zdroje pre 23 z 25 bodov · Bez údajov: Katalyzátor (2)
 <a href="https://invest.filipcsupka.online/sk/company/NVDA">Otvoriť NVDA</a> · <a href="https://invest.filipcsupka.online/sk/methodology#states">Metodika</a>
-Informačný skríning podľa zverejnenej metodiky, nie osobné odporúčanie.
+Informačný prehľad podľa zverejnenej metodiky. Nejde o osobné investičné poradenstvo.
 ```
 
 English, flag off:
@@ -480,15 +480,15 @@ Slovak, a move into not enough data:
 ```html
 ⚪ <b>NEW</b> · Nedostatok údajov
 ▫️▫️▫️▫️▫️
-Bolo: 🟡 Čakanie (13) → Teraz: ⚪ Nedostatok údajov (bez skóre)
+Predtým: 🟡 Čaká sa (13) → Teraz: ⚪ Nedostatok údajov (bez skóre)
 Dôvod: menej ako 200 denných cien
 <a href="https://invest.filipcsupka.online/sk/company/NEW">Otvoriť NEW</a> · <a href="https://invest.filipcsupka.online/sk/methodology#states">Metodika</a>
-Informačný skríning podľa zverejnenej metodiky, nie osobné odporúčanie.
+Informačný prehľad podľa zverejnenej metodiky. Nejde o osobné investičné poradenstvo.
 ```
 
 Rules for the alert:
 
-- Line 1: band emoji, bold ticker, a middle dot, band label. With `ADVICE_OUTPUT` on, the green label is "Buy zone" / "Zóna nákupu" here too; nothing else changes.
+- Line 1: band emoji, bold ticker, a middle dot, band label. With `ADVICE_OUTPUT` on, the green label is "Buy zone" / "Nákupná zóna" here too; nothing else changes.
 - Line 3: `telegram.changed`, where `{from}` and `{to}` are emoji, label and points in parentheses. A first rating uses `telegram.first`. For `broken` the points are "points not counted: N" / "nezapočítané body: N"; for `insufficient` "no score" / "bez skóre".
 - Confirmations list only the ones that are "yes". When none are, the line reads `telegram.confirmationsNone`. Not met and no data confirmations are left out of Telegram to keep it short; the web shows all five.
 - The coverage line uses `status.coverage` or `status.coverageFull`, plus `status.coverageMissing` when needed. It is left out for `insufficient`.
@@ -522,8 +522,8 @@ Slovak, flag off:
 
 ```html
 <b>Týždenný prehľad stavov, týždeň do 9. 10. 2026</b>
-🟢 Podmienky splnené 3 · 🔵 Sledovanie 5 · 🟡 Čakanie 7
-🟠 Mimo výberu 12 · 🔴 Kritériá porušené 6 · ⚪ Nedostatok údajov 2
+🟢 Podmienky splnené 3 · 🔵 Sledované 5 · 🟡 Čaká sa 7
+🟠 Teraz nie 12 · 🔴 Kritériá porušené 6 · ⚪ Nedostatok údajov 2
 
 🟢 <a href="https://invest.filipcsupka.online/sk/company/NVDA">NVDA</a> 19 · <a href="https://invest.filipcsupka.online/sk/company/AVGO">AVGO</a> 18 · <a href="https://invest.filipcsupka.online/sk/company/ANET">ANET</a> 18
 🔵 <a href="https://invest.filipcsupka.online/sk/company/MU">MU</a> 17 · <a href="https://invest.filipcsupka.online/sk/company/AMD">AMD</a> 16 · <a href="https://invest.filipcsupka.online/sk/company/TSM">TSM</a> 16 · <a href="https://invest.filipcsupka.online/sk/company/ASML">ASML</a> 15 · <a href="https://invest.filipcsupka.online/sk/company/META">META</a> 15
@@ -534,7 +534,7 @@ Zmeny v údajoch: NEW 🟡→⚪
 Úplné údaje má 31 z 35 tickerov.
 
 <a href="https://invest.filipcsupka.online/sk/dashboard">Otvoriť prehľad akcií</a> · <a href="https://invest.filipcsupka.online/sk/methodology#states">Metodika</a>
-Informačný skríning podľa zverejnenej metodiky, nie osobné odporúčanie.
+Informačný prehľad podľa zverejnenej metodiky. Nejde o osobné investičné poradenstvo.
 ```
 
 Rules for the summary:
@@ -549,7 +549,7 @@ Rules for the summary:
 
 | Surface | `ADVICE_OUTPUT` off | `ADVICE_OUTPUT` on |
 | --- | --- | --- |
-| Green label, web and Telegram | Conditions met / Podmienky splnené | Buy zone / Zóna nákupu |
+| Green label, web and Telegram | Conditions met / Podmienky splnené | Buy zone / Nákupná zóna |
 | `status.coverageCap`, `status.scaleAria`, `home.statusBody` | fill `{setup}` with the flag-off label | fill `{setup}` with the flag-on label |
 | Every other string in section 12 | unchanged | unchanged |
 | Disclaimer next to status and in every Telegram message | shown | shown |
@@ -563,7 +563,7 @@ ST2 (slider and company header):
 - Render tests, EN and SK, for each of the six states: the label text, `aria-current="step"` on the right step (none for `insufficient`), the icon, and the summary sentence.
 - A ticker with two no-data rules shows "No data" in their points cells, "Data: 20 of 25 points" (or the matching number), both rules in the no-data list, and never a "0" in those rows.
 - A ticker with known points under 18 shows `status.coverageCap`; one with 18 or more does not.
-- With `ADVICE_OUTPUT` off no rendered company page contains "Buy zone" or "Zóna nákupu"; with it on, the green label does.
+- With `ADVICE_OUTPUT` off no rendered company page contains "Buy zone" or "Nákupná zóna"; with it on, the green label does.
 - The five chips render in the fixed order with yes, no and no data states.
 
 ST3 (rows, legend, home):
