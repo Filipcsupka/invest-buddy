@@ -29,8 +29,8 @@ function areaClosed(area: string, env: Record<string, string | undefined>): bool
 
 export function areaAccess(area: string, env: Record<string, string | undefined> = process.env): AreaAccess {
   if (areaClosed(area, env)) return "closed";
-  const [section, page] = area.split("/");
-  if (ownerSections.has(section) || (section === "etf" && Boolean(page) && page !== "fund")) return "owner";
+  const [section, page, key] = area.split("/");
+  if (ownerSections.has(section) || (section === "etf" && Boolean(page) && !(page === "fund" && key))) return "owner";
   if (licensedFreeSections.has(section) && vendorLicensed(env)) return "free";
   return fundSections.has(section) ? "passive" : "plus";
 }

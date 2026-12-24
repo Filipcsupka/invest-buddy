@@ -116,6 +116,23 @@ describe("sector heat map page", () => {
     expect(html).not.toContain(getHeatmapMessages("en").treemapRevenue.legend);
   });
 
+  it("renders the cap-sized map for the owner without the SEC query, and reads revenue once no cap can size it", async () => {
+    const rows = await scoredUniverse();
+    scores.mockResolvedValue({ rows, sample: false, lastUpdated: rows[0].result.asOf, stale: false });
+    vi.stubEnv("MARKETS_VIEWS", "on");
+    vi.stubEnv("DATA_MODE", "db");
+    revenues.mockRejectedValue(new Error("SEC facts unavailable"));
+    const html = renderToStaticMarkup(await Heatmap(props("en")));
+    expect(html).toContain(getTreemapMessages("en").legend);
+    expect(revenues).not.toHaveBeenCalled();
+    revenues.mockImplementation(async (tickers) => new Map(tickers.map((ticker) => [ticker, 1e9])));
+    for (const unusable of [new Map<string, number>(), new Map([[rows[0].instrument.ticker, 0]])]) {
+      caps.mockResolvedValueOnce(unusable);
+      expect(renderToStaticMarkup(await Heatmap(props("en")))).toContain(getHeatmapMessages("en").treemapRevenue.legend);
+    }
+    expect(revenues).toHaveBeenCalledTimes(2);
+  });
+
   it("reads no stored revenue in fixture mode and draws equal tiles", async () => {
     const rows = await scoredUniverse();
     scores.mockResolvedValue({ rows, sample: true, lastUpdated: rows[0].result.asOf, stale: false });

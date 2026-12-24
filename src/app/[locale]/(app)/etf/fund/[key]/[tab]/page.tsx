@@ -5,7 +5,7 @@ import { withPageLog } from "@/app/page-log";
 import { assertViewable } from "@/markets/gate";
 import { requireEtfScreeningAccess } from "@/components/etf/owner";
 import { etfCatalogDetail } from "@/db/etf-catalog";
-import { readEtfFundView } from "@/db/etf-view";
+import { etfSource, readEtfFundView } from "@/db/etf-view";
 import { getEtfDetailMessages, getEtfMessages } from "@/i18n/etf-messages";
 import { pageMetadata } from "@/i18n/metadata";
 import { RecordHead } from "@/components/record-parts";
@@ -14,7 +14,7 @@ import { EtfTabNav, FundDividends, FundExposure, FundHoldings, FundOverview, Fun
 import { isEtfTab } from "@/components/etf/tabs";
 import s from "@/components/etf/etf.module.css";
 import { resolveLocale } from "@/app/[locale]/locale";
-import { decodedFundKey, holdingsPageExists, holdingsPageNumber, validFundKey } from "../../availability";
+import { decodedParam, holdingsPageExists, holdingsPageNumber, validFundKey } from "../../availability";
 import { AdrLine } from "@/components/disclaimer";
 import { getEtfFundMessages } from "@/i18n/etf-fund-messages";
 
@@ -23,7 +23,7 @@ type Props = { params: Promise<{ locale: string; key: string; tab: string }>; se
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const locale = await resolveLocale(params);
   const { key: rawKey, tab } = await params;
-  const key = decodedFundKey(rawKey);
+  const key = decodedParam(rawKey);
   const m = getEtfDetailMessages(locale);
   const path = `/etf/fund/${encodeURIComponent(key)}/${encodeURIComponent(tab)}`;
   return { ...pageMetadata(locale, path, isEtfTab(tab) ? m[tab] : m.vendorData, m.vendorLede), robots: { index: false, follow: false } };
@@ -36,9 +36,9 @@ async function EtfFundTabPage({ params, searchParams }: Props) {
   await requireEtfScreeningAccess();
   const locale = await resolveLocale(params);
   const { key: rawKey, tab } = await params;
-  const key = decodedFundKey(rawKey);
+  const key = decodedParam(rawKey);
   if (!validFundKey(key) || !isEtfTab(tab)) notFound();
-  const result = await etfCatalogDetail(key.toUpperCase());
+  const result = await etfCatalogDetail(key.toUpperCase(), etfSource());
   if (!result) notFound();
   const { fund } = result;
   const rawPage = tab === "holdings" ? (await searchParams)?.page : undefined;

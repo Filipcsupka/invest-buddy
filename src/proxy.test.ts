@@ -17,10 +17,10 @@ vi.mock("@/viewer/get-viewer", () => ({
     return { tier: "free", preview: false };
   },
 }));
-const etf = vi.hoisted(() => ({ fund: vi.fn(), pick: vi.fn(), view: vi.fn() }));
+const etf = vi.hoisted(() => ({ fund: vi.fn(), pick: vi.fn(), holdings: vi.fn() }));
 vi.mock("@/db/etf-catalog", () => ({ etfCatalogDetail: etf.fund }));
 vi.mock("@/db/etf", () => ({ etfDetail: etf.pick }));
-vi.mock("@/db/etf-view", () => ({ readEtfFundView: etf.view }));
+vi.mock("@/db/etf-view", () => ({ etfSource: () => null, etfHoldingsCount: etf.holdings }));
 const waitlist = vi.hoisted(() => ({ deps: vi.fn() }));
 vi.mock("@/waitlist/runtime", () => ({ waitlistDeps: waitlist.deps }));
 import { resetRateLimits } from "@/security/rate-limit";
@@ -34,7 +34,7 @@ const original = { mode: process.env.DATA_MODE, ideas: process.env.IDEAS_PAGE, o
 beforeEach(() => {
   etf.fund.mockReset().mockImplementation(async (key: string) => ({ fund: { listingKey: key }, sample: false }));
   etf.pick.mockReset().mockImplementation(async (symbol: string) => ({ pick: { symbol } }));
-  etf.view.mockReset().mockResolvedValue({ holdingsTotal: 120 });
+  etf.holdings.mockReset().mockResolvedValue(120);
   waitlist.deps.mockReset().mockReturnValue({});
 });
 afterEach(() => {
@@ -518,6 +518,11 @@ it("serves a click after hover prefetches, and the document fallback once the ro
     expect((await load("methodology", routerFetch)).status).toBe(429);
     expect((await load("methodology", browserDoc)).status).toBe(200);
     expect((await load("methodology", browserDoc)).status).toBe(429);
+    resetRateLimits();
+    for (let request = 0; request < 4; request += 1) expect((await load("pricing", browserDoc)).status).toBe(200);
+    for (let request = 0; request < 6; request += 1) expect((await load("methodology", routerFetch)).status).toBe(200);
+    expect((await load("methodology", routerFetch)).status).toBe(429);
+    expect((await load("methodology", browserDoc)).status).toBe(200);
   } finally {
     delete process.env.RATE_LIMIT_PAGES_PER_MIN;
     resetRateLimits();
@@ -679,6 +684,7 @@ it.each(["en", "sk"])("answers missing ETF keys, invalid tabs and excess holding
     ["etf/fund/NASDAQ%3AS021/overview", 200], ["etf/fund/MISSING/overview", 404], ["etf/fund/NASDAQ%3AS021/scores", 404],
     ["etf/fund/NASDAQ%3AS021/holdings", 200], ["etf/fund/NASDAQ%3AS021/holdings?page=3", 200], ["etf/fund/NASDAQ%3AS021/holdings?page=4", 404],
     ["etf/fund/NASDAQ%3AS021/holdings?page=5000", 404], ["etf/fund/NASDAQ%3AS021/holdings?page=abc", 200], ["etf/fund/NASDAQ%3AS021/overview?page=4", 200],
+    ["etf/%56wce", 200], ["etf/fund/NASDAQ%3AS021/%68oldings", 200], ["etf/fund/NASDAQ%3AS021/%68oldings?page=4", 404], ["etf/fund/NASDAQ%3AS021/holdings/extra", 404], ["etf/vwce/extra", 404], ["etf/track-record/extra", 404],
   ];
   for (const [path, status] of statuses) {
     resetRateLimits();
@@ -691,15 +697,33 @@ it.each(["en", "sk"])("answers missing ETF keys, invalid tabs and excess holding
 it("reads holdings for the status check only past the first page, and no fund row for a viewer without access", async () => {
   await entitledEtf("en/etf/fund/NASDAQ%3AS021/holdings");
   await entitledEtf("en/etf/fund/NASDAQ%3AS021/overview?page=2");
-  expect(etf.view).not.toHaveBeenCalled();
+  expect(etf.holdings).not.toHaveBeenCalled();
   await entitledEtf("en/etf/fund/NASDAQ%3AS021/holdings?page=2", "passive");
-  expect(etf.view).toHaveBeenCalledTimes(1);
+  expect(etf.holdings).toHaveBeenCalledExactlyOnceWith("NASDAQ:S021");
   etf.fund.mockClear();
   etf.fund.mockResolvedValue(null);
   expect((await entitledEtf("en/etf/fund/MISSING", "free")).status).toBe(307);
   expect((await entitledEtf("en/etf/MISSING", "plus")).status).toBe(404);
   expect(etf.fund).not.toHaveBeenCalled();
   expect(etf.pick).not.toHaveBeenCalled();
+});
+
+it.each(["on", "off"] as const)("reads nothing stored for denied or unmatched ETF routes, markets %s", async (markets) => {
+  const key = "NASDAQ%3AS021";
+  const unmatched = [`etf/fund/${key}/holdings/extra?page=2`, `etf/fund/${key}/%68oldings/extra?page=2`, `etf/fund/${key}/scores?page=2`, `etf/%66und/${key}/holdings?page=2`, "etf/fund/bad%20key/holdings?page=2", "etf/fund/%E0", "etf/VWCE/extra", "etf/track-record/extra", "etf/not%20a%20symbol"];
+  const owned = ["etf/fund", "etf/%66und", "etf/VWCE", "etf/%56WCE"];
+  const load = (path: string, who: string) => {
+    resetRateLimits();
+    Object.assign(process.env, { DATA_MODE: "db", AUTH: "on", EODHD_PRIVATE_USE: "on", MARKETS_VIEWS: markets });
+    return proxy(new NextRequest(`https://example.com/en/${path}`, { headers: { ...browserDoc, cookie: `__Host-ib_session=${who}` } }));
+  };
+  for (const path of unmatched) for (const who of ["passive", "plus", "owner"]) expect((await load(path, who)).status, `${who} ${path}`).toBe(404);
+  for (const path of owned) for (const who of ["passive", "plus", "trial"]) expect((await load(path, who)).status, `${who} ${path}`).toBe(404);
+  for (const path of [`etf/fund/${key}`, `etf/fund/${key}/%68oldings?page=2`]) expect((await load(path, "free")).status, path).toBe(markets === "on" || !path.includes("page") ? 307 : 404);
+  if (markets === "off") for (const who of ["passive", "plus", "owner"]) expect((await load(`etf/fund/${key}/%68oldings?page=2`, who)).status, who).toBe(404);
+  for (const read of [etf.fund, etf.pick, etf.holdings]) expect(read).not.toHaveBeenCalled();
+  expect((await load("etf/fund", "owner")).status).toBe(200);
+  expect(etf.pick).toHaveBeenCalledExactlyOnceWith("FUND");
 });
 
 it("does not turn a failed ETF read into a 404", async () => {

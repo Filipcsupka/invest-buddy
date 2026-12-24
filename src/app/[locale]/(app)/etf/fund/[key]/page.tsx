@@ -21,14 +21,14 @@ import { getEtfFundMessages } from "@/i18n/etf-fund-messages";
 import { EtfRuleBreakdown } from "@/components/etf/breakdown";
 import s from "@/components/etf/etf.module.css";
 import { resolveLocale } from "@/app/[locale]/locale";
-import { decodedFundKey, validFundKey } from "../availability";
+import { decodedParam, validFundKey } from "../availability";
 
 type Props = { params: Promise<{ locale: string; key: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await requireEtfScreeningAccess();
   const locale = await resolveLocale(params);
   const { key: rawKey } = await params;
-  const key = decodedFundKey(rawKey);
+  const key = decodedParam(rawKey);
   if (!validFundKey(key)) notFound();
   const result = await etfCatalogDetail(key.toUpperCase());
   if (!result) notFound();
@@ -38,7 +38,7 @@ async function EtfFundPage({ params }: Props) {
   await requireEtfScreeningAccess();
   const locale = await resolveLocale(params);
   const { key: rawKey } = await params;
-  const key = decodedFundKey(rawKey);
+  const key = decodedParam(rawKey);
   if (!validFundKey(key)) notFound();
   const result = await etfCatalogDetail(key.toUpperCase());
   if (!result) notFound();

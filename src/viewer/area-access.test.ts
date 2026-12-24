@@ -12,7 +12,7 @@ const viewers: [AreaAccess, Viewer][] = [
 const stockAreas = ["dashboard", "stocks", "company", "heatmap", "track-record", "insiders", "ideas", "scanner", "portfolio"];
 const marketAreas = ["indices", "economy", "calendar", "news", "congress", "screener"];
 const fundAreas = ["etf", "etf/fund/vwce-xetra"];
-const ownerAreas = ["etf/track-record", "etf/VWCE", "sizing", "owner/data", "owner-allocation"];
+const ownerAreas = ["etf/track-record", "etf/VWCE", "etf/fund", "sizing", "owner/data", "owner-allocation"];
 
 const pagesOn = { DATA_MODE: "db", ADVICE_OUTPUT: "on", IDEAS_PAGE: "on", OWNER_VIEW: "on" };
 
