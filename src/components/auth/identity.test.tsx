@@ -118,6 +118,13 @@ it("keeps unresolved links neutral and shows customers tier chips without Soon l
   expect(text(customer)).toContain("Plus");
   expect(text(customer)).toContain("Free");
   expect(customer).not.toContain("Soon");
+  const passiveLock = { ...lock, passive: "Passive", lockedPassive: "Passive, locked" };
+  const funds = renderToStaticMarkup(<NavLinks locale="en" label="ETFs" items={[{ href: "/etf", text: "ETF ratings", locked: true, passive: true }, { href: "/news", text: "News", locked: true }]} lock={passiveLock} />);
+  expect(funds).toContain('aria-label="ETF ratings, Passive, locked"');
+  expect(funds).toContain('title="ETF ratings: Passive, locked"');
+  expect(funds).toContain('aria-label="News, Plus, locked"');
+  expect(text(funds)).toContain("Passive");
+  expect(text(funds)).toContain("Plus");
   const etf = renderToStaticMarkup(<NavLinks locale="en" label="ETFs" items={[{ href: "/etf/track-record", text: "ETF track record", locked: true }]} lock={lock} />);
   expect(etf).toContain('href="/en/plus-preview?page=etf%2Ftrack-record"');
   ready({ kind: "owner", markets: true });
@@ -127,6 +134,26 @@ it("keeps unresolved links neutral and shows customers tier chips without Soon l
   expect(owner).not.toContain("data-locked");
   expect(owner).not.toContain("Free");
   expect(owner).not.toContain("Plus");
+});
+
+it.each([["en", "ETF ratings, Passive, locked", "Indices, Passive, locked", "News, Plus, locked"], ["sk", "Hodnotenie ETF, Pasívny, zamknuté", "Indexy, Pasívny, zamknuté", "Správy, Plus, zamknuté"]] as const)("labels each locked sidebar link with the plan that opens it for a free account (%s)", (locale, funds, indices, news) => {
+  const saved = { privateUse: process.env.EODHD_PRIVATE_USE, markets: process.env.MARKETS_VIEWS, auth: process.env.AUTH, licence: process.env.VENDOR_DISPLAY_LICENSE };
+  Object.assign(process.env, { EODHD_PRIVATE_USE: "on", MARKETS_VIEWS: "on", AUTH: "on" });
+  delete process.env.VENDOR_DISPLAY_LICENSE;
+  try {
+    ready({ kind: "customer", email: "a@b.cz", plan: "free", markets: false });
+    const html = renderToStaticMarkup(<Nav locale={locale} />);
+    for (const label of [funds, indices, news]) expect(html, label).toContain(`aria-label="${label}"`);
+    expect(html).not.toMatch(/aria-label="[^"]*(ETF|Indices|Indexy)[^"]*Plus, /);
+    Object.assign(process.env, { EODHD_PRIVATE_USE: "off", VENDOR_DISPLAY_LICENSE: "on" });
+    const licensed = renderToStaticMarkup(<Nav locale={locale} />);
+    expect(licensed).toContain(`href="/${locale}/indices"`);
+    expect(licensed).toContain(`aria-label="${funds}"`);
+  } finally {
+    for (const [key, value] of [["EODHD_PRIVATE_USE", saved.privateUse], ["MARKETS_VIEWS", saved.markets], ["AUTH", saved.auth], ["VENDOR_DISPLAY_LICENSE", saved.licence]] as const) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
 });
 
 it("unlocks the whole app sidebar for an owner and shows the footer controls", () => {

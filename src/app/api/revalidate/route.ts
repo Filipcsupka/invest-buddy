@@ -4,9 +4,6 @@ import { logIngestRequest } from "../ingest/request-log";
 import { readBoundedBody } from "../ingest/read-bounded-body";
 import { bearerAuthorized } from "../ingest/bearer-auth";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /** Purges the cached public reads. Bearer INGEST_TOKEN. Optional body `{ "tags": ["scores"] }`; default is all tags. */
 async function postHandler(request: Request) {
   const token = process.env.INGEST_TOKEN;

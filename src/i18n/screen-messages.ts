@@ -4,7 +4,6 @@ import type { Locale } from "./index";
 const en = {
   rank: "Rank",
   rankShort: "#",
-  filters: "Filters",
   rulesPips: "{met} of {total} rules met",
   results: "Results",
 };
@@ -12,7 +11,6 @@ const en = {
 const sk: typeof en = {
   rank: "Poradie",
   rankShort: "#",
-  filters: "Filtre",
   rulesPips: "Splnené pravidlá: {met} z {total}",
   results: "Výsledky",
 };

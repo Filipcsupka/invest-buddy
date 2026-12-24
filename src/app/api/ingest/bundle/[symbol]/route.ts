@@ -4,7 +4,6 @@ import pg from "pg";
 import { isIsoDate } from "../../../../../db/iso-date";
 import { buildBundle, MAX_WINDOW_DAYS } from "../../../../../db/bundle";
 
-export const runtime = "nodejs";
 function authorized(header: string | null, token: string) {
   const supplied = header?.startsWith("Bearer ") ? header.slice(7) : "";
   const a = createHash("sha256").update(supplied).digest();

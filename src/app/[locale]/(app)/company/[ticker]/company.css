@@ -1,17 +1,17 @@
 /* Company page. Loaded by page.tsx only. Every colour is a token from globals.css; band hues (--st-*) mark state only.
    Structure: a hero card (identity, last close, state, score dial), a sticky tab bar, then a main column of cards
-   (chart, rules, rejection checks, evidence, history) beside a rail (summary, key facts, sources, flags). One column
+   (rules, rejection checks, chart, evidence, history, filings, sources) beside a rail (summary, key facts, flags). One column
    below 1320px. The authored moment is the reading settling: the dial on first paint, the rule marks checking in once
    when the rule table scrolls into view. Everything else is still. */
 
 .company [id] {
-  scroll-margin-top: calc(var(--header-h) + 4.5rem);
+  scroll-margin-top: 3.5rem;
 }
 
 /* ── Hero ───────────────────────────────────────────────── */
 .company .company-head.co-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   grid-template-areas: "id dial" "foot foot";
   gap: var(--s5) var(--s7);
   align-items: center;
@@ -44,6 +44,18 @@
 }
 .co-hero-foot .notice {
   margin: var(--s2) 0 0;
+}
+.co-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2) var(--s3);
+  min-width: 0;
+}
+.co-title-row .title {
+  min-width: 0;
+}
+.co-title-row button {
+  margin-top: var(--s2);
 }
 .company .company-head .title {
   display: grid;
@@ -117,49 +129,22 @@
 /* ── Tab bar ────────────────────────────────────────────── */
 .co-tabs {
   position: sticky;
-  top: var(--header-h);
+  top: calc(var(--header-h) + var(--s2));
   z-index: 5;
+  width: fit-content;
+  max-width: 100%;
   margin: var(--s4) 0 var(--s5);
-  border-bottom: 1px solid var(--rule);
-  background: color-mix(in srgb, var(--ground) 90%, transparent);
-  backdrop-filter: blur(10px);
 }
-.co-tabs-list {
-  display: flex;
-  gap: var(--s1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-x: auto;
-  scrollbar-width: none;
+.kit-tabs.co-tabs a[aria-current="location"] {
+  background: var(--navy);
+  color: var(--navy-ink);
 }
-.co-tabs-list::-webkit-scrollbar {
-  display: none;
-}
-.co-tab {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 var(--s4);
-  font-size: var(--t-sm);
-  font-weight: 650;
-  color: var(--ink-3);
-  text-decoration: none;
-  white-space: nowrap;
-  box-shadow: inset 0 -2px 0 transparent;
-  transition: color var(--dur-feedback), box-shadow var(--dur-state) var(--ease-out);
-}
-.co-tab:hover {
-  color: var(--ink);
-}
-.co-tab[aria-current] {
-  color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--signal);
-}
-.co-tab:focus-visible {
+.co-tabs a:focus-visible {
   outline: 2px solid var(--signal);
   outline-offset: -2px;
-  border-radius: var(--radius-sm);
+}
+.co-tabs a[aria-current="location"]:focus-visible {
+  outline-color: var(--navy-ink);
 }
 
 /* ── Layout: one column, then main column and rail ──────── */
@@ -173,7 +158,6 @@
   display: contents;
 }
 .co-layout .co-summary { order: 1; }
-.co-layout [data-o="2"] { order: 2; }
 .co-layout [data-o="3"] { order: 3; }
 .co-layout [data-o="4"] { order: 4; }
 .co-layout .co-rail [data-flags] { order: 5; }
@@ -413,6 +397,10 @@
   color: var(--ink-3);
 }
 
+.co-filings .rp-insiders > h2 {
+  display: none;
+}
+
 /* ── Flags and data status: two calm check lists ────────── */
 .check-block .kit-section-lede {
   font-size: var(--t-sm);
@@ -630,7 +618,7 @@
   .co-rail .check-block {
     padding: var(--s4);
   }
-  .co-tab {
+  .co-tabs a {
     padding: 0 var(--s3);
   }
   .co-inputs .input-list > div:nth-child(2) {
@@ -677,5 +665,3 @@
     translate: 0 calc(-100% - 0.5rem);
   }
 }
-
-.co-chart-top { margin-block: var(--s5) var(--s4); }

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { IntentLink } from "./intent-link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { EtfBand } from "@/engine/etf-bands";
 import { IconArrowRight } from "../icons";
@@ -85,9 +85,9 @@ export function StateStrip({ label, changes, empty, pauseLabel, playLabel, secon
       return (
         <li key={`${copy ? "b" : "a"}-${change.ticker}`} className="kit-strip-item">
           {change.href ? (
-            <Link href={change.href} className="kit-strip-link" tabIndex={copy ? -1 : undefined}>
+            <IntentLink href={change.href} className="kit-strip-link" tabIndex={copy ? -1 : undefined}>
               {body}
-            </Link>
+            </IntentLink>
           ) : (
             <span className="kit-strip-link">{body}</span>
           )}

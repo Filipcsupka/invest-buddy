@@ -120,6 +120,7 @@ it("rejects a holdings page past the stored rows", async () => {
   viewable.mockReturnValue(true);
   detail.mockResolvedValue({ ...fundView(), holdingsTotal: 50 });
   await expect(Page({ ...props("holdings"), searchParams: Promise.resolve({ page: "2" }) })).rejects.toThrow(/404|NOT_FOUND/);
+  await expect(Page({ ...props("holdings"), searchParams: Promise.resolve({ page: "5000" }) })).rejects.toThrow(/404|NOT_FOUND/);
 });
 
 it("names the proxy and labels return sources", async () => {

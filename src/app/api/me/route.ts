@@ -1,9 +1,6 @@
 import { SESSION_HINT_COOKIE } from "@/auth/cookie";
 import { ME_HEADERS, meFromHeaders } from "./me";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const hinted = (cookie: string | null) => Boolean(cookie?.split(";").some((part) => part.trim().startsWith(`${SESSION_HINT_COOKIE}=`)));
 
 /**

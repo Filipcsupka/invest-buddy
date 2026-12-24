@@ -7,18 +7,18 @@ export const LOCALES = ["en", "sk"];
 export const PRODUCTION_HOST = "invest.filipcsupka.online";
 export const BUDGET = {
   standardP50Ms: 300, standardP95Ms: 800, dashboardP50Ms: 500, dashboardP95Ms: 1200, stocksP95Ms: 1200,
-  htmlBytes: 1_000_000, flightBytes: 600_000, jsBytes: 1_000_000,
+  htmlBytes: 300_000, flightBytes: 160_000, jsBytes: 1_000_000,
   jsBytesByRoute: {
-    "/": 800_000,
-    "/dashboard": 780_000,
-    "/company/NVDA": 785_000,
-    "/company/AMD": 785_000,
-    "/track-record": 785_000,
-    "/methodology": 780_000,
-    "/stocks": 785_000,
-    "/etf": 780_000,
-    "/etf/fund/SPY": 780_000,
-    "/etf/track-record": 780_000,
+    "/": 700_000,
+    "/dashboard": 685_000,
+    "/company/NVDA": 690_000,
+    "/company/AMD": 690_000,
+    "/track-record": 685_000,
+    "/methodology": 685_000,
+    "/stocks": 685_000,
+    "/etf": 685_000,
+    "/etf/fund/SPY": 685_000,
+    "/etf/track-record": 685_000,
     "/owner/data": 5_000,
     "/owner/horizons": 5_000,
   },
@@ -67,10 +67,6 @@ export function summarize(samples) {
   };
 }
 
-function responseStatus(status, body) {
-  return status === 200 && body.includes("NEXT_HTTP_ERROR_FALLBACK;404") ? 404 : status;
-}
-
 async function sample(url) {
   const t0 = performance.now();
   try {
@@ -78,7 +74,7 @@ async function sample(url) {
     const ttfbMs = performance.now() - t0;
     const body = Buffer.from(await res.arrayBuffer());
     const html = body.toString("utf8");
-    return { status: responseStatus(res.status, html), ttfbMs, totalMs: performance.now() - t0, htmlBytes: body.byteLength, body: html };
+    return { status: res.status, ttfbMs, totalMs: performance.now() - t0, htmlBytes: body.byteLength, body: html };
   } catch {
     return { status: 0, ttfbMs: 0, totalMs: performance.now() - t0, htmlBytes: 0, body: "" };
   }

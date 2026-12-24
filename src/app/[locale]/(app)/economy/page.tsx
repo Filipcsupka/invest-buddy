@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { withPageLog } from "@/app/page-log";
 import { Disclaimer } from "@/components/disclaimer";
 import { DataTable } from "@/components/kit";
@@ -17,8 +17,6 @@ import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 import { basisPoints, figure, formatUtcTime } from "./format";
 import { YieldCurve } from "./yield-curve";
 import styles from "./flow.module.css";
-
-export const dynamic = "force-dynamic";
 
 const TABS = ["rates", "calendar", "countries"] as const;
 type Tab = (typeof TABS)[number];
@@ -154,7 +152,7 @@ async function Economy({ params, searchParams }: LocaleParams & { searchParams?:
             </select>
           </label>
           <button className="button" type="submit">{m.common.apply}</button>
-          {country ? <Link className="button secondary" href={href("calendar")}>{m.common.reset}</Link> : null}
+          {country ? <IntentLink className="button secondary" href={href("calendar")}>{m.common.reset}</IntentLink> : null}
         </form>
       </div>
       <div className={styles.grid2}>
@@ -196,7 +194,7 @@ async function Economy({ params, searchParams }: LocaleParams & { searchParams?:
     <RecordHead title={e.title} lede={e.lede} meta={<Disclaimer text={getMessages(locale).common.disclaimer} />} />
     <div className="rp-stack">
       <nav className={`kit-tabs ${styles.tabs}`} aria-label={e.tabs.label}>
-        {TABS.map((item) => <Link key={item} href={href(item)} aria-current={tab === item ? "page" : undefined}>{e.tabs[item]}</Link>)}
+        {TABS.map((item) => <IntentLink key={item} href={href(item)} aria-current={tab === item ? "page" : undefined}>{e.tabs[item]}</IntentLink>)}
       </nav>
       {body}
     </div>

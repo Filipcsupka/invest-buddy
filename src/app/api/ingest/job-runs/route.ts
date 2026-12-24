@@ -4,8 +4,6 @@ import { PgJobRunStore } from "../../../../jobs/job-runs";
 import { logIngestRequest, recordIngestError } from "../request-log";
 import { readBoundedBody } from "../read-bounded-body";
 
-export const runtime = "nodejs";
-
 const base = z.object({ runId: z.uuid(), job: z.enum(["extract", "judge"]), startedAt: z.iso.datetime({ offset: true }) });
 const bodySchema = z.discriminatedUnion("action", [
   base.extend({ action: z.literal("start") }).strict(),

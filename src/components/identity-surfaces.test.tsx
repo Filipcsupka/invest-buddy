@@ -1,10 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { fixtureProvider, instruments } from "@/data/fixtures";
-import { score } from "@/engine";
 import type { ScreenRow } from "./view-model";
 import { ScreenTable } from "./screen-table";
-import { Datasheet } from "./datasheet";
 import { StocksOverview } from "./dashboard/stocks-overview";
 
 const identity = { ticker: "NVDA", eodhdCode: "NVDA", name: "NVIDIA Corporation", country: "USA", exchange: "US", currency: "USD", isin: "US67066G1040" };
@@ -21,12 +18,5 @@ describe("identity on compact stock surfaces", () => {
     expect(html).toContain("NVDA · NVIDIA Corporation · US · USD · ISIN US67066G1040");
     expect(html).toContain('class="kit-strip-ticker">NVDA</span>');
     expect(html).toContain('href="/en/company/NVDA"');
-  });
-
-  it("shows the identity in the datasheet", async () => {
-    const instrument = { ...instruments[0], identity };
-    const result = score({ ticker: "NVDA", bars: await fixtureProvider.bars("NVDA"), fundamentals: await fixtureProvider.fundamentals("NVDA"), macro: await fixtureProvider.macro("NVDA") });
-    const html = renderToStaticMarkup(<Datasheet locale="en" instrument={instrument} result={result} />);
-    expect(html).toContain("NVDA · NVIDIA Corporation · US · USD · ISIN US67066G1040");
   });
 });

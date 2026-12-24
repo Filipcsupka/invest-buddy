@@ -189,7 +189,7 @@ it("sends an anonymous owner-area page load to sign-in, a signed-in non-owner to
 
 it("leaves public marketing pages open to everyone", async () => {
   setup();
-  for (const path of ["/en", "/en/methodology", "/en/legal/terms", "/en/sign-in", "/en/opens-soon"]) {
+  for (const path of ["/en", "/en/methodology", "/en/legal/terms", "/en/sign-in", "/en/plus-preview"]) {
     expect((await proxy(request(path, document))).status, path).toBe(200);
   }
 });

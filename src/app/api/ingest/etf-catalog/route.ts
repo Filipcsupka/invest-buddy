@@ -7,7 +7,6 @@ import { ingestEnrichment, refreshShortlist, type Enrichment } from "../../../..
 import { readBoundedBody } from "../read-bounded-body";
 import { logIngestRequest, recordIngestError } from "../request-log";
 
-export const runtime = "nodejs";
 export function authorized(header: string | null, token: string): boolean {
   const supplied = header?.startsWith("Bearer ") ? header.slice(7) : "";
   return !!supplied && timingSafeEqual(createHash("sha256").update(supplied).digest(), createHash("sha256").update(token).digest());

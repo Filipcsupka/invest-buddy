@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { withPageLog } from "@/app/page-log";
 import { ETF_ASSET_CLASSES, etfList, type EtfAssetClass, type EtfCall } from "@/db/etf";
 import { AUM_RANGES, RATING_BANDS, TER_RANGES, etfCatalogList, etfRatingSummary, etfTopRated, normalizeCatalogFilters, type AumGap, type CatalogFilters } from "@/db/etf-catalog";
@@ -16,7 +16,6 @@ import { CallBadge, Figure, Gap, VerificationBadge, amount, displayedDate, milli
 import s from "@/components/etf/etf.module.css";
 import { resolveLocale } from "@/app/[locale]/locale";
 
-export const dynamic = "force-dynamic";
 type Query = CatalogFilters & { call?: string };
 type Props = { params: Promise<{ locale: string }>; searchParams?: Promise<Query> };
 const classes = ETF_ASSET_CLASSES;
@@ -70,14 +69,14 @@ async function EtfPage({ params, searchParams }: Props) {
   const disclaimer = getMessages(locale).common.disclaimer;
   return <div className="frame page">
     <RecordHead area={<AreaChip locale={locale} area="etf" />} title={m.title} lede={m.lede} stamp={sample ? <span className="stamp">{m.sample}</span> : undefined}
-      actions={owner ? <Link className="button secondary" href={`/${locale}/etf/track-record`}>{m.trackRecord}</Link> : undefined} />
+      actions={owner ? <IntentLink className="button secondary" href={`/${locale}/etf/track-record`}>{m.trackRecord}</IntentLink> : undefined} />
     {summary ? <RatingStrip locale={locale} m={m} summary={summary} bandHref={bandHref} /> : null}
     {top ? <section className={s.group} aria-labelledby="etf-top"><h2 id="etf-top">{m.topTitle}</h2><p className={s.note}>{m.topLede}</p>
       {!top.groups.length ? <p className="notice">{m.topEmpty}</p> : <div className={s.topGrid}>{top.groups.map((group) => <section key={group.assetClass} className={s.topCard} aria-labelledby={`etf-top-${group.assetClass}`}>
         <h3 id={`etf-top-${group.assetClass}`}>{m[group.assetClass]}</h3>
         <ol className={s.topList}>{group.funds.map((fund, index) => <li key={fund.listingKey} className={s.topItem}>
           <span className={s.topRank}>{index + 1}</span>
-          <Link className={s.topName} href={`/${locale}/etf/fund/${encodeURIComponent(fund.listingKey)}`}>{fund.name}</Link>
+          <IntentLink className={s.topName} href={`/${locale}/etf/fund/${encodeURIComponent(fund.listingKey)}`}>{fund.name}</IntentLink>
           <span className={s.ratingLine}><strong className={s.ratingPercent}>{fund.percent}%</strong><BandBadge band={fund.band} m={m} /></span>
           <span className={s.topFacts}>
             <span>{fill(m.scoreGroupsShort, { count: String(fund.groupsWithData), total: String(fund.applicableGroups) })}{fund.incompleteData ? ` · ${m.scoreIncomplete}` : ""}</span>
@@ -118,7 +117,7 @@ async function EtfPage({ params, searchParams }: Props) {
         <label>{m.shortlist}<select name="shortlist" defaultValue={query.shortlist ?? ""}><option value="">{m.all}</option><option value="yes">{m.yes}</option></select></label>
         <label>{m.enriched}<select name="enriched" defaultValue={query.enriched ?? ""}><option value="">{m.all}</option><option value="yes">{m.yes}</option></select></label>
         <label>{m.sort}<select name="sort" defaultValue={applied.sort}><option value="rating">{m.sortRating}</option><option value="name">{m.sortName}</option><option value="ter_asc">{m.sortTerAsc}</option><option value="ter_desc">{m.sortTerDesc}</option><option value="aum_asc">{m.sortAumAsc}</option><option value="aum_desc">{m.sortAumDesc}</option>{vendor ? <><option value="ret1y_desc">{m.sortRet1y}</option><option value="ret3y_desc">{m.sortRet3y}</option></> : null}</select></label>
-        <button className="button secondary" type="submit">{m.apply}</button><Link href={`/${locale}/etf#etf-catalog`}>{m.reset}</Link>
+        <button className="button secondary" type="submit">{m.apply}</button><IntentLink href={`/${locale}/etf#etf-catalog`}>{m.reset}</IntentLink>
       </form>
       {!catalog.stats.size ? <p className="notice">{m.catalogEmpty}</p> : !catalog.total ? <p className="notice">{m.catalogNoMatch}</p> : <>
         <p className={s.note}>{fill(m.catalogSummary, { rated: formatNumber(locale, catalog.rated), withData: formatNumber(locale, catalog.withData), total: formatNumber(locale, catalog.total) })}</p>
@@ -131,7 +130,7 @@ async function EtfPage({ params, searchParams }: Props) {
           <th scope="col">{m.assetClass}</th><th scope="col">{m.domicile}</th><th scope="col">{m.distribution}</th><th scope="col">{m.index}</th><th scope="col">{m.issuer}</th><th scope="col">{m.region}</th><th scope="col">{m.ucits}</th><th scope="col">{m.currency}</th><th scope="col">{m.instrumentType}</th>
           {owner ? <><th scope="col">{m.enrichment}</th><th scope="col">{m.shortlist}</th><th scope="col">{m.call}</th></> : null}
         </tr></thead><tbody>{catalog.funds.map((fund) => { const f = fund.facts; return <tr key={fund.listingKey}>
-          <th scope="row"><Link href={`/${locale}/etf/fund/${encodeURIComponent(fund.listingKey)}`}>{fund.name}</Link><span className={s.fundMeta} title={m.fundMeta}>{[fund.mnemonic, fund.exchange, fund.isin].filter(Boolean).join(" · ")}</span></th>
+          <th scope="row"><IntentLink href={`/${locale}/etf/fund/${encodeURIComponent(fund.listingKey)}`}>{fund.name}</IntentLink><span className={s.fundMeta} title={m.fundMeta}>{[fund.mnemonic, fund.exchange, fund.isin].filter(Boolean).join(" · ")}</span></th>
           {scores ? <td><EtfRatingCell score={scores.get(fund.listingKey)} m={m} /></td> : null}
           <td className={s.num}><Figure locale={locale} value={f?.terPct ?? fund.terPct} format={ter2} /></td>
           <td className={s.num}><Figure locale={locale} value={f?.aumEurM} format={millions} reason={aumReason(m, f?.aumGap ?? null)} /></td>
@@ -153,10 +152,10 @@ async function EtfPage({ params, searchParams }: Props) {
           <td>{fund.ucits === null ? m.unknown : fund.ucits ? m.yes : m.no}</td>
           <td>{fund.tradingCurrency ?? <Gap locale={locale} />}</td>
           <td>{fund.instrumentType.replace("_", " ")}</td>
-          {owner ? <><td>{m[fund.enrichmentStatus]}</td><td>{fund.shortlist ? m.onShortlist : "–"}</td><td>{fund.pickSymbol ? <Link href={`/${locale}/etf/${encodeURIComponent(fund.pickSymbol)}`}>{m.pickLink}</Link> : "–"}</td></> : null}
+          {owner ? <><td>{m[fund.enrichmentStatus]}</td><td>{fund.shortlist ? m.onShortlist : "–"}</td><td>{fund.pickSymbol ? <IntentLink href={`/${locale}/etf/${encodeURIComponent(fund.pickSymbol)}`}>{m.pickLink}</IntentLink> : "–"}</td></> : null}
         </tr>; })}</tbody></table></div>
         {scores ? <AdrLine text={disclaimer} /> : null}
-        <nav className={s.pagination} aria-label={m.page}>{catalog.page > 1 ? <Link href={pageHref(catalog.page - 1) + "#etf-catalog"}>{m.previous}</Link> : <span />}{catalog.page < catalog.pages ? <Link href={pageHref(catalog.page + 1) + "#etf-catalog"}>{m.next}</Link> : null}</nav>
+        <nav className={s.pagination} aria-label={m.page}>{catalog.page > 1 ? <IntentLink href={pageHref(catalog.page - 1) + "#etf-catalog"}>{m.previous}</IntentLink> : <span />}{catalog.page < catalog.pages ? <IntentLink href={pageHref(catalog.page + 1) + "#etf-catalog"}>{m.next}</IntentLink> : null}</nav>
       </>}
     </section>
     {owner && research ? <OwnerResearch locale={locale} m={m} research={research} assetClass={assetClass} call={call} disclaimer={disclaimer} /> : null}
@@ -191,7 +190,7 @@ function OwnerResearch({ locale, m, research, assetClass, call, disclaimer }: { 
       <h3>{m[group.assetClass]}</h3><div className={s.tableWrap}><table className={s.table}><thead><tr>
         <th scope="col">{m.symbol}</th><th scope="col">{m.name}</th><th scope="col">{m.call}</th><th scope="col">{m.conviction}</th><th scope="col">{m.ter}</th><th scope="col">{m.aum}</th><th scope="col">{m.domicile}</th><th scope="col">{m.price}</th><th scope="col">{m.priceDate}</th><th scope="col">{m.verification}</th><th scope="col">{m.lastSeen}</th>
       </tr></thead><tbody>{group.picks.map((pick) => <tr key={pick.symbol}>
-        <th scope="row"><Link href={`/${locale}/etf/${encodeURIComponent(pick.symbol)}`}>{pick.symbol}</Link></th><td>{pick.name}</td><td><CallBadge call={pick.call} locale={locale} /></td><td>{pick.conviction === null ? m.noValue : `${pick.conviction}/5`}</td><td>{percent(locale, pick.terPct)}</td><td>{amount(locale, pick.aumUsdM, 1)}</td><td>{pick.domicile ?? m.noValue}</td><td>{pick.price === null ? m.noValue : `${amount(locale, pick.price, 2)} ${pick.priceCurrency ?? ""}`}</td><td>{displayedDate(locale, pick.priceAsOf)}</td><td><VerificationBadge status={pick.verificationStatus} locale={locale} /></td><td>{displayedDate(locale, pick.lastSeenAt)}</td>
+        <th scope="row"><IntentLink href={`/${locale}/etf/${encodeURIComponent(pick.symbol)}`}>{pick.symbol}</IntentLink></th><td>{pick.name}</td><td><CallBadge call={pick.call} locale={locale} /></td><td>{pick.conviction === null ? m.noValue : `${pick.conviction}/5`}</td><td>{percent(locale, pick.terPct)}</td><td>{amount(locale, pick.aumUsdM, 1)}</td><td>{pick.domicile ?? m.noValue}</td><td>{pick.price === null ? m.noValue : `${amount(locale, pick.price, 2)} ${pick.priceCurrency ?? ""}`}</td><td>{displayedDate(locale, pick.priceAsOf)}</td><td><VerificationBadge status={pick.verificationStatus} locale={locale} /></td><td>{displayedDate(locale, pick.lastSeenAt)}</td>
       </tr>)}</tbody></table></div><AdrLine text={disclaimer} /></div>)}
   </section>;
 }

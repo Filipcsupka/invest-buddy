@@ -6,7 +6,6 @@ import { baselineSchema, latestBaseline, saveBaseline } from "../../../../db/por
 import { matchBrokerPosition } from "../../../../db/instrument-identities";
 import { readBoundedBody } from "../read-bounded-body";
 
-export const runtime = "nodejs";
 const limit = 100_000;
 function authorized(header: string | null, token: string) {
   const supplied = header?.startsWith("Bearer ") ? header.slice(7) : "";

@@ -6,7 +6,7 @@ import { flags } from "@/config/flags";
 import { getMessages } from "@/i18n";
 import { pageMetadata } from "@/i18n/metadata";
 import { unsubscribeView } from "@/waitlist/states";
-import { waitlistDeps } from "@/waitlist/runtime";
+import { waitlistStore } from "../store";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 
 type Props = LocaleParams & { searchParams?: Promise<{ token?: string | string[]; result?: string | string[] }> };
@@ -24,13 +24,10 @@ async function Unsubscribe({ params, searchParams }: Props) {
   if (!flags().WAITLIST) notFound();
   const query = await searchParams;
   const token = one(query?.token) ?? "";
-  let deps: ReturnType<typeof waitlistDeps> = null;
-  try { deps = waitlistDeps(); } catch { deps = null; }
+  const deps = waitlistStore();
   if (!deps) notFound();
   const view = unsubscribeView(deps, token, one(query?.result));
   return <UnsubscribePanel locale={locale} labels={getMessages(locale).waitlist} view={view} token={token} />;
 }
 
 export default withPageLog("/waitlist/unsubscribe", Unsubscribe);
-
-export const dynamic = "force-dynamic";

@@ -20,8 +20,6 @@ import { tickerDecision } from "@/engine/ticker-decision";
 import { pageMetadata } from "@/i18n/metadata";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 
-export const dynamic = "force-dynamic";
-
 export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
   const locale = await resolveLocale(params);
   const m = getMessages(locale);

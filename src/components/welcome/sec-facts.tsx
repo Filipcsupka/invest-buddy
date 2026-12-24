@@ -9,13 +9,13 @@ import s from "./story.module.css";
  * companyfacts by scripts/welcome-sec-facts.ts and committed as sec-facts.json. Plain facts with the filing link: no score, no rule
  * state, no colour that could read as good or bad.
  */
-export function SecFacts({ locale }: { locale: Locale }) {
+export function SecFacts({ locale, embedded = false }: { locale: Locale; embedded?: boolean }) {
   const t = getWelcomeStoryMessages(locale).facts;
   const tag = intlTag[locale];
   const money = new Intl.NumberFormat(tag, { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
   const change = new Intl.NumberFormat(tag, { style: "percent", signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
-    <section className={`frame ${w.section}`} aria-labelledby="facts-title">
+    <section className={embedded ? undefined : `frame ${w.section}`} aria-labelledby="facts-title">
       <header className={w.head}>
         <div>
           <h2 id="facts-title" className={w.h2}>{t.title}</h2>

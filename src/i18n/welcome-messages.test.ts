@@ -23,5 +23,5 @@ it.each([["welcome", getWelcomeMessages], ["auth", getAuthMessages]] as const)("
 it("keeps the Slovak copy translated", () => {
   const en = Object.fromEntries(leaves(getWelcomeMessages("en")));
   const same = Object.entries(Object.fromEntries(leaves(getWelcomeMessages("sk")))).filter(([key, value]) => en[key] === value && /[a-z]{4,}/i.test(value)).map(([key]) => key);
-  expect(same.filter((key) => !["tiers.plusTitle", "areas.items.etfs.title"].includes(key))).toEqual([]);
+  expect(same.filter((key) => key !== "areas.items.etfs.title")).toEqual([]);
 });

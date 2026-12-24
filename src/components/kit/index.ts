@@ -10,6 +10,7 @@ export { TierBadge, TierFrame, LockCard, TierBanner, type LockCardProps } from "
 export { SectionHead, type SectionHeadProps } from "./section-head";
 export { AreaChip, areaLabel, type Area } from "./area-chip";
 export { DataTable, DataTableEmpty, type DataTableProps } from "./data-table";
+export { IntentLink } from "./intent-link";
 export { StateIcon, IconLock, IconPause, IconPlay, ResultMark } from "./kit-icons";
 export { Motion } from "./motion";
 export { MotionRoot } from "./motion-root";

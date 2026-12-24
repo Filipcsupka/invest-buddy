@@ -1,9 +1,14 @@
 import { withPageLog } from "@/app/page-log";
 import type { Metadata } from "next";
 import { callbackError, safeNext } from "@/auth/client-api";
+import Link from "next/link";
+import { lockedAreaForPath } from "@/app/[locale]/(app)/plus-preview/areas";
 import { AuthForm } from "@/components/auth/auth-form";
 import { ResultMark } from "@/components/kit";
+import { ChipTag } from "@/components/welcome/chip";
+import { getMessages } from "@/i18n";
 import { getAuthMessages } from "@/i18n/auth-messages";
+import { getIdentityMessages } from "@/i18n/identity-messages";
 import { pageMetadata } from "@/i18n/metadata";
 import { getWelcomeMessages } from "@/i18n/welcome-messages";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
@@ -28,9 +33,20 @@ async function SignIn({ params, searchParams }: Props) {
   const error = callbackError(first(query.error));
   const mode = first(query.mode) === "sign-in" ? "sign-in" : "sign-up";
   const w = getWelcomeMessages(locale).tiers;
+  const t = getAuthMessages(locale);
+  const id = getIdentityMessages(locale);
+  const asked = lockedAreaForPath(locale, next);
   return (
     <div className={`frame ${styles.page}`}>
-      <section className={`kit-card ${styles.card}`} aria-label={getAuthMessages(locale).title}>
+      {asked && (
+        <aside className={styles.asked} aria-label={t.asked.label} data-asked={asked.key} data-plan={asked.plan}>
+          <p className={styles.askedLabel}>{t.asked.label}</p>
+          <p className={styles.askedPage}><strong>{asked.name}</strong><ChipTag chip={asked.plan === "free" ? "free" : "plus"} label={asked.plan === "owner" ? getMessages(locale).nav.ownerOnly : asked.plan === "free" ? id.freeAccount : asked.plan === "passive" ? id.plan.passive : id.plus} /></p>
+          <p>{t.asked[asked.plan]}</p>
+          {asked.plan !== "owner" && <Link href={`/${locale}/pricing`} prefetch={false}>{t.asked.plans}</Link>}
+        </aside>
+      )}
+      <section className={`kit-card ${styles.card}`} aria-label={t.title}>
         <AuthForm locale={locale} next={next} error={error} mode={mode} headingLevel={1} available={flags().AUTH} />
       </section>
       <aside className={styles.side} aria-labelledby="free-includes">

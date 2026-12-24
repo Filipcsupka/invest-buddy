@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { withPageLog } from "@/app/page-log";
 import { Disclaimer } from "@/components/disclaimer";
 import { DataTable } from "@/components/kit";
@@ -13,8 +13,6 @@ import { assertViewable } from "@/markets/gate";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 import { figure, formatUtcTime } from "../economy/format";
 import styles from "../economy/flow.module.css";
-
-export const dynamic = "force-dynamic";
 
 type Search = { ticker?: string | string[]; tag?: string | string[] };
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -56,13 +54,13 @@ async function News({ params, searchParams }: LocaleParams & { searchParams?: Pr
           </label>
           {tag ? <input type="hidden" name="tag" value={tag} /> : null}
           <button className="button" type="submit">{m.common.apply}</button>
-          {ticker || tag ? <Link className="button secondary" href={href({})}>{m.common.reset}</Link> : null}
+          {ticker || tag ? <IntentLink className="button secondary" href={href({})}>{m.common.reset}</IntentLink> : null}
         </form>
         {tagOptions.length ? <div className="rp-filter-codes">
           <span id="tag-filter">{n.tagsTitle}</span>
           <nav className="kit-tabs" aria-labelledby="tag-filter">
-            <Link href={href({ ticker })} aria-current={tag ? undefined : "page"}>{m.common.all}</Link>
-            {tagOptions.map((item) => <Link key={item.tag} href={href({ ticker, tag: item.tag })} aria-current={tag === item.tag ? "page" : undefined}>{item.tag.toLowerCase()}</Link>)}
+            <IntentLink href={href({ ticker })} aria-current={tag ? undefined : "page"}>{m.common.all}</IntentLink>
+            {tagOptions.map((item) => <IntentLink key={item.tag} href={href({ ticker, tag: item.tag })} aria-current={tag === item.tag ? "page" : undefined}>{item.tag.toLowerCase()}</IntentLink>)}
           </nav>
         </div> : null}
       </div>
@@ -77,7 +75,7 @@ async function News({ params, searchParams }: LocaleParams & { searchParams?: Pr
               <a className={styles.headline} href={item.link} target="_blank" rel="noopener noreferrer nofollow" aria-label={fill(n.opens, { title: item.title })}>{item.title}</a>
             </th>
             <td><span className={styles.chips}>
-              {item.symbols.slice(0, SHOWN_TICKERS).map((symbol) => <Link key={symbol} className={styles.chip} href={href({ ticker: symbol, tag })}>{symbol}</Link>)}
+              {item.symbols.slice(0, SHOWN_TICKERS).map((symbol) => <IntentLink key={symbol} className={styles.chip} href={href({ ticker: symbol, tag })}>{symbol}</IntentLink>)}
               {item.symbols.length > SHOWN_TICKERS ? <span className={styles.chip} title={item.symbols.slice(SHOWN_TICKERS).join(", ")}>{fill(n.more, { n: item.symbols.length - SHOWN_TICKERS })}</span> : null}
             </span></td>
             <td className="num">{figure(locale, item.polarity, m.common.dash)}</td>

@@ -1,5 +1,5 @@
 import { DualScores } from "@/components/dual-scores";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { requireStockData } from "@/app/[locale]/(app)/owner/data/access";
 import type { Metadata } from "next";
 import { withPageLog } from "@/app/page-log";
@@ -20,7 +20,7 @@ import { getViewer } from "@/viewer/get-viewer";
 import type { Viewer } from "@/viewer/viewer";
 import { getTierMessages } from "@/i18n/tier-messages";
 import { getTierListsMessages } from "@/i18n/tier-lists-messages";
-import { toRow } from "@/components/view-model";
+import { toRankRow, toRow } from "@/components/view-model";
 import { DataStatus } from "@/components/data-status";
 import { currentSignals } from "@/data/held-signals";
 import { brokerSymbolsForOwner, latestPortfolio, latestScores } from "@/data/store";
@@ -38,6 +38,10 @@ import { verdictLabel, pathLabel } from "@/i18n/ticker-decision";
 import { getScannerBentoMessages } from "@/i18n/scanner-bento-messages";
 import { latestShareCounts } from "@/data/flag-facts";
 import { latestShortlist, shortlistAccess, shortlistTopN, withModelLens } from "@/data/shortlist";
+import { getStocksFilterMessages } from "@/i18n/stocks-filter-messages";
+import { getWatchlistMessages } from "@/i18n/watchlist-messages";
+import { WatchStar } from "@/components/watchlist/watch-star";
+import { WatchlistFilter } from "@/components/watchlist/watchlist-filter";
 import { ShortlistLock } from "@/components/shortlist-view";
 import { ShortlistTopPicks } from "@/components/shortlist-top-picks";
 import { filtersHref, parseFilters, type Query, type ScannerFilters, type ScannerState } from "../scanner/filters";
@@ -49,7 +53,6 @@ import { ScannerGroup } from "../scanner/group";
 import styles from "../scanner/scanner.module.css";
 import { groupState, scannerListing, scannerStates } from "./rows";
 
-export const dynamic = "force-dynamic";
 type Props = LocaleParams & { searchParams: Promise<Query> };
 function pageHref(locale: Locale, filters: ScannerFilters, page: number): string {
   const href = filtersHref(locale, filters, filters.floor);
@@ -74,23 +77,23 @@ const copy = {
 function FilterForm({ locale, filters, sectors, viewer }: { locale: Locale; filters: ScannerFilters; sectors: string[]; viewer: Viewer }) {
   const m = getMessages(locale);
   const c = copy[locale];
-  const sc = getScreenMessages(locale);
+  const sf = getStocksFilterMessages(locale);
+  const advanced = [filters.source, filters.min !== null, filters.max !== null, filters.f !== null, filters.t !== null, filters.m !== null, filters.sort !== "score", filters.held].filter(Boolean).length;
   const options = (max: number) => Array.from({ length: max + 1 }, (_, n) => <option key={n} value={n}>{n}</option>);
   return <form action={`/${locale}/stocks`} method="get" className={styles.filters} aria-label={m.scanner.filterLabel}>
-    <h2 className={styles.railTitle}>{sc.filters}</h2>
     {filters.preset && <input type="hidden" name="preset" value={filters.preset} />}
     {!filters.floor && <input type="hidden" name="floor" value="off" />}
     <label>{m.scanner.searchLabel}<input type="search" name="q" defaultValue={filters.q} placeholder={m.scanner.searchPlaceholder} maxLength={80} /></label>
     <label>{m.scanner.filterLabel}<select name="state" defaultValue={filters.state}><option value="">{m.scanner.allStates}</option>{scannerStates.map((state) => <option key={state} value={state}>{state === "drawdown" ? `${verdictLabel(locale, "buy", flags().ADVICE_OUTPUT)} · ${pathLabel(locale, "drawdown")}` : state === "setup" ? `${verdictLabel(locale, "buy", flags().ADVICE_OUTPUT)} · ${pathLabel(locale, "trend")}` : state === "wait" ? verdictLabel(locale, "hold", flags().ADVICE_OUTPUT) : state === "broken" ? verdictLabel(locale, "thesis-broken", flags().ADVICE_OUTPUT) : state === "watch" ? verdictLabel(locale, "watch", flags().ADVICE_OUTPUT) : verdictLabel(locale, "insufficient", flags().ADVICE_OUTPUT)}</option>)}</select></label>
     <label>{c.sector}<select name="sector" defaultValue={filters.sector}><option value="">{c.all}</option>{sectors.map((sector) => <option key={sector} value={sector}>{sectorLabel(locale, sector)}</option>)}</select></label>
-    <PaywallSegment id="scanner-filters-advanced" viewer={viewer} locale={locale}><div className={styles.advanced}>
+    <details className={styles.more} open={advanced > 0}><summary>{advanced ? fill(sf.moreActive, { n: advanced }) : sf.more}</summary><PaywallSegment id="scanner-filters-advanced" viewer={viewer} locale={locale}><div className={styles.advanced}>
     <label>{c.source}<select name="source" defaultValue={filters.source}><option value="">{c.all}</option><option value="guide">{c.guide}</option><option value="discovery">{c.discovery}</option><option value="sample extension">{c.extension}</option></select></label>
     <fieldset className={styles.range}><legend>{c.score}</legend><label>{c.minimum}<select name="min" defaultValue={filters.min ?? ""}><option value="">{c.all}</option>{options(25)}</select></label><label>{c.maximum}<select name="max" defaultValue={filters.max ?? ""}><option value="">{c.all}</option>{options(25)}</select></label></fieldset>
     {([["f", c.f, 10], ["t", c.t, 10], ["m", c.m, 5]] as const).map(([key, label, max]) => <label key={key}>{label}<select name={key} defaultValue={filters[key] ?? ""}><option value="">{c.all}</option>{options(max)}</select></label>)}
     <label>{c.sort}<select name="sort" defaultValue={filters.sort}><option value="score">{m.table.score}</option><option value="ticker">{m.table.ticker}</option><option value="sector">{m.table.sector}</option><option value="f">{m.groups.fundamentals}</option><option value="t">{m.groups.technical}</option><option value="m">{m.groups.macro}</option><option value="state">{m.table.state}</option></select></label>
     <label className={styles.check}><input type="checkbox" name="held" value="yes" defaultChecked={filters.held} />{c.held}</label>
-    </div></PaywallSegment>
-    <div className={styles.actions}><button className="button" type="submit">{c.apply}</button><Link className="button secondary" href={`/${locale}/stocks`}>{c.clear}</Link></div>
+    </div></PaywallSegment></details>
+    <div className={styles.actions}><button className="button" type="submit">{c.apply}</button><IntentLink className="button secondary" href={`/${locale}/stocks`}>{c.clear}</IntentLink></div>
   </form>;
 }
 
@@ -109,10 +112,9 @@ function PresetBar({ locale, filters, counts, total, viewer }: { locale: Locale;
         return <li key={preset.id}><span className={styles.preset} aria-disabled="true"><span className={styles.presetName}><span className={styles.presetText}>{text.name}</span></span><span className={styles.presetMeta}><IconLock />{lock}</span></span></li>;
       }
       const rules = preset.kind === "profile" ? profileCopy[locale].profile : preset.kind === "rules" ? ruleCountLabel(locale, preset.rules.length) : fill(s.presetAny, { count: preset.rules.length });
-      return <li key={preset.id}><Link className={styles.preset} href={href(preset.id)} aria-current={filters.preset === preset.id ? "true" : undefined} title={text.note}>
-        <span className={styles.presetName}><span className={styles.presetText}>{text.name}</span>{isChangePreset(preset.id) && viewer.tier === "admin" ? <TierBadge segmentId="scanner-streak" label={getTierMessages(locale).badge} title={getTierMessages(locale).badgeHint} /> : null}</span><span className={styles.presetMeta}>{fill(s.presetMeta, { rules, count: counts[preset.id] ?? 0, total })}</span></Link></li>;
+      return <li key={preset.id}><IntentLink className={styles.preset} href={href(preset.id)} aria-current={filters.preset === preset.id ? "true" : undefined} title={text.note}>
+        <span className={styles.presetName}><span className={styles.presetText}>{text.name}</span>{isChangePreset(preset.id) && viewer.tier === "admin" ? <TierBadge segmentId="scanner-streak" label={getTierMessages(locale).badge} title={getTierMessages(locale).badgeHint} /> : null}</span><span className={styles.presetMeta}>{fill(s.presetMeta, { rules, count: counts[preset.id] ?? 0, total })}</span></IntentLink></li>;
     })}</ul>
-    {filters.preset && <p className="small">{fill(s.presetActive, { name: s.presets[filters.preset].name })} <Link href={`/${locale}/stocks`}>{s.presetClear}</Link></p>}
   </nav>;
 }
 
@@ -134,26 +136,27 @@ async function Scanner({ params, searchParams }: Props) {
   const query = await searchParams;
   const filters = limitFiltersFor(viewer, parseFilters(query));
   const access = shortlistAccess(viewer);
-  const [data, portfolio, streakData, horizons, shortlist] = await Promise.all([latestScores(), latestPortfolio(), ruleStreaks(), publicHorizons(), access === "full" ? latestShortlist().then((list) => list && withModelLens(list, viewer)) : null]);
   // A free viewer gets no streak data, neither in the column nor in the change presets.
-  const streaks = viewer.tier === "free" ? {} : streakData;
+  const [data, portfolio, streaks, horizons, shortlist] = await Promise.all([latestScores(), latestPortfolio(), viewer.tier === "free" ? Promise.resolve<Record<string, RuleStreak>>({}) : ruleStreaks(), publicHorizons(), access === "full" ? latestShortlist().then((list) => list && withModelLens(list, viewer)) : null]);
   const held = new Set(portfolio?.weights.filter((row) => row.weightPercent > 0).map((row) => row.symbol.toUpperCase()) ?? []);
-  const brokerSymbols = viewer.owner ? await brokerSymbolsForOwner() : {};
-  const signals = await currentSignals(data.lastUpdated ?? data.rows[0]?.result.asOf ?? "", data.rows.map((row) => row.instrument.ticker), [...held]);
+  const tickers = data.rows.map((row) => row.instrument.ticker);
+  const [brokerSymbols, signals, shares] = await Promise.all([viewer.owner ? brokerSymbolsForOwner() : Promise.resolve<Record<string, string>>({}), currentSignals(data.lastUpdated ?? data.rows[0]?.result.asOf ?? "", tickers, [...held]), latestShareCounts(tickers)]);
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
   const screenRow = (row: (typeof data.rows)[number]) => {
     const brokerSymbol = held.has(row.instrument.ticker) ? brokerSymbols[row.instrument.ticker] : undefined;
     const instrument = brokerSymbol && row.instrument.identity ? { ...row.instrument, identity: { ...row.instrument.identity, brokerSymbol } } : row.instrument;
     return toRow(locale, { ...row, instrument }, signalBySymbol.get(row.instrument.ticker), held.has(row.instrument.ticker));
   };
+  const rankRow = (row: (typeof data.rows)[number]) => toRankRow(locale, row, signalBySymbol.get(row.instrument.ticker), held.has(row.instrument.ticker));
   const sectors = [...new Set(data.rows.map((row) => row.instrument.sector))].sort((a, b) => a.localeCompare(b, locale));
-  const shares = await latestShareCounts(data.rows.map((row) => row.instrument.ticker));
   const floorData = Object.fromEntries(data.rows.map((row) => [row.instrument.ticker, floorMetrics(row.result.inputs?.bars ?? [], shares[row.instrument.ticker])]));
   const fl = getScannerFloorMessages(locale);
   const million = (usd: number) => fl.millions.replace("{n}", new Intl.NumberFormat(intlTag[locale]).format(usd / 1_000_000));
-  const { unflooredCount, stateBaseCount, visible, pages, page, start, pageRows, presetCounts, stateCounts } = scannerListing({ rows: data.rows, filters, query, held, locale, streaks, floorData, horizons, screenRow });
+  const { unflooredCount, stateBaseCount, visible, pages, page, start, pageRows, presetCounts, stateCounts } = scannerListing({ rows: data.rows, filters, query, held, locale, streaks, floorData, horizons, rankRow, screenRow });
   const s = m.scanner;
   const sc = getScreenMessages(locale);
+  const sf = getStocksFilterMessages(locale);
+  const watch = getWatchlistMessages(locale);
   const h = getHeatmapMessages(locale);
   const bento = getScannerBentoMessages(locale);
   const stateLabels = Object.fromEntries(scannerStates.map((state) => [state, state === "drawdown" ? `${verdictLabel(locale, "buy", flags().ADVICE_OUTPUT)} · ${pathLabel(locale, "drawdown")}` : state === "setup" ? `${verdictLabel(locale, "buy", flags().ADVICE_OUTPUT)} · ${pathLabel(locale, "trend")}` : state === "wait" ? verdictLabel(locale, "hold", flags().ADVICE_OUTPUT) : state === "broken" ? verdictLabel(locale, "thesis-broken", flags().ADVICE_OUTPUT) : state === "watch" ? verdictLabel(locale, "watch", flags().ADVICE_OUTPUT) : verdictLabel(locale, "insufficient", flags().ADVICE_OUTPUT)])) as Record<ScannerState, string>;
@@ -163,39 +166,31 @@ async function Scanner({ params, searchParams }: Props) {
   return <div className={appPageClass}>
     <AppPageHead area={<AreaChip locale={locale} area="stocks" />} title={getNavSectionsMessages(locale).stocksTitle} sample={data.sample} sampleText={m.common.sample} lede={m.meta.scannerDescription}
       meta={<DataStatus locale={locale} lastUpdated={data.lastUpdated} stale={data.stale} />}
-      actions={<><Link className="button secondary" href={`/${locale}/heatmap`}>{h.navLabel}</Link><Link className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</Link></>} />
+      actions={<><IntentLink className="button secondary" href={`/${locale}/heatmap`}>{h.navLabel}</IntentLink><IntentLink className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</IntentLink></>} />
     <HeadDisclosure text={m.common.operatorDisclosure} />
-    {access === "locked" ? <ShortlistLock locale={locale} /> : shortlist ? <ShortlistTopPicks locale={locale} data={{ ...shortlist, identities: Object.fromEntries(Object.entries(shortlist.identities ?? {}).map(([ticker, identity]) => [ticker, held.has(ticker) && brokerSymbols[ticker] ? { ...identity, brokerSymbol: brokerSymbols[ticker] } : identity])) }} limit={shortlistTopN()} variant="scanner" /> : null}
-    <ScannerBento locale={locale} counts={stateCounts} total={stateBaseCount} labels={stateLabels}
-      href={(state) => `${filtersHref(locale, { ...filters, state }, filters.floor)}#scanner-group-${state}`} />
-    <PresetBar locale={locale} filters={filters} counts={presetCounts} total={data.rows.length} viewer={viewer} />
-    <div className={styles.wrap}><div className={styles.layout}>
-    <aside className={styles.rail} aria-label={sc.filters}><FilterForm locale={locale} filters={filters} sectors={sectors} viewer={viewer} /></aside>
     <div className={styles.results}>
+    <FilterForm locale={locale} filters={filters} sectors={sectors} viewer={viewer} />
     <div className={styles.toolbar}>
       <p className={styles.summary} aria-live="polite">{fill(filters.floor ? fl.result : fl.resultOff, { count: visible.length, total: data.rows.length })}{" "}
-        <Link className={styles.floorLink} href={filtersHref(locale, filters, !filters.floor)}>{filters.floor ? fl.remove : fl.apply}</Link></p>
-      <div className={styles.notes}>
-        <p>{fill(filters.floor ? fl.rule : fl.ruleOff, { volume: million(SCANNER_FLOOR.minAvgDollarVolumeUsd), days: SCANNER_FLOOR.days, cap: million(SCANNER_FLOOR.minMarketCapUsd) })}{filters.floor ? ` ${hiddenText(locale, unflooredCount - visible.length)}` : ""}</p>
-        <p>{c.sourceNote}</p>
-        <PaywallSegment id="scanner-streak" viewer={viewer} locale={locale}><p>{getTierListsMessages(locale).streakNote}</p></PaywallSegment>
-      </div>
+        <IntentLink className={styles.floorLink} href={filtersHref(locale, filters, !filters.floor)}>{filters.floor ? fl.remove : fl.apply}</IntentLink></p>
+      {filters.preset && <p className={styles.activePreset}>{fill(s.presetActive, { name: s.presets[filters.preset].name })} <IntentLink href={`/${locale}/stocks`}>{s.presetClear}</IntentLink></p>}
+      <WatchlistFilter locale={locale} listId="scanner-results" tickers={pageRows.map((row) => row.ticker)} labels={{ filter: sf.watchlist, empty: sf.watchlistEmpty, storage: watch.storage, saved: watch.saved }} />
     </div>
     <PaywallSegment id="scanner-rows-full" viewer={viewer} locale={locale}><section id="scanner-results" className={styles.groups} aria-label={m.scanner.title}>
       {shownStates.map((state) => {
         const groupRows = pageRows.filter((row) => groupState(row) === state);
         const groupOffset = visible.slice(0, start).filter((row) => groupState(row) === state).length;
         return <ScannerGroup key={state} state={state} label={stateLabels[state]} count={stateCounts[state]} range={bento[state]} first={state === firstNonEmpty} selected={filters.state === state}>
-          <DataTable label={`${stateLabels[state]} · ${m.scanner.title}`} density="compact" describedBy="scanner-disclaimer" stickyFirst className={styles.groupTable}>
+          <DataTable label={`${stateLabels[state]} · ${m.scanner.title}`} density="compact" bounded={false} describedBy="scanner-disclaimer" stickyFirst className={styles.groupTable}>
         <caption className="visually-hidden">{stateLabels[state]}</caption>
         <colgroup><col className={styles.companyCol} /><col className={styles.sectorCol} /><col className={styles.scoreCol} /><col className={styles.rulesCol} /><col className={styles.stateCol} /></colgroup>
-        <thead><tr><th scope="col">{sc.rankShort} · {m.table.ticker}</th><th scope="col" className={`col-sector ${styles.colSector}`}>{m.table.sector}</th><th scope="col">{locale === "sk" ? "Údaje o firme / Technické skóre" : "Company data / Technical score"}</th><th scope="col">{locale === "sk" ? "Základné pravidlá · údaje" : "Core rules · data"}</th><th scope="col">{m.status.columns.status}</th></tr></thead>
+        <thead><tr><th scope="col">{sc.rankShort} · {m.table.ticker}</th><th scope="col" className="col-sector">{m.table.sector}</th><th scope="col">{locale === "sk" ? "Údaje o firme / Technické skóre" : "Company data / Technical score"}</th><th scope="col" className="num">{locale === "sk" ? "Základné pravidlá · údaje" : "Core rules · data"}</th><th scope="col">{m.status.columns.status}</th></tr></thead>
         <tbody>{groupRows.length ? groupRows.map((row, index) => {
           const chipState = kitState(row.state, Boolean(row.pullbackLabel));
           const stateText = row.pullbackLabel ?? row.stateLabel;
-          return <tr key={row.ticker} data-state={groupState(row)}>
-            <th scope="row" className={`col-company ${styles.company}`}><span className={styles.rank} aria-label={`${sc.rank} ${groupOffset + index + 1}`}>{groupOffset + index + 1}</span><span className={styles.who}><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link><span className="company-name">{row.name}{row.collectOnly ? <span className="tag">{m.common.extended}</span> : null}{floorState(floorData[row.ticker]) === "unknown" ? <span className="tag" title={fl.noDataNote}>{fl.noData}</span> : null}</span><InstrumentIdentityLine identity={row.identity} locale={locale} compact /></span></th>
-            <td className={`col-sector muted ${styles.colSector}`}><span className={styles.mobileLabel}>{m.table.sector}</span>{row.sector}</td>
+          return <tr key={row.ticker} data-state={groupState(row)} data-ticker={row.ticker}>
+            <th scope="row" className={`col-company ${styles.company}`}><span className={styles.rank} aria-label={`${sc.rank} ${groupOffset + index + 1}`}>{groupOffset + index + 1}</span><WatchStar ticker={row.ticker} labels={watch} /><span className={styles.who}><IntentLink className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</IntentLink><span className="company-name">{row.name}{row.collectOnly ? <span className="tag">{m.common.extended}</span> : null}{floorState(floorData[row.ticker]) === "unknown" ? <span className="tag" title={fl.noDataNote}>{fl.noData}</span> : null}</span><InstrumentIdentityLine identity={row.identity} locale={locale} compact /></span></th>
+            <td className="col-sector muted"><span className={styles.mobileLabel}>{m.table.sector}</span>{row.sector}</td>
             <td className={styles.score}>
               <span className={styles.mobileLabel}>{m.table.score}</span>
               {row.scores ? <DualScores locale={locale} scores={row.scores} drawdown={row.drawdownEntry} compact /> : m.common.noScore}
@@ -207,12 +202,21 @@ async function Scanner({ params, searchParams }: Props) {
       </DataTable></ScannerGroup>;
       })}
     </section>{pages > 1 && <nav aria-label={s.paginationLabel} className={styles.actions}>
-      {page > 1 ? <Link className="button secondary" href={`${pageHref(locale, filters, page - 1)}#scanner-results`}>{s.previousPage}</Link> : null}
+      {page > 1 ? <IntentLink className="button secondary" href={`${pageHref(locale, filters, page - 1)}#scanner-results`}>{s.previousPage}</IntentLink> : null}
       <span>{fill(s.pageOf, { page, pages })}</span>
-      {page < pages ? <Link className="button secondary" href={`${pageHref(locale, filters, page + 1)}#scanner-results`}>{s.nextPage}</Link> : null}
+      {page < pages ? <IntentLink className="button secondary" href={`${pageHref(locale, filters, page + 1)}#scanner-results`}>{s.nextPage}</IntentLink> : null}
     </nav>}</PaywallSegment>
     <p className="disclaimer is-compact" id="scanner-disclaimer">{m.common.disclaimer}</p>
-    </div></div></div>
+    <div className={styles.notes}>
+      <p>{fill(filters.floor ? fl.rule : fl.ruleOff, { volume: million(SCANNER_FLOOR.minAvgDollarVolumeUsd), days: SCANNER_FLOOR.days, cap: million(SCANNER_FLOOR.minMarketCapUsd) })}{filters.floor ? ` ${hiddenText(locale, unflooredCount - visible.length)}` : ""}</p>
+      <p>{c.sourceNote}</p>
+      <PaywallSegment id="scanner-streak" viewer={viewer} locale={locale}><p>{getTierListsMessages(locale).streakNote}</p></PaywallSegment>
+    </div>
+    <ScannerBento locale={locale} counts={stateCounts} total={stateBaseCount} labels={stateLabels}
+      href={(state) => `${filtersHref(locale, { ...filters, state }, filters.floor)}#scanner-group-${state}`} />
+    {access === "locked" ? <ShortlistLock locale={locale} /> : shortlist ? <ShortlistTopPicks locale={locale} data={{ ...shortlist, identities: Object.fromEntries(Object.entries(shortlist.identities ?? {}).map(([ticker, identity]) => [ticker, held.has(ticker) && brokerSymbols[ticker] ? { ...identity, brokerSymbol: brokerSymbols[ticker] } : identity])) }} limit={shortlistTopN()} variant="scanner" /> : null}
+    <PresetBar locale={locale} filters={filters} counts={presetCounts} total={data.rows.length} viewer={viewer} />
+    </div>
   </div>;
 }
 

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import type { Locale } from "@/i18n";
 import type { AssetSummary } from "@/db/markets";
 import { getMarketsMessages } from "@/i18n/markets-messages";
@@ -18,7 +18,7 @@ export function AssetTable({ locale, rows, caption, basePath }: { locale: Locale
       <th scope="col">{m.trend30}</th>
     </tr></thead>
     <tbody>{rows.map((row) => <tr key={row.symbol}>
-      <th scope="row"><Link href={`/${locale}/${basePath}/${encodeURIComponent(row.code)}`}>{row.name}</Link><span className={s.code}>{row.code}{row.currency && row.currency !== "NA" ? ` · ${row.currency}` : ""}</span></th>
+      <th scope="row"><IntentLink href={`/${locale}/${basePath}/${encodeURIComponent(row.code)}`}>{row.name}</IntentLink><span className={s.code}>{row.code}{row.currency && row.currency !== "NA" ? ` · ${row.currency}` : ""}</span></th>
       <td className={s.right}>{level(locale, row.last)}</td>
       <td>{day(locale, row.lastDate)}</td>
       <td className={s.right}>{signedRatio(locale, row.change1d)}</td>

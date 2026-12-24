@@ -312,6 +312,37 @@
 .rp-snapshot {
   margin-top: var(--s3);
 }
+.rp-snapshot-link a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  color: inherit;
+  font-weight: 600;
+  font-size: var(--t-sm);
+  text-decoration: none;
+}
+.rp-snapshot-link a::before {
+  content: "";
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: -45deg;
+}
+.rp-snapshot-link a:hover {
+  color: var(--signal);
+}
+.rp-pages {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
 .rp-perf .kpi-row {
   gap: var(--s3);
   background: none;

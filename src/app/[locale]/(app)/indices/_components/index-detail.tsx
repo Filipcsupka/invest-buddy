@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { getMessages, type Locale } from "@/i18n";
 import { formatNumber } from "@/i18n";
 import { indexMessages } from "@/i18n/index-messages";
@@ -47,7 +47,7 @@ export function IndexDetail({ locale, summary, analytics, rating, bars, componen
     .filter(([, value]) => value !== null);
   return <div className="frame page"><RecordHead area={<AreaChip locale={locale} area="indices" />} title={summary.name} lede={vix ? m.volatilityLede : m.detailLede}
     meta={<><span className="rp-pill num">{summary.code}{summary.currency && summary.currency !== "NA" ? ` · ${summary.currency}` : ""}</span><span className="rp-pill num">{m.asOf} {day(locale, rating?.asOf ?? p.asOf)}</span></>}
-    actions={<><Link className="button secondary" href={`/${locale}/indices`}>{m.back}</Link><Link className="button secondary" href={`/${locale}/indices#index-rating`}>{m.methodology}</Link></>} />
+    actions={<><IntentLink className="button secondary" href={`/${locale}/indices`}>{m.back}</IntentLink><IntentLink className="button secondary" href={`/${locale}/indices#index-rating`}>{m.methodology}</IntentLink></>} />
     <div className={s.stack}><OperatorDisclosure text={getMessages(locale).common.operatorDisclosure} />
       <div className={s.ratingLead}><div><span className={s.ratingLabel}>{vix ? m.volatilityContext : m.rating}</span><div className={s.ratingTitle}>{status}</div>{!vix && rating?.score !== null && rating?.score !== undefined ? <p className={s.score}><strong className="num">{rating.score}</strong> {m.outOf}</p> : null}</div>
         <div className={s.ratingMeta}>{!vix && rating ? <><p><strong>{m.basis}</strong> {basis?.label ?? m.notEnough}</p>{basis ? <p>{basis.description}</p> : null}<p><strong>{m.coverage}</strong> {percent(locale, rating.coveragePct, 0)}</p></> : null}{vix && rating?.volatilityRegime?.percentile !== null && rating?.volatilityRegime?.percentile !== undefined ? <p><strong>{m.percentile}</strong> {percent(locale, rating.volatilityRegime.percentile, 0)}</p> : null}<p><strong>{m.asOf}</strong> {day(locale, rating?.asOf ?? p.asOf)}</p></div></div>

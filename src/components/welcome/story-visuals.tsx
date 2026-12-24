@@ -1,21 +1,21 @@
 import type { CSSProperties } from "react";
 import { SampleStamp } from "@/components/operator-disclosure";
-import { CORE_RULES } from "@/engine/display-score";
-import { fill, formatScorePercent, getMessages, locales, type Locale } from "@/i18n";
+import { fill, getMessages, type Locale } from "@/i18n";
+import { dualWords } from "@/i18n/dual-score";
 import { ruleGroups, type StateKey } from "@/i18n/rules";
-import { rejectionChecks, ruleDetail, rulePointsText, ruleThreshold } from "@/i18n/score-text";
+import { ruleDetail, rulePointsText, ruleThreshold } from "@/i18n/score-text";
 import { getWelcomeStoryMessages } from "@/i18n/welcome-messages-story";
 import { Chip, G, Mark } from "./glyphs";
-import { sampleHistory, sampleRows, type SampleRow } from "./sample-data";
+import { sampleHistory, sampleRows } from "./sample-data";
 import s from "./story.module.css";
 
 /*
- * Data-rich blocks for the Welcome story. Every figure here is SAMPLE data from the invented sample universe, scored by the real engine,
- * except the counts in NumberTiles, which are read from the published rule set itself. Nothing reads the store or the network.
+ * Data-rich blocks for the Welcome story. Every figure here is SAMPLE data from the invented sample universe, scored by the real engine.
+ * Nothing reads the store or the network.
  * Markup is kept lean on purpose (styling by structure, not a class per cell): every element is sent twice, as HTML and RSC payload.
  */
 
-const pct = (locale: Locale, n: number) => formatScorePercent(locale, n);
+const SCORE_KEYS = { fundamentals: "data", technical: "technical", macro: "macro" } as const;
 const ORDER: StateKey[] = ["setup", "watch", "wait", "ignore", "broken", "insufficient"];
 const v = (n: number) => ({ "--v": Math.round(n * 1000) / 1000 }) as CSSProperties;
 
@@ -28,31 +28,6 @@ function CardHead({ title, lede, stamp }: { title: string; lede?: string; stamp?
       </div>
       {stamp ? <SampleStamp text={stamp} /> : null}
     </header>
-  );
-}
-
-/* ---------- The method in numbers: true, checkable counts ---------- */
-
-export function NumberTiles({ locale }: { locale: Locale }) {
-  const t = getWelcomeStoryMessages(locale).facts_tiles;
-  const [f, tech, macro] = ruleGroups.map((g) => g.max);
-  const tiles = [
-    { value: String(ruleGroups.flatMap((g) => g.rules).length), ...t.items.rules },
-    { value: String(ruleGroups.reduce((sum, g) => sum + g.max, 0)), label: t.items.points.label, note: fill(t.items.points.note, { f: f!, t: tech!, m: macro! }) },
-    { value: String(rejectionChecks(locale, sampleRows()[0]!.result).length), ...t.items.rejections },
-    { value: String(ORDER.length), ...t.items.states },
-    { value: String(locales.length), ...t.items.languages },
-    t.items.cadence,
-  ];
-  return (
-    <dl className={s.tiles} aria-label={t.title}>
-      {tiles.map((tile) => (
-        <div key={tile.label}>
-          <dt><b className="num">{tile.value}</b> {tile.label}</dt>
-          <dd>{tile.note}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
@@ -79,9 +54,9 @@ export function UniverseGlance({ locale }: { locale: Locale }) {
       <p className={s.stripTitle}>{t.strip.title}</p>
       <ol className={s.strip}>
         {rows.map((row) => (
-          <li key={row.company.ticker} data-state={row.state} style={{ flexGrow: Math.max(row.percent ?? 30, 30) }}>
+          <li key={row.company.ticker} data-state={row.state} style={{ flexGrow: Math.max(row.scores.data.earned + row.scores.technical.earned, 6) }}>
             {row.company.ticker}
-            <span className="num">{row.percent === null ? m.states[row.state] : pct(locale, row.percent)}</span>
+            <span className="num">{row.scores.data.earned}/{row.scores.data.maximum} · {row.scores.technical.earned}/{row.scores.technical.maximum}</span>
           </li>
         ))}
       </ol>
@@ -95,11 +70,9 @@ export function UniverseGlance({ locale }: { locale: Locale }) {
 export function Checklist({ locale }: { locale: Locale }) {
   const m = getMessages(locale);
   const t = getWelcomeStoryMessages(locale).checklist;
+  const words = dualWords(locale);
   const row = sampleRows()[0]!;
   const hits = new Map(row.result.ruleHits.map((hit) => [hit.id, hit]));
-  const scored = CORE_RULES.map((rule) => ({ rule, hit: hits.get(rule.id) })).filter(({ hit }) => hit && !hit.unknown);
-  const max = scored.reduce((sum, { rule }) => sum + rule.points, 0);
-  const earned = scored.reduce((sum, { rule, hit }) => sum + (hit!.matched ? rule.points : 0), 0);
   return (
     <div className={`kit-card ${s.checklist}`}>
       <CardHead title={t.title} lede={t.lede} stamp={t.stamp} />
@@ -116,7 +89,7 @@ export function Checklist({ locale }: { locale: Locale }) {
           </thead>
           {ruleGroups.map((group) => (
             <tbody key={group.group}>
-              <tr><th scope="colgroup" colSpan={5}>{m.groups[group.group]}</th></tr>
+              <tr><th scope="colgroup" colSpan={5}>{words[SCORE_KEYS[group.group]]}</th></tr>
               {group.rules.map((rule) => {
                 const hit = hits.get(rule.id);
                 const state = !hit || hit.unknown ? "no-data" : hit.matched ? "met" : "not-met";
@@ -135,24 +108,26 @@ export function Checklist({ locale }: { locale: Locale }) {
           ))}
         </table>
       </div>
-      <p className={s.checkTotal}>{fill(t.total, { earned, max, percent: max ? pct(locale, Math.round((earned / max) * 1000) / 10) : "" })}</p>
+      <p className={s.checkTotal}>
+        {ruleGroups.map((group) => {
+          const key = SCORE_KEYS[group.group];
+          return <span key={key} data-score={key}>{words[key]} <b className="num">{row.scores[key].earned}/{row.scores[key].maximum}</b></span>;
+        })}
+      </p>
     </div>
   );
 }
 
 /* ---------- Sample scanner with score history and a Plus continuation ---------- */
 
-/** Score history as one polyline, 0 to 100 on a 32-unit box. */
-const sparkPoints = (values: (number | null)[]) =>
-  values.flatMap((value, i) => (value === null ? [] : [`${Math.round((i / (values.length - 1)) * 100)},${Math.round(30 - (value / 100) * 28)}`])).join(" ");
-
-const groupPoints = (row: SampleRow) =>
-  ruleGroups.map((g) => g.rules.reduce((sum, rule) => sum + (row.result.ruleHits.some((h) => h.id === rule.id && h.matched && !h.unknown) ? rule.points : 0), 0));
+const sparkPoints = (values: number[]) =>
+  values.map((value, i) => `${Math.round((i / (values.length - 1)) * 100)},${Math.round(30 - (value / 10) * 28)}`).join(" ");
 
 export function ScannerSample({ locale }: { locale: Locale }) {
   const m = getMessages(locale);
   const t = getWelcomeStoryMessages(locale).scanner;
   const plus = getWelcomeStoryMessages(locale).areas.chips.plus;
+  const words = dualWords(locale);
   const sessions = 20;
   return (
     <div className={`kit-card ${s.scanner}`}>
@@ -171,8 +146,9 @@ export function ScannerSample({ locale }: { locale: Locale }) {
             <tr>
               <th scope="col">{t.colCompany}</th>
               <th scope="col">{t.colState}</th>
-              <th scope="col">{t.colScore}</th>
-              <th scope="col"><abbr title={ruleGroups.map((g) => m.groups[g.group]).join(", ")}>{t.colGroups}</abbr></th>
+              <th scope="col">{words.data}</th>
+              <th scope="col">{words.technical}</th>
+              <th scope="col">{words.macro}</th>
               <th scope="col">{fill(t.colHistory, { n: sessions })}</th>
               <th scope="col"><G g="lock" />{t.colStreak}</th>
             </tr>
@@ -180,20 +156,16 @@ export function ScannerSample({ locale }: { locale: Locale }) {
           <tbody>
             {sampleRows().map((row) => {
               const history = sampleHistory(row, sessions);
-              const known = history.filter((x): x is number => x !== null);
-              const [f, tech, mac] = groupPoints(row);
               return (
                 <tr key={row.company.ticker} data-state={row.state}>
                   <th scope="row"><b>{row.company.ticker}</b>{row.company.name}</th>
                   <td><Chip state={row.state} label={m.states[row.state]} /></td>
-                  <td>{row.percent === null ? "" : pct(locale, row.percent)}<i style={v((row.percent ?? 0) / 100)} /></td>
-                  <td>{f} · {tech} · {mac}</td>
+                  {(["data", "technical"] as const).map((key) => <td key={key}>{row.scores[key].earned}/{row.scores[key].maximum}<i style={v(row.scores[key].earned / row.scores[key].maximum)} /></td>)}
+                  <td>{row.scores.macro.earned}/{row.scores.macro.maximum}</td>
                   <td>
-                    {known.length > 1 ? (
-                      <svg viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label={fill(t.historyAria, { n: sessions, from: pct(locale, known[0]!), to: pct(locale, known.at(-1)!) })}>
-                        <polyline points={sparkPoints(history)} />
-                      </svg>
-                    ) : null}
+                    <svg viewBox="0 0 100 32" preserveAspectRatio="none" role="img" aria-label={fill(t.historyAria, { n: sessions, from: history[0]!, to: history.at(-1)! })}>
+                      <polyline points={sparkPoints(history)} />
+                    </svg>
                   </td>
                   <td><span className="visually-hidden">{plus}</span><i aria-hidden="true">00</i></td>
                 </tr>
@@ -240,7 +212,7 @@ export function RecordSample({ locale }: { locale: Locale }) {
   const y = (n: number) => Math.round(H - ((n - lo) / (hi - lo)) * H);
   const path = (series: number[]) => `M${series.map((n, i) => `${x(i)} ${y(n)}`).join("L")}`;
   // Misses: sample tickers whose rules broke or fell away, at fixed weeks of the invented series.
-  const out = sampleRows().filter((row) => row.state === "broken" || row.state === "ignore").map((row) => row.company.ticker);
+  const out = sampleRows().filter((row) => row.state === "broken").map((row) => row.company.ticker);
   const misses = [{ week: 14, ticker: out[0] ?? "TDWR" }, { week: 31, ticker: out[1] ?? "SLTM" }, { week: 44, ticker: out[0] ?? "TDWR" }];
   const ticks = Array.from({ length: Math.round((hi - lo) / 5) + 1 }, (_, i) => lo + i * 5);
   return (
@@ -268,37 +240,5 @@ export function RecordSample({ locale }: { locale: Locale }) {
         </ul>
       </div>
     </figure>
-  );
-}
-
-/* ---------- Comparison: InvestBuddy, a spreadsheet, a typical screener ---------- */
-
-const MARK = { yes: ["pass", "pass"], part: ["none", "part"], no: ["fail", "fail"] } as const;
-
-export function Comparison({ locale }: { locale: Locale }) {
-  const t = getWelcomeStoryMessages(locale).compare;
-  return (
-    <div className={`kit-card ${s.compareCard}`}>
-      <CardHead title={t.title} lede={t.lede} />
-      <div className={s.tableScroll}>
-        <table className={s.vsTable}>
-          <caption className="visually-hidden">{t.title}</caption>
-          <thead>
-            <tr><th scope="col">{t.colWhat}</th><th scope="col">{t.colUs}</th><th scope="col">{t.colSheet}</th><th scope="col">{t.colTypical}</th></tr>
-          </thead>
-          <tbody>
-            {t.rows.map((row) => (
-              <tr key={row.what}>
-                <th scope="row">{row.what}</th>
-                {([[row.us, row.u], [row.sheet, row.s], [row.typical, row.t]] as const).map(([text, kind], i) => {
-                  const [result, glyph] = MARK[kind as keyof typeof MARK];
-                  return <td key={i}><Mark result={result} glyph={glyph} />{text}</td>;
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
   );
 }

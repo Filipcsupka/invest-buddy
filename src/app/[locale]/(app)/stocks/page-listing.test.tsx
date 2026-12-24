@@ -3,7 +3,7 @@ import { scoredUniverse } from "@/data/scored";
 import type { StoreRow } from "@/data/store";
 import type { RuleStreak } from "@/db/rules-streak";
 import type { PublicHorizon } from "@/data/public-horizons";
-import { byScore, toRow, type ScreenRow } from "@/components/view-model";
+import { byScore, toRankRow, toRow, type RankRow, type ScreenRow } from "@/components/view-model";
 import { filterScores, parseFilters, type Query, type ScannerFilters, type ScannerState } from "../scanner/filters";
 import { type FloorMetrics } from "../scanner/floor";
 import { matchesPreset, presets } from "../scanner/presets";
@@ -49,12 +49,14 @@ it("keeps 540-row scanner rows, order, pages, and counts identical to the existi
   const floorData = Object.fromEntries(rows.map((row, index) => [row.instrument.ticker, index % 3 === 0 ? { avgDollarVolume: 1_000_000, marketCap: 500_000_000 } : index % 3 === 1 ? { avgDollarVolume: 3_000_000, marketCap: 500_000_000 } : { avgDollarVolume: null, marketCap: null }])) as Record<string, FloorMetrics>;
   const streaks = Object.fromEntries(rows.filter((_, index) => index % 7 === 0).map((row, index) => [row.instrument.ticker, { met: [], sinceDays: 2, atLeast: false, gained: index % 2 ? [] : ["earnings"], lost: index % 2 ? ["uptrend"] : [] }])) as Record<string, RuleStreak>;
   const horizons = Object.fromEntries(rows.filter((_, index) => index % 5 === 0).map((row, index) => [row.instrument.ticker, { ticker: row.instrument.ticker, profile: index % 2 ? "sustained" : "event_driven", values: {} }])) as Record<string, PublicHorizon>;
-  const screenRow = (row: StoreRow) => {
+  const signalFor = (row: StoreRow) => {
     const index = Number(row.instrument.ticker.slice(2)) - 1;
     const action = index % 17 === 0 ? "THESIS_BROKEN" : index % 19 === 0 ? "HOLD" : index % 11 === 0 ? "ADD" : "WATCH";
-    const signal = index % 23 === 0 ? undefined : { symbol: row.instrument.ticker, asOf: row.result.asOf, action, ratings: { company: "Good", entry: "Good", catalyst: "Neutral" }, confirmedFields: ["epsBeat"], ruleHits: [], reasons: [] } as unknown as NonNullable<Parameters<typeof toRow>[2]>;
-    return toRow("en", row, signal, held.has(row.instrument.ticker));
+    return index % 23 === 0 ? undefined : { symbol: row.instrument.ticker, asOf: row.result.asOf, action, ratings: { company: "Good", entry: "Good", catalyst: "Neutral" }, confirmedFields: ["epsBeat"], ruleHits: [], reasons: [] } as unknown as NonNullable<Parameters<typeof toRow>[2]>;
   };
+  const screenRow = (row: StoreRow) => toRow("en", row, signalFor(row), held.has(row.instrument.ticker));
+  const rankRow = (row: StoreRow) => toRankRow("en", row, signalFor(row), held.has(row.instrument.ticker));
+  const rankOf = ({ ticker, sector, percent, fundamentals, technical, macro, state, drawdownEntry }: ScreenRow): RankRow => ({ ticker, sector, percent, fundamentals, technical, macro, state, drawdownEntry });
   const queries: Query[] = [
     {}, { page: "27" }, { floor: "off", source: "guide", sort: "ticker", page: "3" },
     { state: "setup", floor: "off", held: "yes", sort: "state", page: "2" },
@@ -67,7 +69,10 @@ it("keeps 540-row scanner rows, order, pages, and counts identical to the existi
   for (const query of queries) {
     const filters = parseFilters(query);
     const expected = legacy(rows, filters, query, held, streaks, floorData, horizons, screenRow);
-    const actual = scannerListing({ rows, filters, query, held, locale: "en", streaks, floorData, horizons, screenRow });
-    expect(actual).toEqual(expected);
+    let presented = 0;
+    const actual = scannerListing({ rows, filters, query, held, locale: "en", streaks, floorData, horizons, rankRow, screenRow: (row) => { presented++; return screenRow(row); } });
+    expect(actual).toEqual({ ...expected, visible: expected.visible.map(rankOf) });
+    expect(presented).toBe(expected.pageRows.length);
+    expect(presented).toBeLessThanOrEqual(20);
   }
 }, 30000);

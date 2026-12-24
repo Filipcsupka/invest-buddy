@@ -12,9 +12,6 @@ import { getLaunchMessages } from "@/i18n/launch-messages";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 import styles from "./design.module.css";
 
-// The guard reads the runtime environment, so the page is never prerendered at build time.
-export const dynamic = "force-dynamic";
-
 export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
   const locale = await resolveLocale(params);
   return { title: getKitMessages(locale).design.metaTitle, robots: { index: false, follow: false } };

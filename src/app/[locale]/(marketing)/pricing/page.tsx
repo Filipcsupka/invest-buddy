@@ -20,7 +20,6 @@ import { ACCESS_AREAS, PRICED_PLANS, planAccess, type PlanAccess, type PricedPla
 import styles from "./pricing.module.css";
 
 /* Same HTML for every visitor: no headers(), no cookies, no query read. Operate mode: plain and fast, no motion layer. */
-export const revalidate = 3600;
 
 export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
   const locale = await resolveLocale(params);
@@ -40,6 +39,7 @@ function cells(locale: Locale, id: TierId, pm: ReturnType<typeof getPricingMessa
 }
 
 export default async function Pricing({ params }: LocaleParams) {
+  "use cache";
   const locale = await resolveLocale(params);
   // A static page must not depend on flags read at build time, so the page is always open and Plus shows "opens soon". Opening
   // billing is a code change here (or a dynamic page), not a BILLING value baked into the HTML.

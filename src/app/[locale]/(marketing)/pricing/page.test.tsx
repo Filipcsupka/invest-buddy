@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { FEATURE_TIERS, TIERS, TIER_LIMITS } from "@/config/tiers";
+import { getMessages } from "@/i18n";
 import { getPricingMessages } from "@/i18n/pricing-messages";
 import { canSeeStockData } from "@/viewer/viewer";
 import { PASSIVE_PRICE, PLUS_PRICE, formatEur, yearlyPerMonth } from "@/app/[locale]/pricing/plans";
@@ -172,4 +173,12 @@ it.each(["on", "off"] as const)("pricing stock cells match the stock gate with p
     ] as const;
     expect(cells).toEqual(viewers.map((viewer) => canSeeStockData(viewer, env) ? "yes" : "no"));
   }
+});
+
+it.each(["en", "sk"] as const)("names the stock screen in the intro as the sidebar and the glossary do (%s)", (locale) => {
+  const label = getMessages(locale).nav.stockScreen;
+  const { lede } = getPricingMessages(locale).plans;
+  expect(lede).toContain(label);
+  expect(lede).not.toMatch(/scanner|skener/i);
+  expect(readFileSync("docs/glossary.md", "utf8")).toContain(`| ${getMessages("en").nav.stockScreen} | ${getMessages("sk").nav.stockScreen} |`);
 });

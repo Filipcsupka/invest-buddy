@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getIdentityMessages } from "@/i18n/identity-messages";
 import { pageMetadata } from "@/i18n/metadata";
 import { resolveLocale, type LocaleParams } from "../../locale";
+import { requestStarted } from "@/app/request-time";
 
 type Props = LocaleParams & { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
@@ -14,6 +15,7 @@ export async function generateMetadata({ params }: LocaleParams): Promise<Metada
 
 /** Keep old links and proxy redirects working while the preview gets its own URL. */
 export default async function OldPreview({ params, searchParams }: Props) {
+  await requestStarted();
   const locale = await resolveLocale(params);
   const query = (await searchParams) ?? {};
   const raw = Array.isArray(query.page) ? query.page[0] : query.page;

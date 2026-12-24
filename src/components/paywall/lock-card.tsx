@@ -39,7 +39,7 @@ function Badge({ label }: { label: string }) {
 
 function Action({ href, label }: { href: string; label: string }) {
   return (
-    <Link className={`arrow-link ${styles.action}`} href={href}>
+    <Link className={`arrow-link ${styles.action}`} href={href} prefetch={false}>
       {label}
       <IconArrowRight />
     </Link>

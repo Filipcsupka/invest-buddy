@@ -1,6 +1,8 @@
 import { score, type ScoreResult } from "@/engine";
 import { displayScore } from "@/engine/display-score";
+import { dualScore, type DualScore } from "@/engine/dual-score";
 import { fixtureBars, fixtureFundamentals, fixtureMacro } from "@/data/fixtures";
+import { bothConfirmed } from "@/i18n/dual-score";
 import { stateKey } from "@/i18n/score-text";
 import type { StateKey } from "@/i18n/rules";
 
@@ -34,22 +36,26 @@ export interface SampleRow {
   company: SampleCompany;
   result: ScoreResult;
   state: StateKey;
-  percent: number | null;
-  coreKnown: number;
-  coreTotal: number;
+  scores: DualScore;
 }
+
+function sampleState(display: StateKey, scores: DualScore): StateKey {
+  if (display === "broken" || display === "insufficient") return display;
+  return bothConfirmed(scores) ? "setup" : "watch";
+}
+
+const total = (scores: DualScore) => scores.data.earned + scores.technical.earned;
 
 let cache: SampleRow[] | null = null;
 
-/** Score the sample universe once per process, ranked by display state then percent. Pure and synchronous. */
 export function sampleRows(): SampleRow[] {
   if (cache) return cache;
   const rank: Record<StateKey, number> = { setup: 0, watch: 1, wait: 2, ignore: 3, broken: 4, insufficient: 5 };
   cache = SAMPLE_COMPANIES.map((company) => {
     const result = score({ ticker: company.ticker, bars: fixtureBars(company.seed), fundamentals: fixtureFundamentals(company.seed), macro: fixtureMacro(company.seed) });
-    const display = displayScore(stateKey(result.state), result.ruleHits);
-    return { company, result, state: display.state, percent: display.percent, coreKnown: display.coreKnown, coreTotal: display.coreTotal };
-  }).sort((a, b) => rank[a.state] - rank[b.state] || (b.percent ?? -1) - (a.percent ?? -1) || a.company.ticker.localeCompare(b.company.ticker));
+    const scores = dualScore(result.ruleHits);
+    return { company, result, scores, state: sampleState(displayScore(stateKey(result.state), result.ruleHits).state, scores) };
+  }).sort((a, b) => rank[a.state] - rank[b.state] || total(b.scores) - total(a.scores) || b.scores.macro.earned - a.scores.macro.earned || a.company.ticker.localeCompare(b.company.ticker));
   return cache;
 }
 
@@ -64,13 +70,13 @@ export function specimenRow(): SampleRow {
   return rows.find((row) => row.company.ticker === SPECIMEN_TICKER) ?? rows[0]!;
 }
 
-const histories = new Map<string, (number | null)[]>();
+const histories = new Map<string, number[]>();
 
 /**
- * Display score of one sample company over its last `sessions` trading days, from the same engine run on the generated bars cut at each
+ * Score of one sample company over its last `sessions` trading days, from the same engine run on the generated bars cut at each
  * day. The fundamentals and macro inputs of the sample are fixed, so only the technical rules move. SAMPLE data, like the rest.
  */
-export function sampleHistory(row: SampleRow, sessions = 20): (number | null)[] {
+export function sampleHistory(row: SampleRow, sessions = 20): number[] {
   const key = `${row.company.ticker}:${sessions}`;
   const hit = histories.get(key);
   if (hit) return hit;
@@ -78,7 +84,7 @@ export function sampleHistory(row: SampleRow, sessions = 20): (number | null)[] 
   const out = Array.from({ length: sessions }, (_, i) => {
     const cut = bars.slice(0, bars.length - (sessions - 1 - i));
     const result = score({ ticker: row.company.ticker, bars: cut, fundamentals: fixtureFundamentals(row.company.seed), macro: fixtureMacro(row.company.seed) });
-    return displayScore(stateKey(result.state), result.ruleHits).percent;
+    return dualScore(result.ruleHits).technical.earned;
   });
   histories.set(key, out);
   return out;

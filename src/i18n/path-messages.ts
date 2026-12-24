@@ -19,13 +19,14 @@ const en = {
   perMonth: "{price} a month",
   perYear: "or {price} a year",
   vat: "VAT included. Paid plans are not open yet and nothing is charged.",
+  row: { title: "Plans", action: "Compare the plans" },
   paths: {
     active: {
       name: "Active investor",
       plan: "Plus",
-      body: "For investors who pick individual stocks. Everything in Passive, plus the stock screen.",
+      body: "For investors who choose individual stocks. Everything in Passive, plus the stock screen.",
       action: "Open stocks",
-      items: ["Stock scores with every rule", "Scanner and shortlist", "Company pages", "ETF and market views from Passive"],
+      items: ["Stock scores with every rule", "Stock screen and shortlist", "Company pages", "ETF and market views from Passive"],
     },
     passive: {
       name: "Passive investor",
@@ -37,9 +38,9 @@ const en = {
     overview: {
       name: "Market overview",
       plan: "Free",
-      body: "A free account. The method and the macro calendar are open; index and economy views join once the data licence allows, and until then they are part of Passive.",
+      body: "A free account. The method and the dates of US data releases and Fed decisions on the dashboard are open; indices, the economy page and the Calendar page join once the data licence allows, and until then they are part of Passive.",
       action: "Read the method",
-      items: ["The method, with every rule and threshold", "US macro calendar: data releases and Fed decisions", "Index and economy views, once the data licence allows"],
+      items: ["The method, with every rule and threshold", "Dates of US data releases and Fed decisions on the dashboard", "Index and economy views, once the data licence allows"],
     },
   } satisfies Record<"active" | "passive" | "overview", PathCopy>,
   overviewLicensed: {
@@ -62,13 +63,14 @@ const sk: PathMessages = {
   perMonth: "{price} mesačne",
   perYear: "alebo {price} ročne",
   vat: "Vrátane DPH. Platené plány ešte nie sú spustené a nič neúčtujeme.",
+  row: { title: "Plány", action: "Porovnať plány" },
   paths: {
     active: {
       name: "Aktívny investor",
       plan: "Plus",
       body: "Pre investorov, ktorí si vyberajú jednotlivé akcie. Všetko z plánu Pasívny a navyše hodnotenie akcií.",
       action: "Otvoriť akcie",
-      items: ["Skóre akcií so všetkými pravidlami", "Skener a užší výber", "Stránky firiem", "Prehľady ETF a trhov z plánu Pasívny"],
+      items: ["Skóre akcií so všetkými pravidlami", "Prehľad akcií a užší výber", "Stránky firiem", "Prehľady ETF a trhov z plánu Pasívny"],
     },
     passive: {
       name: "Pasívny investor",
@@ -80,9 +82,9 @@ const sk: PathMessages = {
     overview: {
       name: "Prehľad trhu",
       plan: "Zadarmo",
-      body: "Bezplatný účet. Metodika a ekonomický kalendár sú prístupné. Indexy a stránka Ekonomika pribudnú, keď to umožní licencia na údaje. Dovtedy sú v pláne Pasívny.",
+      body: "Bezplatný účet. Metodika a termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad sú prístupné. Indexy, stránka Ekonomika a stránka Kalendár pribudnú, keď to umožní licencia na údaje. Dovtedy sú v pláne Pasívny.",
       action: "Prečítať metodiku",
-      items: ["Metodika so všetkými pravidlami a prahovými hodnotami", "Ekonomický kalendár USA: zverejnenia údajov a rozhodnutia Fedu", "Indexy a stránka Ekonomika, keď to umožní licencia na údaje"],
+      items: ["Metodika so všetkými pravidlami a prahovými hodnotami", "Termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad", "Indexy a stránka Ekonomika, keď to umožní licencia na údaje"],
     },
   },
   overviewLicensed: {

@@ -83,6 +83,57 @@ it("returns 429 with Retry-After for pages and JSON for api, and honours off", a
   expect(rateLimit(req("/en/dashboard", h), 0)).toBeUndefined();
 });
 
+const router = { "sec-fetch-dest": "empty", "sec-fetch-mode": "cors", accept: "*/*" };
+const document = { "sec-fetch-dest": "document", accept: "text/html" };
+
+it("caps router fetches at the page allowance and always leaves the headroom for a document load", () => {
+  process.env.RATE_LIMIT_PAGES_PER_MIN = "20";
+  const address = { "x-forwarded-for": "4.4.4.4" };
+  for (let i = 0; i < 20; i += 1) expect(rateLimit(req("/en/pricing", { ...address, ...router }), 0), `router ${i}`).toBeUndefined();
+  expect(rateLimit(req("/en/pricing", { ...address, ...router }), 0)?.status).toBe(429);
+  expect(rateLimit(req("/en/pricing", { ...address, ...document }), 0)).toBeUndefined();
+  expect(rateLimit(req("/en/pricing", address), 0)).toBeUndefined();
+  expect(rateLimit(req("/en/pricing", { ...address, ...document }), 0)?.status).toBe(429);
+  expect(rateLimit(req("/en/pricing", { "x-forwarded-for": "4.4.4.5", ...document }), 0)).toBeUndefined();
+});
+
+it.each([[20, 22], [120, 132]])("bounds documents and router fetches together: allowance %i answers %i requests in any mix", (allowance, bound) => {
+  process.env.RATE_LIMIT_PAGES_PER_MIN = String(allowance);
+  for (const [address, mix] of [["7.7.7.1", [router, document]], ["7.7.7.2", [document, document, router]], ["7.7.7.3", [router, router, router, document]]] as const) {
+    let served = 0;
+    for (let i = 0; i < allowance * 4; i += 1) if (!rateLimit(req("/en/pricing", { "x-forwarded-for": address, ...mix[i % mix.length] }), 0)) served += 1;
+    expect(served, address).toBe(bound);
+  }
+});
+
+it("keeps the document limit at the page allowance and spends nothing on a refused request", () => {
+  process.env.RATE_LIMIT_PAGES_PER_MIN = "10";
+  const address = { "x-forwarded-for": "8.8.8.1" };
+  for (let i = 0; i < 10; i += 1) expect(rateLimit(req("/en/pricing", { ...address, ...document }), 0)).toBeUndefined();
+  for (let i = 0; i < 5; i += 1) expect(rateLimit(req("/en/pricing", { ...address, ...document }), 0)?.status).toBe(429);
+  expect(rateLimit(req("/en/pricing", { ...address, ...router }), 0)).toBeUndefined();
+  const refused = rateLimit(req("/en/pricing", { ...address, ...router }), 0);
+  expect(refused?.status).toBe(429);
+  expect(Number(refused?.headers.get("retry-after"))).toBe(6);
+  expect(rateLimit(req("/en/pricing", { ...address, ...router }), 6_000)).toBeUndefined();
+});
+
+it("counts API calls apart from the page budget", () => {
+  process.env.RATE_LIMIT_PAGES_PER_MIN = "1";
+  process.env.RATE_LIMIT_API_PER_MIN = "3";
+  const address = { "x-forwarded-for": "8.8.8.2", ...router };
+  for (let i = 0; i < 3; i += 1) expect(rateLimit(req("/api/me", address), 0)).toBeUndefined();
+  expect(rateLimit(req("/api/me", address), 0)?.status).toBe(429);
+  expect(rateLimit(req("/en/pricing", address), 0)).toBeUndefined();
+});
+
+it("does not rely on router headers that Next removes before the proxy runs", () => {
+  process.env.RATE_LIMIT_PAGES_PER_MIN = "1";
+  const stripped = { "x-forwarded-for": "6.6.6.6", "next-router-prefetch": "1", "next-router-segment-prefetch": "/_tree", rsc: "1" };
+  expect(rateLimit(req("/en/pricing", stripped), 0)).toBeUndefined();
+  expect(rateLimit(req("/en/pricing", { "x-forwarded-for": "6.6.6.6" }), 0)?.status).toBe(429);
+});
+
 it("adds the analytics origin to script-src and connect-src only when analytics is configured", () => {
   const off = contentSecurityPolicy(false, null);
   expect(off).toContain("connect-src 'self';");

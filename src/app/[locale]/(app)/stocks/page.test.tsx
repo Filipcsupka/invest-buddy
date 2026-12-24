@@ -17,17 +17,21 @@ vi.mock("@/viewer/get-viewer", async (importOriginal) => {
   return { ...real, getViewer: async () => owner.as ?? real.resolveViewer(undefined, null, owner.on) };
 });
 import Scanner, { generateMetadata } from "./page";
+import { getStocksFilterMessages } from "@/i18n/stocks-filter-messages";
+import { getWatchlistMessages } from "@/i18n/watchlist-messages";
 
 afterEach(() => { owner.on = true; owner.as = null; current.live = false; current.action = "ADD"; current.reason = "Drawdown entry: 252-session drop"; current.ordinarySetup = false; });
 
-it.each(["en", "sk"])("shows the current verdict tally above stock filters (%s)", async (locale) => {
+it.each(["en", "sk"])("puts the filter bar and the results before the verdict tally and the presets (%s)", async (locale) => {
   const oldMode = process.env.DATA_MODE;
   process.env.DATA_MODE = "fixture";
   try {
     const html = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({}) }));
     expect(html).toContain(locale === "en" ? "Tickers by current verdict" : "Akcie podľa aktuálneho vyhodnotenia");
     expect(html.match(/data-state="(setup|drawdown|watch|wait|broken|insufficient)"/g)?.length).toBeGreaterThanOrEqual(6);
-    expect(html.indexOf('aria-label="' + (locale === "en" ? "Tickers by current verdict" : "Akcie podľa aktuálneho vyhodnotenia") + '"')).toBeLessThan(html.indexOf('name="state"'));
+    const order = ['name="q"', 'name="state"', 'id="scanner-results"', 'aria-label="' + (locale === "en" ? "Tickers by current verdict" : "Akcie podľa aktuálneho vyhodnotenia") + '"', 'aria-label="' + (locale === "en" ? "Preset screens" : "Pripravené filtre") + '"'].map((part) => html.indexOf(part));
+    expect(order.every((index) => index > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   } finally {
     if (oldMode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = oldMode;
   }
@@ -197,7 +201,8 @@ describe("scanner route", () => {
       expect(markup).toContain('value="NVDA"');
       expect(markup).toContain('data-paywall-candidate="scanner-rows-full"');
       expect(markup).toContain('href="/en/company/NVDA"');
-      const rows = markup.slice(markup.indexOf('data-paywall-candidate="scanner-rows-full"'));
+      const rows = markup.slice(markup.indexOf('id="scanner-results"'), markup.indexOf("</section>", markup.indexOf('id="scanner-results"')));
+      expect(rows).toContain('href="/en/company/NVDA"');
       expect(rows).not.toContain('href="/en/company/AMD"');
       const metadata = await generateMetadata(props);
       expect(metadata.robots).toEqual({ index: false, follow: true });
@@ -205,6 +210,42 @@ describe("scanner route", () => {
     } finally {
       if (paywall === undefined) delete process.env.PAYWALL; else process.env.PAYWALL = paywall;
       if (mode === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = mode;
+    }
+  });
+
+  it.each(["en", "sk"] as const)("keeps the filters in a GET form and opens the extra ones only when one is set (%s)", async (locale) => {
+    const saved = process.env.DATA_MODE;
+    process.env.DATA_MODE = "fixture";
+    try {
+      const render = async (query: Record<string, string>) => renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale }), searchParams: Promise.resolve(query) }));
+      const form = (html: string) => html.slice(html.indexOf("<form"), html.indexOf("</form>"));
+      const t = getStocksFilterMessages(locale);
+      const plain = form(await render({ q: "NV" }));
+      expect(plain).toContain('value="NV"');
+      expect(plain).toMatch(new RegExp(`<details class="[^"]*"><summary>${t.more}</summary>`));
+      expect(plain).toContain('name="min"');
+      const advanced = form(await render({ min: "10", sort: "ticker" }));
+      expect(advanced).toMatch(/<details class="[^"]*" open=""><summary>/);
+      expect(advanced).toContain(t.moreActive.replace("{n}", "2"));
+    } finally {
+      if (saved === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = saved;
+    }
+  });
+
+  it.each(["en", "sk"] as const)("gives every result row a watchlist star and a filterable ticker (%s)", async (locale) => {
+    const saved = process.env.DATA_MODE;
+    process.env.DATA_MODE = "fixture";
+    try {
+      const html = renderToStaticMarkup(await Scanner({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({ floor: "off" }) }));
+      const start = html.indexOf('id="scanner-results"');
+      const results = html.slice(start, html.indexOf("</section>", start));
+      const tickers = [...results.matchAll(/<tr[^>]* data-ticker="([^"]+)"/g)].map((match) => match[1]);
+      expect(tickers).toHaveLength(20);
+      for (const ticker of tickers) expect(results).toContain(`aria-label="${getWatchlistMessages(locale).star.replace("{ticker}", ticker)}"`);
+      expect(html).toContain('aria-controls="scanner-results"');
+      expect(html).toContain(getStocksFilterMessages(locale).watchlist);
+    } finally {
+      if (saved === undefined) delete process.env.DATA_MODE; else process.env.DATA_MODE = saved;
     }
   });
 

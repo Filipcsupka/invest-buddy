@@ -1,5 +1,5 @@
 import { DualScores } from "./dual-scores";
-import Link from "next/link";
+import { IntentLink } from "./kit/intent-link";
 import { getMessages, type Locale } from "@/i18n";
 import { StatusCell } from "./status-slider";
 import type { ScreenRow } from "./view-model";
@@ -42,9 +42,9 @@ export function ScreenTable({ locale, rows, columns, caption, disclaimerId, labe
             <tr key={`${row.date}-${row.ticker}`} data-state={row.state}>
               {has("date") ? <td className="num nowrap">{row.dateLabel}</td> : null}
               <th scope="row" className="col-company">
-                <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>
+                <IntentLink className="ticker" href={`/${locale}/company/${row.ticker}`}>
                   {row.ticker}
-                </Link>
+                </IntentLink>
                 <span className="company-name">
                   {row.name}
                   {row.agreementLabel ? <span className="tag" title={m.agreement.title}>{row.agreementLabel}</span> : null}

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { withPageLog } from "@/app/page-log";
 import { Disclaimer } from "@/components/disclaimer";
 import { KpiCard, KpiRow, RecordCard, RecordHead } from "@/components/record-parts";
@@ -12,8 +12,6 @@ import { assertViewable } from "@/markets/gate";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 import { CongressTable } from "./congress-table";
 import styles from "../economy/flow.module.css";
-
-export const dynamic = "force-dynamic";
 
 type Search = { ticker?: string | string[]; member?: string | string[]; chamber?: string | string[] };
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -66,13 +64,13 @@ async function Congress({ params, searchParams }: LocaleParams & { searchParams?
           </label>
           {chamber ? <input type="hidden" name="chamber" value={chamber} /> : null}
           <button className="button" type="submit">{m.common.apply}</button>
-          {filtered ? <Link className="button secondary" href={`/${locale}/congress`}>{m.common.reset}</Link> : null}
+          {filtered ? <IntentLink className="button secondary" href={`/${locale}/congress`}>{m.common.reset}</IntentLink> : null}
         </form>
         <div className="rp-filter-codes">
           <span id="chamber-filter">{c.chamberLabel}</span>
           <nav className="kit-tabs" aria-labelledby="chamber-filter">
-            <Link href={href({})} aria-current={chamber ? undefined : "page"}>{m.common.all}</Link>
-            {CHAMBERS.map((item) => <Link key={item} href={href({ chamber: item })} aria-current={chamber === item ? "page" : undefined}>{c.chambers[item]}</Link>)}
+            <IntentLink href={href({})} aria-current={chamber ? undefined : "page"}>{m.common.all}</IntentLink>
+            {CHAMBERS.map((item) => <IntentLink key={item} href={href({ chamber: item })} aria-current={chamber === item ? "page" : undefined}>{c.chambers[item]}</IntentLink>)}
           </nav>
         </div>
       </div>

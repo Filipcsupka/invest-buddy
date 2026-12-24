@@ -5,8 +5,8 @@ import { getPool } from "@/db/pool";
 import { hasUnrevealedRecoveryCodes, remainingRecoveryCodes } from "@/auth/recovery";
 import { flags } from "@/config/flags";
 import { getViewer, limitFor } from "@/viewer/get-viewer";
+import { requestStarted } from "@/app/request-time";
 
-export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   if (locale !== "en" && locale !== "sk") notFound();
@@ -16,6 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 const date = (value: Date) => value.toISOString().slice(0, 10);
 
 export default async function AccountPage({ params }: { params: Promise<{ locale: string }> }) {
+  await requestStarted();
   const { locale } = await params;
   if (locale !== "en" && locale !== "sk") notFound();
   if (!flags().AUTH) notFound();

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink } from "./intent-link";
 import type { ReactNode } from "react";
 import { IconArrowRight } from "../icons";
 import { IconLock } from "./kit-icons";
@@ -75,10 +75,10 @@ export function LockCard({ title, behindLabel, items, status, statusNote, badgeL
           ))}
         </ul>
         {action ? (
-          <Link className="arrow-link kit-lock-action" href={action.href}>
+          <IntentLink className="arrow-link kit-lock-action" href={action.href}>
             {action.label}
             <IconArrowRight />
-          </Link>
+          </IntentLink>
         ) : null}
       </div>
     </aside>

@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
+import { requestStarted } from "@/app/request-time";
 import { intlTag, locales, type Locale } from "@/i18n";
 import { siteUrl } from "@/i18n/metadata";
 import { flags } from "@/config/flags";
 import { instrumentUniverse, latestScores } from "@/data/store";
-
-export const dynamic = "force-dynamic";
+import { stockRoutesGated } from "@/viewer/viewer";
 
 /** Public-safe, indexable pages. Only bare paths are listed: filtered stock URLs and ?view= previews stay out. */
 const routes = ["", "/dashboard", "/stocks", "/heatmap", "/track-record", "/methodology", "/legal/privacy", "/legal/terms", "/legal/disclaimer"];
@@ -21,13 +21,13 @@ function entries(paths: { path: string; lastModified?: string }[]): MetadataRout
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  if (process.env.EODHD_PRIVATE_USE === "on") {
-    const publicRoutes = ["", "/methodology", "/legal/privacy", "/legal/terms", "/legal/disclaimer", ...(flags().ADVICE_OUTPUT ? ["/sizing"] : []), "/pricing"];
+  await requestStarted();
+  if (stockRoutesGated()) {
+    const publicRoutes = ["", "/methodology", "/legal/privacy", "/legal/terms", "/legal/disclaimer", "/pricing"];
     return entries(publicRoutes.map((path) => ({ path })));
   }
-  const base = flags().INSIDERS_PAGE ? [...routes, "/insiders"] : routes;
-  const withSizing = flags().ADVICE_OUTPUT ? [...base, "/sizing"] : base;
-  const visible = [...withSizing, "/pricing"];
+  const base = flags().INSIDERS_PAGE && !flags().MARKETS_VIEWS ? [...routes, "/insiders"] : routes;
+  const visible = [...base, "/pricing"];
   let universe: Awaited<ReturnType<typeof instrumentUniverse>> = [];
   let scores: Awaited<ReturnType<typeof latestScores>> | null = null;
   try {

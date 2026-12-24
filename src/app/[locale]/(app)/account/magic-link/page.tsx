@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pageMetadata } from "@/i18n/metadata";
 import { flags } from "@/config/flags";
-
-export const dynamic = "force-dynamic";
+import { requestStarted } from "@/app/request-time";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -12,6 +11,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 export default async function MagicLinkPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ token?: string }> }) {
+  await requestStarted();
   const { locale } = await params;
   if ((locale !== "en" && locale !== "sk") || !flags().AUTH || !flags().MAGIC_LINK) notFound();
   const { token } = await searchParams;

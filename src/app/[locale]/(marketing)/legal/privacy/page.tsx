@@ -17,5 +17,3 @@ async function Privacy({ params }: LocaleParams) {
 }
 
 export default withPageLog("/legal/privacy", Privacy);
-
-export const dynamic = "force-dynamic";

@@ -133,7 +133,7 @@
   margin: 0;
   padding: var(--s2) var(--s3);
   display: grid;
-  grid-template-columns: 1.5rem minmax(6.5rem, 1fr) minmax(5rem, 8.5rem);
+  grid-template-columns: 1.5rem minmax(0, 1fr);
   column-gap: var(--s3);
 }
 .boardRow {
@@ -160,7 +160,9 @@
   line-height: 1.5;
 }
 .boardCompany { color: var(--ink-3); font-size: var(--t-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.boardBar { min-inline-size: 0; overflow: hidden; }
+.boardScores { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0.15rem var(--s4); margin-block-start: var(--s2); font-size: var(--t-sm); }
+.boardScores > span { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.scoreName { color: var(--ink-2); font-size: var(--t-xs); }
 .boardChip { grid-column: 2 / -1; justify-self: start; margin-block-start: var(--s2); }
 .boardFoot { display: grid; gap: var(--s2); padding: var(--s3) var(--s5) var(--s4); border-block-start: 1px solid var(--rule); background: var(--sheet-hover); }
 .boardNote { margin: 0; color: var(--ink-2); font-size: var(--t-sm); }
@@ -169,88 +171,36 @@
    the state chip moves to a second line so the name column keeps room for the ticker and its SAMPLE mark. */
 .board { container-type: inline-size; }
 @container (min-width: 34rem) {
-  .boardList { grid-template-columns: 1.5rem minmax(7rem, 1fr) minmax(6rem, 9rem) max-content; }
+  .boardList { grid-template-columns: 1.5rem minmax(7rem, 1fr) max-content max-content; }
+  .boardScores { grid-column: auto; display: grid; margin: 0; }
+  .boardScores > span { gap: var(--s3); }
   .boardChip { grid-column: auto; justify-self: end; margin: 0; }
 }
 @media (min-width: 1024px) {
   .heroPanel { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: var(--s7) clamp(2rem, 4vw, 5rem); }
 }
 
-/* ---------- 2. rule band ---------- */
-.band {
-  min-inline-size: 0;
-  margin-block-start: var(--s6);
-  overflow: clip;
-}
-.band:has([data-loop]) { mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
-/* Static wrap by default; the marquee runs only once the motion layer has cloned the list (data-loop). */
-.bandTrack { display: flex; }
-/* Without the loop the band is one row that scrolls sideways, the same height as the marquee, so arming it moves nothing. */
-.bandTrack:not([data-loop]) { inline-size: var(--frame); margin-inline: auto; overflow-x: auto; scrollbar-width: thin; padding-block-end: var(--s1); }
-.bandTrack:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: var(--radius); }
-.bandTrack .bandList { flex-wrap: nowrap; }
-.bandTrack[data-loop] { inline-size: max-content; animation: marquee 60s linear infinite; }
-.band:hover .bandTrack,
-.band:focus-within .bandTrack,
-.band[data-paused] .bandTrack { animation-play-state: paused; }
-.bandList { display: flex; gap: var(--s3); margin: 0; padding: 0 var(--s3) 0 0; list-style: none; }
-.bandList li {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--s2);
-  padding: var(--s2) var(--s4);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
-  background: var(--sheet);
-  white-space: nowrap;
-  font-size: var(--t-sm);
-}
-.bandList li[data-group="fundamentals"] { border-color: color-mix(in srgb, var(--signal) 35%, var(--rule)); }
-.bandList li[data-group="macro"] { border-color: color-mix(in srgb, var(--accent) 35%, var(--rule)); }
-.bandName { font-weight: 650; }
-.bandPts { color: var(--ink-3); }
-@keyframes marquee { to { transform: translate3d(-50%, 0, 0); } }
-
 /* ---------- 3. story ---------- */
 .story { display: grid; gap: var(--s6); align-items: start; }
-.stage { position: sticky; inset-block-start: calc(3.5rem + var(--s3)); z-index: 1; }
 .meter { display: grid; gap: var(--s4); padding: var(--s5); background: var(--navy); color: var(--navy-ink); border-color: var(--navy-line); }
 .meter :global(.disclaimer) { color: var(--navy-ink-2); }
 .meter :global(.stamp) { color: var(--navy-ink); border-color: var(--navy-ink-2); }
+.meter > :global(.kit-chip) { justify-self: start; }
 .meterHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); margin: 0; }
 .meterName { color: var(--navy-ink-2); font-size: var(--t-sm); font-weight: 650; }
-.meterFigures { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--s4); }
-.figure { display: grid; gap: var(--s1); margin: 0; }
+.meterFigures { display: flex; flex-wrap: wrap; gap: var(--s4) var(--s6); margin: 0; }
+.figure { display: grid; gap: var(--s1); }
 .figureLabel { color: var(--navy-ink-2); font-size: var(--t-xs); font-weight: 650; }
-.figureValue { font-family: var(--display); font-weight: 800; font-size: clamp(3rem, 2rem + 4vw, 5.25rem); line-height: 0.9; letter-spacing: -0.04em; min-inline-size: 5.2ch; }
-.figureSmall { font-family: var(--display); font-weight: 800; font-size: var(--t-h2); }
-.meterBar { position: relative; block-size: 0.875rem; border-radius: var(--radius-pill); background: rgb(255 255 255 / 0.1); overflow: clip; }
-.meterFill {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--st-setup);
-  transform: scaleX(var(--v, 0));
-  transform-origin: 0 50%;
-}
-.meterFill[data-band="watch"] { background: var(--st-watch); }
-.meterFill[data-band="wait"] { background: var(--st-wait); }
-.meterFill[data-band="ignore"] { background: var(--st-ignore); }
-.meterTick { position: absolute; inset-block: 0; inline-size: 2px; background: var(--navy); }
-.meterBands { margin: 0; color: var(--navy-ink-2); font-size: var(--t-xs); }
-.chipStack { display: grid; }
-.chipStack[data-scrub] :global(.icon) { visibility: hidden; }
-.groups { display: grid; gap: var(--s2); margin: 0; padding: var(--s3) 0 0; border-block-start: 1px solid var(--navy-line); list-style: none; }
-.groups li { display: grid; grid-template-columns: 7rem 1fr 2.5rem; align-items: center; gap: var(--s3); font-size: var(--t-sm); }
-.groupName { color: var(--navy-ink-2); }
-.groupTrack { block-size: 0.375rem; border-radius: var(--radius-pill); background: rgb(255 255 255 / 0.1); overflow: clip; }
-.groupTrack span { display: block; block-size: 100%; border-radius: inherit; background: var(--signal); transform: scaleX(var(--v, 0)); transform-origin: 0 50%; }
-.groupPts { text-align: end; color: var(--navy-ink-2); }
+.figureValue { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(2.5rem, 1.8rem + 3vw, 4.25rem); line-height: 0.9; letter-spacing: -0.04em; }
+.meterMacro { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s4); margin: 0; padding-block-start: var(--s3); border-block-start: 1px solid var(--navy-line); color: var(--navy-ink-2); font-size: var(--t-sm); }
+.meterMacro span:last-child { color: var(--navy-ink); font-family: var(--display); font-weight: 800; font-size: var(--t-h3); }
+.meterBands { margin: 0; color: var(--navy-ink-2); font-size: var(--t-xs); line-height: 1.5; }
 .result { margin: 0; font-size: var(--t-sm); line-height: 1.5; }
 
 .rules { display: grid; gap: var(--s5); margin: 0; padding: 0; list-style: none; }
 .ruleGroup { display: grid; gap: var(--s2); }
-.ruleGroupName { margin: 0; font-family: var(--display); font-size: var(--t-sm); font-weight: 800; color: var(--ink-3); }
+.ruleGroupName { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); margin: 0; font-family: var(--display); font-size: var(--t-h3); font-weight: 800; }
+.ruleGroupName small { color: var(--ink-3); font-family: var(--sans); font-size: var(--t-xs); font-weight: 400; }
 .ruleList { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
 .ruleList > li {
   display: grid;
@@ -266,27 +216,17 @@
 .ruleList > li > :global(.kit-mark) { margin: 0; }
 .ruleList > li[data-result="fail"] { background: var(--sheet-hover); }
 .ruleList > li > span:nth-child(2) { display: grid; gap: 0.15rem; min-inline-size: 0; font-weight: 650; }
-.ruleList small { color: var(--ink-3); font-size: var(--t-xs); font-style: italic; font-weight: 400; }
 .ruleList > li > span:last-child { display: grid; justify-items: end; gap: 0.1rem; text-align: end; color: var(--ink-2); font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
 .ruleList b { font-size: var(--t-xs); font-weight: 700; }
 .ruleList > li[data-result="pass"] b { color: var(--gain); }
 .ruleList > li[data-result="fail"] b { color: var(--ink-3); }
 
-@media (max-width: 899px) {
-  /* Phone: the meter shrinks to a slim sticky strip so the rules stay readable under it. */
-  .meter { gap: var(--s3); padding: var(--s4); }
-  .figureValue { font-size: 2.75rem; }
-  .groups, .result, .meterBands, .meter :global(.disclaimer) { display: none; }
-}
 @media (min-width: 900px) {
   .story { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s7); }
-  .stage { inset-block-start: var(--s6); }
+  .stage { position: sticky; inset-block-start: var(--s6); }
   .ruleList { gap: var(--s3); }
-  .ruleList > li { padding: var(--s5); min-block-size: 5.5rem; }
-  .rules { gap: var(--s7); }
-}
-@media (max-width: 899px) {
-  .result { display: none; }
+  .ruleList > li { padding: var(--s5); }
+  .rules { gap: var(--s6); }
 }
 
 /* ---------- 7. faq ---------- */
@@ -337,7 +277,8 @@
 .closeCopy { display: grid; gap: var(--s3); }
 .closeTitle { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(2rem, 1.3rem + 2.8vw, 3.5rem); line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; }
 .closeLede { margin: 0; color: var(--navy-ink-2); font-size: var(--t-lede); max-inline-size: 40ch; }
-.closeForm { justify-self: stretch; display: grid; justify-items: center; padding: var(--s6) var(--s5); }
+.closeCopy :global(.disclaimer) { color: var(--navy-ink-2); }
+.closeForm { justify-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: var(--s6) var(--s5); color: var(--ink); }
 @media (min-width: 900px) { .closePanel { grid-template-columns: minmax(0, 1fr) minmax(0, 28rem); gap: var(--s8); } }
 
 /* ---------- sticky phone CTA ---------- */
@@ -363,12 +304,8 @@
 /* ---------- reduced motion: the static page, nothing loops ---------- */
 @media (prefers-reduced-motion: reduce) {
   .heroAurora span { animation: none; }
-  .bandTrack { animation: none; }
-  .bandList + .bandList { display: none; }
-  .band { mask-image: none; }
   .sticky { transition: none; }
 }
 @media print {
-  .heroAurora, .heroGlow, .sticky, .bandList + .bandList { display: none; }
-  .bandTrack { animation: none; }
+  .heroAurora, .heroGlow, .sticky { display: none; }
 }
