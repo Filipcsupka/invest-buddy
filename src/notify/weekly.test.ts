@@ -37,18 +37,18 @@ describe("formatWeekly", () => {
 
   it("renders Slovak with Slovak links and labels", () => {
     const text = formatWeekly({ ...base, locale: "sk" });
-    expect(text).toContain("Týždenný prehľad · týždeň 2026-W41");
+    expect(text).toContain("Prehľad za týždeň 2026-W41");
     expect(text).toContain("🟢 Podmienky splnené: 2");
     expect(text).toContain('href="https://invest.test/sk/company/NVDA"');
-    expect(text).toContain('<a href="https://invest.test/sk/dashboard">Dashboard</a> · <a href="https://invest.test/sk/methodology">Metodika</a>');
-    expect(text).toContain("nie osobné odporúčanie");
+    expect(text).toContain('<a href="https://invest.test/sk/dashboard">Prehľad</a> · <a href="https://invest.test/sk/methodology">Metodika</a>');
+    expect(text).toContain("Nejde o osobné investičné poradenstvo");
   });
 
   it("says Conditions met with ADVICE_OUTPUT off and Buy zone only with it on", () => {
     expect(formatWeekly(base)).not.toContain("Buy zone");
     expect(formatWeekly({ ...base, adviceOutput: true })).toContain("🟢 Buy zone: 2");
-    expect(formatWeekly({ ...base, locale: "sk", adviceOutput: true })).toContain("Zóna nákupu");
-    expect(formatWeekly({ ...base, locale: "sk" })).not.toContain("Zóna nákupu");
+    expect(formatWeekly({ ...base, locale: "sk", adviceOutput: true })).toContain("Nákupná zóna");
+    expect(formatWeekly({ ...base, locale: "sk" })).not.toContain("Nákupná zóna");
   });
 
   it("uses no buy or sell wording with the flag off, in both languages", () => {

@@ -19,10 +19,10 @@ describe("ScannerBento", () => {
   });
 
   it("uses Slovak labels and range copy", () => {
-    const markup = renderToStaticMarkup(<ScannerBento locale="sk" counts={counts} total={8} labels={{ ...labels, setup: "Podmienky splnené", drawdown: "Nákup pri prepade" }} href={(state: ScannerState) => `/sk/scanner?state=${state}#scanner-group-${state}`} />);
-    expect(markup).toContain('aria-label="Tickery podľa aktuálneho záveru"');
-    expect(markup).toContain('aria-label="Zobraziť 3 tickery v stave Podmienky splnené"');
-    expect(markup).toContain('aria-label="Zobraziť 1 ticker v stave Nákup pri prepade"');
-    expect(markup).toContain("Aktuálny záver nie je dostupný");
+    const markup = renderToStaticMarkup(<ScannerBento locale="sk" counts={counts} total={8} labels={{ ...labels, setup: "Podmienky splnené", drawdown: "Nákup po poklese" }} href={(state: ScannerState) => `/sk/scanner?state=${state}#scanner-group-${state}`} />);
+    expect(markup).toContain('aria-label="Akcie podľa aktuálneho vyhodnotenia"');
+    expect(markup).toContain('aria-label="Zobraziť 3 akcie v stave „Podmienky splnené“"');
+    expect(markup).toContain('aria-label="Zobraziť 1 akciu v stave „Nákup po poklese“"');
+    expect(markup).toContain("Aktuálne vyhodnotenie nie je k dispozícii");
   });
 });

@@ -12,6 +12,6 @@ it.each(["en", "sk"] as const)("builds the %s sign-in mail as text and HTML with
 
 it("keeps the verification mail separate from the sign-in mail", () => {
   const mail = verifyEmailMail({ to: "a@example.test", url: "https://invest.example/verify", locale: "sk" });
-  expect(mail.subject).toBe("Potvrďte e-mail pre InvestBuddy");
+  expect(mail.subject).toBe("Potvrďte svoju e-mailovú adresu v InvestBuddy");
   expect(mail.headers).toBeUndefined();
 });

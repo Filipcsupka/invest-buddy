@@ -33,7 +33,7 @@ describe.each(["en", "sk"])("Welcome (%s)", (locale) => {
 
   it("shows the sample board with a SAMPLE stamp and a per-row sample mark", async () => {
     const html = await render(locale);
-    expect(html).toContain(locale === "en" ? "Sample data, not live scores" : "Ukážkové údaje, nie živé skóre");
+    expect(html).toContain(locale === "en" ? "Sample data, not live scores" : "Ukážkové údaje, nie skutočné skóre");
     const rowMark = locale === "en" ? ">Sample<" : ">Ukážka<";
     expect(html.split(rowMark).length - 1).toBeGreaterThanOrEqual(5);
     for (const row of sampleRows().slice(0, 5)) expect(html).toContain(row.company.name);
@@ -60,7 +60,7 @@ describe.each(["en", "sk"])("Welcome (%s)", (locale) => {
     const html = await render(locale);
     expect(text(html)).not.toMatch(BANNED);
     expect(html).toContain(locale === "en" ? "Informational screening only" : "Iba informačný prehľad");
-    expect(html).not.toMatch(/Buy zone|Zóna nákupu/);
+    expect(html).not.toMatch(/Buy zone|Nákupná zóna/);
   });
 
   it("has one h1, no skipped heading level, named sections and labelled controls", async () => {

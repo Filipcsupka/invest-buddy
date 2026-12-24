@@ -16,18 +16,18 @@ const en = {
 };
 
 const sk: typeof en = {
-  summary: "Tickery podľa aktuálneho záveru",
-  jump: "Zobraziť {count} {unit} v stave {state}",
-  tickerOne: "ticker",
-  tickerFew: "tickery",
-  tickerMany: "tickerov",
-  setup: "Trendové nastavenie prešlo",
-  drawdown: "Dostatočný pokles, čerstvé fundamenty a stabilizácia",
-  watch: "Žiadna vstupná cesta neprešla",
-  wait: "Držaná pozícia bez nového vstupu",
-  ignore: "Žiadna vstupná cesta neprešla",
-  broken: "Téza držanej pozície je porušená",
-  insufficient: "Aktuálny záver nie je dostupný",
+  summary: "Akcie podľa aktuálneho vyhodnotenia",
+  jump: "Zobraziť {count} {unit} v stave „{state}“",
+  tickerOne: "akciu",
+  tickerFew: "akcie",
+  tickerMany: "akcií",
+  setup: "Splnené podmienky vstupu v trende",
+  drawdown: "Dosiahnutá hranica poklesu, aktuálne fundamenty a stabilizácia ceny",
+  watch: "Podmienky vstupu nie sú splnené",
+  wait: "Akcia v portfóliu, podmienky nového vstupu nie sú splnené",
+  ignore: "Podmienky vstupu nie sú splnené",
+  broken: "Investičná téza pri akcii v portfóliu neplatí",
+  insufficient: "Aktuálne vyhodnotenie nie je k dispozícii",
 };
 
 export const getScannerBentoMessages = (locale: Locale) => locale === "sk" ? sk : en;

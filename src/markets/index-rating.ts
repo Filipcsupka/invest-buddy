@@ -87,11 +87,11 @@ export type IndexRatingBasis = "full" | "price-only";
 export const INDEX_RATING_BASIS_TEXT: Readonly<Record<IndexRatingBasis, { en: { label: string; description: string }; sk: { label: string; description: string } }>> = {
   full: {
     en: { label: "Price and member data", description: "The score uses the index price and data on its members." },
-    sk: { label: "Cena a údaje o členoch", description: "Skóre vychádza z ceny indexu aj z údajov o jeho členoch." },
+    sk: { label: "Cena a údaje o zložkách indexu", description: "Skóre vychádza z ceny indexu aj z údajov o jeho zložkách." },
   },
   "price-only": {
     en: { label: "Price-based only", description: "The score uses only the trend, volatility and drawdown of the index price. Member breadth, earnings and score data are not included." },
-    sk: { label: "Iba podľa ceny", description: "Skóre vychádza iba z trendu, volatility a poklesu ceny indexu. Údaje o členoch indexu (šírka trhu, zisky, skóre) nie sú zahrnuté." },
+    sk: { label: "Iba podľa ceny", description: "Skóre vychádza iba z trendu, volatility a poklesu indexu od maxima. Nezahŕňa údaje o zložkách indexu (šírku trhu, zisky ani skóre)." },
   },
 };
 

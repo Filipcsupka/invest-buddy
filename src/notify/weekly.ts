@@ -41,13 +41,13 @@ export const WEEKLY_TEXT: Record<AlertLocale, Text> = {
     empty: "No scores yet.",
   },
   sk: {
-    title: (week, asOf) => `Týždenný prehľad · týždeň ${week} (skóre z ${asOf})`,
-    counts: "Počet tickerov podľa stavu",
-    up: "Posun nahor",
-    down: "Posun nadol",
+    title: (week, asOf) => `Prehľad za týždeň ${week} (skóre k ${asOf})`,
+    counts: "Počet akcií podľa stavu",
+    up: "Posun do vyššieho stavu",
+    down: "Posun do nižšieho stavu",
     none: "žiadne",
-    dashboard: "Dashboard",
-    empty: "Zatiaľ bez skóre.",
+    dashboard: "Prehľad",
+    empty: "Skóre zatiaľ nie je k dispozícii.",
   },
 };
 
@@ -123,7 +123,7 @@ export function formatWeekly(input: WeeklyInput): string {
       for (const row of list) lines.push(`${companyLink(site, locale, row.ticker)} ${BAND_EMOJI[bandOf(row.previous!.state)]} → ${BAND_EMOJI[bandOf(row.state)]}${row.identity ? ` · ${escapeHtml(identityText(row.identity, locale))}` : ""}`);
     }
   }
-  if (rows.some((row) => row.identity?.isin)) lines.push(locale === "sk" ? "V brokeri hľadaj podľa ISIN" : "Search your broker by ISIN");
+  if (rows.some((row) => row.identity?.isin)) lines.push(locale === "sk" ? "U brokera vyhľadávajte podľa ISIN" : "Search your broker by ISIN");
   lines.push("", `<a href="${escapeHtml(`${site}/${locale}/dashboard`)}">${escapeHtml(text.dashboard)}</a> · <a href="${escapeHtml(`${site}/${locale}/methodology`)}">${escapeHtml(ALERT_TEXT[locale].methodology)}</a>`);
   lines.push(escapeHtml(ALERT_TEXT[locale].disclaimer));
   return lines.join("\n");

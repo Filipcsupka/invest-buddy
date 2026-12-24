@@ -68,7 +68,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 
 const copy = {
   en: { sector: "Sector", score: "Guide score /25", sort: "Sort by", minimum: "From", maximum: "To", all: "Any", f: "Min F", t: "Min T", m: "Min M", held: "Held only", source: "Source", guide: "Guide", discovery: "Discovery", extension: "Extension", apply: "Apply filters", clear: "Clear filters", result: "{count} of {total} tickers", empty: "No tickers match these filters.", sourceNote: "Discovery candidates appear after they have a stored score." },
-  sk: { sector: "Sektor", score: "Skóre príručky /25", sort: "Zoradiť podľa", minimum: "Od", maximum: "Do", all: "Všetky", f: "Min F", t: "Min T", m: "Min M", held: "Len držané", source: "Zdroj", guide: "Príručka", discovery: "Objavené", extension: "Rozšírenie", apply: "Použiť filtre", clear: "Zrušiť filtre", result: "{count} z {total} tickerov", empty: "Žiadny ticker nezodpovedá filtrom.", sourceNote: "Objavené spoločnosti sa zobrazia po uložení skóre." },
+  sk: { sector: "Sektor", score: "Celkové skóre /25", sort: "Zoradiť podľa", minimum: "Od", maximum: "Do", all: "Všetky", f: "Min. F", t: "Min. T", m: "Min. M", held: "Iba v portfóliu", source: "Zdroj", guide: "Príručka", discovery: "Nové akcie zo skenera", extension: "Rozšírený výber", apply: "Použiť filtre", clear: "Zrušiť filtre", result: "Zobrazené: {count} z {total}", empty: "Filtrom nezodpovedá žiadna akcia.", sourceNote: "Nové akcie zo skenera sa zobrazia po výpočte skóre." },
 } as const;
 
 function FilterForm({ locale, filters, sectors, viewer }: { locale: Locale; filters: ScannerFilters; sectors: string[]; viewer: Viewer }) {
@@ -189,7 +189,7 @@ async function Scanner({ params, searchParams }: Props) {
           <DataTable label={`${stateLabels[state]} · ${m.scanner.title}`} density="compact" describedBy="scanner-disclaimer" stickyFirst className={styles.groupTable}>
         <caption className="visually-hidden">{stateLabels[state]}</caption>
         <colgroup><col className={styles.companyCol} /><col className={styles.sectorCol} /><col className={styles.scoreCol} /><col className={styles.rulesCol} /><col className={styles.stateCol} /></colgroup>
-        <thead><tr><th scope="col">{sc.rankShort} · {m.table.ticker}</th><th scope="col" className={`col-sector ${styles.colSector}`}>{m.table.sector}</th><th scope="col">{locale === "sk" ? "Údaje o firme / technické skóre" : "Company data / Technical score"}</th><th scope="col">{locale === "sk" ? "Hlavné pravidlá · údaje" : "Core rules · data"}</th><th scope="col">{m.status.columns.status}</th></tr></thead>
+        <thead><tr><th scope="col">{sc.rankShort} · {m.table.ticker}</th><th scope="col" className={`col-sector ${styles.colSector}`}>{m.table.sector}</th><th scope="col">{locale === "sk" ? "Údaje o firme / Technické skóre" : "Company data / Technical score"}</th><th scope="col">{locale === "sk" ? "Základné pravidlá · údaje" : "Core rules · data"}</th><th scope="col">{m.status.columns.status}</th></tr></thead>
         <tbody>{groupRows.length ? groupRows.map((row, index) => {
           const chipState = kitState(row.state, Boolean(row.pullbackLabel));
           const stateText = row.pullbackLabel ?? row.stateLabel;
@@ -200,7 +200,7 @@ async function Scanner({ params, searchParams }: Props) {
               <span className={styles.mobileLabel}>{m.table.score}</span>
               {row.scores ? <DualScores locale={locale} scores={row.scores} drawdown={row.drawdownEntry} compact /> : m.common.noScore}
             </td>
-            <td className="num"><span className={styles.mobileLabel}>{locale === "sk" ? "Hlavné pravidlá · údaje" : "Core rules · data"}</span>{row.decision ? `${row.decision.coreMet}/${row.decision.score.coreTotal} · ${row.decision.score.coreKnown}/${row.decision.score.coreTotal}` : rulesMetCell(locale, row.matched, streaks[row.ticker])}</td>
+            <td className="num"><span className={styles.mobileLabel}>{locale === "sk" ? "Základné pravidlá · údaje" : "Core rules · data"}</span>{row.decision ? `${row.decision.coreMet}/${row.decision.score.coreTotal} · ${row.decision.score.coreKnown}/${row.decision.score.coreTotal}` : rulesMetCell(locale, row.matched, streaks[row.ticker])}</td>
             <td><span className={styles.mobileLabel}>{m.status.columns.status}</span><StateChip state={chipState} label={stateText} size="sm" describedBy="scanner-disclaimer" />{held.has(row.ticker) && <span className="tag">{m.portfolio.held}</span>}</td>
           </tr>;
         }) : <DataTableEmpty colSpan={5}>{filters.preset && presetById(filters.preset)?.kind === "profile" && !Object.keys(horizons).length ? profileCopy[locale].notComputed : c.empty}</DataTableEmpty>}</tbody>

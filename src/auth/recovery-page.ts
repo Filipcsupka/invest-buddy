@@ -9,10 +9,10 @@ const copy = {
     back: "Back to account",
   },
   sk: {
-    title: "Kódy na obnovenie",
-    save: "Uložte si tieto kódy teraz. Znova sa nezobrazia. Každý kód funguje raz.",
-    none: "Tieto kódy už boli zobrazené. Ak ste si ich neuložili, vytvorte na stránke účtu nové.",
-    wrong: "Aktuálne heslo nie je správne. Nové kódy sa nevytvorili.",
+    title: "Obnovovacie kódy",
+    save: "Uložte si tieto kódy hneď. Znova sa už nezobrazia. Každý kód sa dá použiť raz.",
+    none: "Tieto kódy sa už raz zobrazili. Ak ste si ich neuložili, vytvorte si na stránke účtu nové.",
+    wrong: "Zadané súčasné heslo nie je správne. Nové kódy sa nevytvorili.",
     back: "Späť na účet",
   },
 } as const;

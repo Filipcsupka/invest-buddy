@@ -66,9 +66,9 @@ describe("top picks block", () => {
       const html = renderToStaticMarkup(<ShortlistTopPicks locale={locale} data={data} limit={2} variant="scanner" />);
       const bot = text(topRow(html, "BOT"));
       expect(bot).toContain(locale === "en" ? "Data 8/10" : "Údaje 8/10");
-      expect(bot).toContain(locale === "en" ? "Earnings report within 5 sessions." : "Výsledky hospodárenia do 5 obchodných dní.");
-      expect(bot).toContain(locale === "en" ? "Traded value: Not assessed" : "Objem obchodov: Nevyhodnotené");
-      expect(bot).not.toContain(locale === "en" ? "Earnings report: Not assessed" : "Výsledky hospodárenia: Nevyhodnotené");
+      expect(bot).toContain(locale === "en" ? "Earnings report within 5 sessions." : "Blíži sa zverejnenie výsledkov (okno v obchodných dňoch: 5).");
+      expect(bot).toContain(locale === "en" ? "Traded value: Not assessed" : "Denný obrat: Nevyhodnotené");
+      expect(bot).not.toContain(locale === "en" ? "Earnings report: Not assessed" : "Zverejnenie výsledkov: Nevyhodnotené");
       expect(topRow(html, "BOT")).toContain("class=\"tag\"");
       expect(text(topRow(html, "CHIP"))).not.toContain("Data 10/10");
       expect(bot).not.toMatch(/Industrials · Industrials|Priemysel · Priemysel/);
@@ -106,14 +106,14 @@ describe("top picks block", () => {
     expect(topTable(html)).toContain("Skóre firmy");
     expect(topTable(html)).toContain("Technické skóre");
     expect(topRow(html, "CHIP")).toContain("Nad limitom 25 % modelového portfólia");
-    expect(topRow(html, "CHIP")).toContain("Technológie nad limitom sektora 30 %");
+    expect(topRow(html, "CHIP")).toContain("Technológie: nad limitom 30 % na sektor");
     expect(text(html)).toContain("Ďalšie zobrazené témy v modelovom portfóliu: 20 % Cloud a softvér.");
   });
 
   it("keeps the shortlist order when no portfolio snapshot is stored", () => {
     const html = renderToStaticMarkup(<ShortlistTopPicks locale="sk" data={{ ...base, lens: null }} limit={5} variant="dashboard" />);
     expect([...topTable(html).matchAll(/data-ticker="([A-Z]+)"/g)].map((m) => m[1])).toEqual(["CHIP", "BOT", "BIO", "SAAS", "FIN"]);
-    expect(text(html)).toContain("Snímka modelového portfólia nie je uložená");
+    expect(text(html)).toContain("Modelové portfólio nie je k dispozícii");
     expect(html).toContain('data-lens-summary="off"');
   });
 

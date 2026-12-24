@@ -29,7 +29,7 @@ describe("score history", () => {
   it("renders Slovak strings", () => {
     const html = renderToStaticMarkup(<ScoreHistory ticker="NVDA" rows={rows(3)} locale="sk" />);
     expect(html).toContain("Zobraziť ako tabuľku");
-    expect(html).toContain("dní skenu");
-    expect(html).toContain("<td>Sledovanie");
+    expect(html).toContain("počet dní hodnotenia: 3");
+    expect(html).toContain("<td>Sledované");
   });
 });

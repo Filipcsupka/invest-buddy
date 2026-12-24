@@ -17,10 +17,10 @@ describe("digest", () => {
     const en = buildDigest("reader@example.com", alert.asOf, [alert], "en");
     const sk = buildDigest("reader@example.com", alert.asOf, [alert], "sk");
     expect(en.text).toContain("NVDA: Watching → Conditions met");
-    expect(sk.text).toContain("NVDA: Sledovanie → Podmienky splnené");
+    expect(sk.text).toContain("NVDA: Sledované → Podmienky splnené");
     expect(en.text).toContain("informational screen");
-    expect(sk.text).toContain("Zmeny stavov pravidiel");
-    expect(sk.text).toContain("informačný skríning");
+    expect(sk.text).toContain("Zmeny stavov hodnotených akcií");
+    expect(sk.text).toContain("informačný prehľad");
     for (const message of [en, sk]) {
       expect(message.text).not.toMatch(/\b(buy|sell|kúp|predaj|EUR)\b|—/i);
     }
@@ -28,7 +28,7 @@ describe("digest", () => {
 
   it("describes an empty day", () => {
     expect(buildDigest("reader@example.com", alert.asOf, [], "en").text).toContain("No rule states changed today.");
-    expect(buildDigest("reader@example.com", alert.asOf, [], "sk").text).toContain("Dnes sa stav pravidiel nezmenil.");
+    expect(buildDigest("reader@example.com", alert.asOf, [], "sk").text).toContain("Dnes sa nezmenil stav žiadnej akcie.");
   });
 });
 
@@ -45,7 +45,7 @@ describe("telegram delivery", () => {
     expect(await deliverTelegram({ ...base, alerts: [alert, other], log })).toEqual({ sent: 0, duplicates: 2, empty: false });
     expect(sent).toHaveLength(2);
     expect(sent[0]).toContain("<b>AMD</b>");
-    expect(sent[1]).toContain("Bolo: 🔵 Sledovanie (16) → Teraz: 🟢 (19 / 25)");
+    expect(sent[1]).toContain("Predtým: 🔵 Sledované (16) → Teraz: 🟢 (19 / 25)");
     expect(sent[1]).toContain("https://x.test/sk/company/NVDA");
     expect([...log.keys].sort()).toEqual(["telegram|@invest_test|2025-08-09|alert:sk:AMD", "telegram|@invest_test|2025-08-09|alert:sk:NVDA"]);
   });
@@ -63,7 +63,7 @@ describe("telegram delivery", () => {
     const log = new MemoryDeliveryLog();
     expect((await deliverTelegram({ ...base, alerts: [], log })).empty).toBe(true);
     expect((await deliverTelegram({ ...base, alerts: [], log, postEmpty: true })).sent).toBe(1);
-    expect(sent[0]).toContain("Dnes sa stav pravidiel nezmenil.");
+    expect(sent[0]).toContain("Dnes sa nezmenil stav žiadnej akcie.");
   });
 
   it("releases only the failed ticker, still posts the others, and retries it next run", async () => {
@@ -101,7 +101,7 @@ describe("telegram delivery", () => {
   it("follows ADVICE_OUTPUT in the post", async () => {
     sent.length = 0;
     await deliverTelegram({ ...base, adviceOutput: true, log: new MemoryDeliveryLog() });
-    expect(sent[0]).toContain("Zóna nákupu");
+    expect(sent[0]).toContain("Nákupná zóna");
   });
 });
 

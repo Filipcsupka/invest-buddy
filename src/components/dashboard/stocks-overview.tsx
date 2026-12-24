@@ -18,7 +18,7 @@ export function StocksOverview({ locale, rows, moved, session, held }: { locale:
     const identity = identities.get(ticker);
     return { ticker, identity, locale, from: kitState(from), to: kitState(to), fromLabel, toLabel, href: `/${locale}/company/${ticker}`, sentence: `${fill(k.strip.changed, { ticker, from: fromLabel, to: toLabel })}${identity ? ` · ${identityText(identity, locale)}` : ""}` };
   });
-  const label = `${locale === "sk" ? "Zmeny uloženého stavu skóre" : "Stored score state changes"} · ${session ? fill(k.strip.label, { date: formatDate(locale, session) }) : fill(k.strip.label, { date: "" }).replace(/[,\s]+$/, "")}`;
+  const label = `${locale === "sk" ? "Zmeny stavu podľa skóre" : "Stored score state changes"} · ${session ? fill(k.strip.label, { date: formatDate(locale, session) }) : fill(k.strip.label, { date: "" }).replace(/[,\s]+$/, "")}`;
   return (
     <section className={styles.block} aria-labelledby="stocks-block-title" data-stocks-block="">
       <div className={styles.head}><AreaTitle id="stocks-block-title" locale={locale} area="stocks" /></div>

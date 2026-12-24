@@ -10,10 +10,10 @@ const base: IdeaCardInput = {
   audit: { evidencedMax: 23, percent: 73.9, coverage: 92 },
 };
 const skIdea: StoredIdea = { ...nvda, translations: { sk: {
-  verdict: "Základy držia.", whatHappened: ["Cena zatvorila 7,4 % pod 20-dňovým maximom.", "Správa o výsledkoch uvádza rast tržieb."], whyItMatters: ["Podmienka poklesu je splnená."],
+  verdict: "Fundamenty sa nezhoršili.", whatHappened: ["Záverečná cena je 7,4 % pod 20-dňovým maximom.", "Správa o výsledkoch uvádza rast tržieb."], whyItMatters: ["Podmienka poklesu je splnená."],
   numbers: [{ label: "Skóre", value: "19 z 25" }, { label: "Pod maximom", value: "7,4 %" }, { label: "Rast tržieb", value: "zrýchľuje" }],
-  plan: { amountNow: "EUR 60-90", trigger: "Nový overený katalyzátor.", invalidation: "Zníženie výhľadu.", opportunityCost: "Oproti CSPX je nastavenie silnejšie." },
-  evidence: [{ url: "https://example.com/nvda-release", label: "Výsledková správa" }],
+  plan: { amountNow: "EUR 60-90", trigger: "Nový overený katalyzátor.", invalidation: "Zníženie výhľadu.", opportunityCost: "Oproti CSPX má akcia lepšie hodnotenie." },
+  evidence: [{ url: "https://example.com/nvda-release", label: "Zverejnenie výsledkov" }],
 } } };
 
 describe("formatIdeaCard", () => {
@@ -83,11 +83,11 @@ describe("formatIdeaCard", () => {
 
   it("uses the stored Slovak translation and falls back to English when it is missing", () => {
     const sk = formatIdeaCard({ ...base, locale: "sk", idea: skIdea });
-    expect(sk).toContain("Skóre 17 z 23 doložených (74 %), pokrytie údajov 92 %");
+    expect(sk).toContain("Skóre 17 z 23 hodnotených bodov (74 %), dostupnosť údajov 92 %");
     expect(sk).toContain("<b>Čo sa stalo</b>");
-    expect(sk).toContain("Cena zatvorila 7,4 % pod 20-dňovým maximom.");
+    expect(sk).toContain("Záverečná cena je 7,4 % pod 20-dňovým maximom.");
     expect(sk).toContain("Firma: Veľmi silné · Vstup: Silné · Katalyzátor: Dobré");
-    expect(sk).toContain('<a href="https://example.com/nvda-release">Výsledková správa</a>');
+    expect(sk).toContain('<a href="https://example.com/nvda-release">Zverejnenie výsledkov</a>');
     expect(sk).toContain("https://x.test/sk/company/NVDA");
     expect(formatIdeaCard({ ...base, locale: "sk" })).toContain("the price closed 7.4% under its 20-day high");
   });

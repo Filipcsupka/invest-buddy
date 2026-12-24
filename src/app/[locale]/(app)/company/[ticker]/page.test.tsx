@@ -61,7 +61,7 @@ describe("company page", () => {
     expect(html).toContain("9/10");
     expect(html).toContain("0/10");
     const context = html.match(/<section[^>]*data-last-known=""[\s\S]*?<\/section>/)?.[0] ?? "";
-    expect(context).toContain(locale === "en" ? "Overdue" : "Po platnosti");
+    expect(context).toContain(locale === "en" ? "Overdue" : "Neaktuálny údaj");
     expect(context).toContain(locale === "en" ? "Guidance cut" : "Znížený výhľad");
     expect(context).toContain(locale === "en" ? "15 Jul 2026" : "15. 7. 2026");
     expect(context).toContain("https://www.sec.gov/old");
@@ -96,7 +96,7 @@ describe("company page", () => {
         expect(scanRow).toContain(`href="#rule-${id}"`);
         if (evidence === "partial") {
           expect(scanRow).toContain("aria-label=");
-          expect(scanRow).toContain(id === "accumulation" ? locale === "en" ? "volume condition not met" : "objemová podmienka nesplnená" : locale === "en" ? "EPS beat not met; guidance raised unknown" : "podmienka prekonania odhadu EPS nesplnená; podmienka zvýšenia výhľadu neznáma");
+          expect(scanRow).toContain(id === "accumulation" ? locale === "en" ? "volume condition not met" : "podmienka objemu je nesplnená" : locale === "en" ? "EPS beat not met; guidance raised unknown" : "podmienka EPS nad odhadom je nesplnená; podmienka zvýšeného výhľadu je neznáma");
           expect(scanRow).not.toContain(m.status.noData);
         } else {
           expect(scanRow).not.toContain(m.sources.partialEvidence);
@@ -140,7 +140,7 @@ describe("company page", () => {
     universe.mockResolvedValue([instrument]);
     scores.mockResolvedValue({ rows: [{ ...row, instrument }], sample: false, lastUpdated: "2026-10-08", stale: false });
     idea.mockResolvedValue(null);
-    for (const [locale, text] of [["en", "No trade idea for this stock yet"], ["sk", "zatiaľ nie je investičný nápad"]]) {
+    for (const [locale, text] of [["en", "No trade idea for this stock yet"], ["sk", "zatiaľ nie je žiadny obchodný nápad"]]) {
       const html = renderToStaticMarkup(await Company(props(instrument.ticker, locale)));
       expect(html).toContain(text);
       expect(html).not.toContain("title-name");
@@ -157,8 +157,8 @@ describe("company page", () => {
     idea.mockResolvedValue(null);
     for (const locale of ["en", "sk"]) {
       const html = renderToStaticMarkup(await Company(props(row.instrument.ticker, locale)));
-      expect(html).toContain(locale === "en" ? "Stale since" : "Zastarané od");
-      expect(html).not.toMatch(/SAMPLE DATA|UKÁŽKOVÉ ÚDAJE|Synthetic series|Syntetický rad/);
+      expect(html).toContain(locale === "en" ? "Stale since" : "Neaktuálne od");
+      expect(html).not.toMatch(/SAMPLE DATA|UKÁŽKOVÉ ÚDAJE|Synthetic series|Fiktívne ceny/);
     }
   });
 
@@ -174,7 +174,7 @@ describe("company page", () => {
     expect(en).toContain("Next scheduled review");
     expect(en).toContain("20 Oct 2026");
     const sk = renderToStaticMarkup(await Company(props(row.instrument.ticker, "sk")));
-    expect(sk).toContain("Naposledy preskúmané");
+    expect(sk).toContain("Posledná kontrola");
     expect(sk).toContain("Ďalšia plánovaná kontrola");
     review.mockResolvedValue(null);
     const none = renderToStaticMarkup(await Company(props(row.instrument.ticker, "en")));
@@ -233,7 +233,7 @@ describe("company page", () => {
     expect(en).toContain("Interest cover: No data");
     expect(en.indexOf('id="decision-title"')).toBeLessThan(en.indexOf('data-flags=""'));
     const sk = renderToStaticMarkup(await Company(props(row.instrument.ticker, "sk")));
-    expect(sk).toContain("Rast počtu akcií: Označené");
+    expect(sk).toContain("Rast počtu akcií: Upozornenie");
     expect(sk).toContain("Krátke pozície: Bez údajov");
     expect(sk).toContain("Nejde o osobné investičné poradenstvo.");
     // The flags do not change the rendered score.
@@ -344,7 +344,7 @@ describe("company page", () => {
     }
 
     it("puts the decision before the chart and gates Buy wording", async () => {
-      for (const [locale, off, on] of [["en", "Conditions met", "Buy zone"], ["sk", "Podmienky splnené", "Zóna nákupu"]]) {
+      for (const [locale, off, on] of [["en", "Conditions met", "Buy zone"], ["sk", "Podmienky splnené", "Nákupná zóna"]]) {
         const html = await renderStatus({ locale, advice: false });
         expect(html.indexOf('aria-labelledby="decision-title"')).toBeGreaterThan(-1);
         expect(html.indexOf('id="decision-title"')).toBeLessThan(html.indexOf('id="chart"'));
@@ -408,8 +408,8 @@ describe("company page", () => {
     it("never shows the synthetic wording on database data", async () => {
       for (const locale of ["en", "sk"]) {
         const html = await render({ sample: false, locale });
-        expect(html).not.toMatch(/Synthetic series|Syntetický rad|illustration only/);
-        expect(html).toContain(locale === "en" ? "Daily closes, last 100 sessions" : "Denné zatváracie ceny");
+        expect(html).not.toMatch(/Synthetic series|Fiktívne ceny|illustration only/);
+        expect(html).toContain(locale === "en" ? "Daily closes, last 100 sessions" : "Denné záverečné ceny");
       }
     });
     it("keeps it on fixture data", async () => {
@@ -468,16 +468,16 @@ describe("company page", () => {
       expect(html).toContain('data-verdict="buy"');
       expect(html).toContain('data-path="drawdown" data-check="met"');
       const summary = html.match(/<p class="seo-summary"[^>]*>(.*?)<\/p>/)?.[1];
-      expect(summary).toContain(locale === "en" ? "meets the drawdown entry" : "spĺňa vstup po poklese");
-      expect(summary).not.toContain(locale === "en" ? "Not now" : "Mimo výberu");
+      expect(summary).toContain(locale === "en" ? "meets the drawdown entry" : "spĺňa podmienky vstupu po poklese");
+      expect(summary).not.toContain(locale === "en" ? "Not now" : "Teraz nie");
       expect(JSON.stringify(await page.generateMetadata(props(row.instrument.ticker, locale)))).toContain(label);
       const scan = html.match(/<section class="kit-scan"[\s\S]*?<\/section>/)?.[0] ?? "";
       expect(html).toContain(locale === "en" ? "Company data" : "Údaje o firme");
-      expect(scan).toContain(locale === "en" ? "Drawdown entry checks" : "Kontroly nákupu pri prepade");
+      expect(scan).toContain(locale === "en" ? "Drawdown entry checks" : "Kontroly vstupu po poklese");
       expect(scan).toContain(locale === "en" ? "25.5%" : "25,5 %");
       expect(scan).toContain(locale === "en" ? "4.5 pp" : "4,5 p. b.");
-      expect(scan).toContain(locale === "en" ? "Revenue confirmed not declining" : "Potvrdené neklesajúce tržby");
-      expect(scan).toContain(locale === "en" ? "3 positive" : "3 kladné");
+      expect(scan).toContain(locale === "en" ? "Revenue confirmed not declining" : "Potvrdené, že tržby neklesajú");
+      expect(scan).toContain(locale === "en" ? "3 positive" : "Počet priaznivých zistení: 3");
       expect(scan).toContain(locale === "en" ? "Higher low" : "Vyššie minimum");
       expect(scan.match(/class="kit-scan-check-mark"/g)).toHaveLength(7);
       expect(scan.match(/data-result="pass"/g)?.length).toBeGreaterThanOrEqual(5);
@@ -495,7 +495,7 @@ describe("company page", () => {
     });
     it.each(["en", "sk"])("shows only rule state and evidence when advice is off in %s", async (locale) => {
       const html = await render({ sample: false, locale, idea: withIdea(add), advice: false });
-      expect(html).toContain(locale === "en" ? "Evidence" : "Dôkazy");
+      expect(html).toContain(locale === "en" ? "Evidence" : "Podklady");
       expect(html).toContain('href="https://example.com/nvda-release"');
       expect(html).toContain("Sample earnings release · example.com");
       expect(html).not.toMatch(/Add about|Add 1\/3|Start position|Amount now|Opportunity cost|Prikúpiť|Otvoriť pozíciu|Príležitosť/);
@@ -529,7 +529,7 @@ describe("company page", () => {
     });
     it("renders in Slovak", async () => {
       const html = await render({ sample: false, locale: "sk", idea: withIdea(add) });
-      expect(html).toContain("Posledný investičný nápad");
+      expect(html).toContain("Najnovší obchodný nápad");
       expect(html).toContain("Čo sa stalo");
     });
   });

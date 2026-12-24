@@ -8,7 +8,7 @@ export function LastKnownEvidence({ locale, result, held }: { locale: Locale; re
   const w = dualWords(locale);
   const m = getMessages(locale);
   if (!result.expiredFields?.length) return null;
-  const names: Record<string, string> = { revenueAccelerating: m.rules["revenue-acceleration"], revenueDeclining: m.company.inputs.revenueDeclining, epsBeat: m.company.inputs.epsBeat, guidanceRaised: m.company.inputs.guidanceRaised, guidanceCut: locale === "sk" ? "Znížený výhľad" : "Guidance cut", narrativeChanged: locale === "sk" ? "Zmena príbehu firmy" : "Company story changed", productCatalyst: m.rules.catalyst, insiderOrInstitutionalBuying: m.company.inputs.insiderOrInstitutionalAccumulation };
+  const names: Record<string, string> = { revenueAccelerating: m.rules["revenue-acceleration"], revenueDeclining: m.company.inputs.revenueDeclining, epsBeat: m.company.inputs.epsBeat, guidanceRaised: m.company.inputs.guidanceRaised, guidanceCut: locale === "sk" ? "Znížený výhľad" : "Guidance cut", narrativeChanged: locale === "sk" ? "Zmena investičného príbehu firmy" : "Company story changed", productCatalyst: m.rules.catalyst, insiderOrInstitutionalBuying: m.company.inputs.insiderOrInstitutionalAccumulation };
   return <section className="co-card" aria-label={w.lastKnown} data-last-known="">
     <h2>{w.lastKnown}{held ? ` · ${m.portfolio.held}` : ""}</h2><p>{w.context}</p>
     <dl>{result.expiredFields.map((field) => {

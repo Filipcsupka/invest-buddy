@@ -28,7 +28,7 @@ describe("shortlist view", () => {
     expect(html).toContain("6 of 15 in Healthcare");
     expect(html).toContain("More than 30% of this list is in one sector group.");
     const sk = renderToStaticMarkup(<ShortlistView locale="sk" data={data(names)} />);
-    expect(sk).toContain("9 z 15 v skupine Technológie");
+    expect(sk).toContain("Technológie: 9 z 15");
   });
 
   it("shows the deciding tie-breaker, not-assessed markers and dropped reasons", () => {
@@ -78,7 +78,7 @@ describe("shortlist view, review fixes", () => {
     expect(html).toContain("A check without data is marked not assessed and does not remove a name.");
     expect(html).not.toContain("pass the checks");
     const sk = renderToStaticMarkup(<ShortlistView locale="sk" data={data([input("A")])} />);
-    expect(sk).toContain("nezlyhali v žiadnej kontrole");
+    expect(sk).toContain("ktoré nevyradila žiadna kontrola");
   });
 
   it("shows not-assessed markers and F3 flags on dropped rows", () => {

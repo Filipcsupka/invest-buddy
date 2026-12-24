@@ -32,5 +32,5 @@ it("charts the weekly series in billions for the owner and explains missing EU c
   expect(out).toContain("5,000.00");
   auth.series = [];
   const sk = renderToStaticMarkup(<MarketCapSection locale="sk" ticker="SAP" series={(await ownerMarketCap("SAP"))!} />);
-  expect(sk).toContain("iba americké tituly");
+  expect(sk).toContain("iba pre americké akcie");
 });

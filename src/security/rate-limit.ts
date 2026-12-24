@@ -68,7 +68,7 @@ export function rateLimit(request: { nextUrl: { pathname: string }; headers: Hea
   const headers = { "retry-after": String(retryAfter), "cache-control": "no-store" };
   return request.nextUrl.pathname.startsWith("/api/")
     ? Response.json({ error: "Too many requests" }, { status: 429, headers })
-    : new Response("Too many requests. Try again shortly. / Príliš veľa požiadaviek. Skúste to neskôr.", { status: 429, headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
+    : new Response("Too many requests. Try again shortly. / Príliš veľa požiadaviek. Skúste to znova o chvíľu.", { status: 429, headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
 }
 
 /** Test hook: drop counters. */

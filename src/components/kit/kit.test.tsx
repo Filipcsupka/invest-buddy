@@ -69,11 +69,11 @@ describe("StateChip", () => {
 
 describe("ScoreBar and ScoreDial", () => {
   it("is a meter with the percent and the state in the value text", () => {
-    const html = renderToStaticMarkup(<ScoreBar percent={64.5} state="watch" stateLabel="Sledovanie" locale="sk" />);
+    const html = renderToStaticMarkup(<ScoreBar percent={64.5} state="watch" stateLabel="Sledované" locale="sk" />);
     expect(html).toContain('role="meter"');
     expect(html).toContain('aria-valuenow="64.5"');
     expect(html).toMatch(/aria-valuetext="64,5\s%/);
-    expect(html).toContain("Sledovanie");
+    expect(html).toContain("Sledované");
     expect(html).toMatch(/--value:\s*64\.5/);
   });
   it("draws no fill and says No score when there is no percent", () => {
@@ -122,7 +122,7 @@ describe("RuleRow", () => {
   });
   it("speaks Slovak in the header and the points", () => {
     const html = table("sk");
-    expect(text(html)).toContain("Vyžaduje");
+    expect(text(html)).toContain("Podmienka");
     expect(text(html)).toContain("+3 z 3");
     expect(text(html)).toContain("Bez údajov");
   });

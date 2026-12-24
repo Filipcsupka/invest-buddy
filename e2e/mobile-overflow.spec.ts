@@ -9,7 +9,7 @@ for (const [name, path] of [["insiders", "/en/insiders"], ["Slovak ideas", "/sk/
       const label = page.locator("a[class*='tile'] .kit-chip-label").first();
       await expect(label).toBeVisible();
       await label.evaluate((label) => {
-        label.textContent = "Pokles v rastovom trende";
+        label.textContent = "Pokles v rastúcom trende";
       });
     }
     const overflow = await page.locator("main").evaluate((main) => {

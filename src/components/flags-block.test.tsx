@@ -38,9 +38,9 @@ describe("flags block", () => {
 
   it("renders the same states in Slovak", () => {
     const html = render("sk");
-    expect(html).toContain("Rast počtu akcií: Označené");
-    expect(html).toContain("Pokles od 20-dňového maxima: Neoznačené");
-    expect(html).toContain("Krytie úrokov: Bez údajov");
+    expect(html).toContain("Rast počtu akcií: Upozornenie");
+    expect(html).toContain("Pokles od 20-dňového maxima: Bez upozornenia");
+    expect(html).toContain("Úrokové krytie: Bez údajov");
     expect(html).toContain("nikdy ho nemenia");
   });
 

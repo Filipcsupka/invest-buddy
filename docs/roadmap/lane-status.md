@@ -11,14 +11,14 @@ Added 2026-10-11 from the owner's request. Goal: a reader sees a ticker's status
 | State key | Points | Band and color | EN label (flag off) | SK label (flag off) |
 | --- | --- | --- | --- | --- |
 | broken | any, criteria failed | red | Criteria broken | Kritériá porušené |
-| ignore | 0 to 11 | orange | Not now | Mimo výberu |
-| wait | 12 to 14 | yellow | Waiting | Čakanie |
-| watch | 15 to 17 | blue | Watching | Sledovanie |
+| ignore | 0 to 11 | orange | Not now | Teraz nie |
+| wait | 12 to 14 | yellow | Waiting | Čaká sa |
+| watch | 15 to 17 | blue | Watching | Sledované |
 | setup | 18 to 25 | green | Conditions met | Podmienky splnené |
 | insufficient | not enough data | gray | Not enough data | Nedostatok údajov |
 
 4. Extra confirmations are chips next to the slider: insider net buying (Form 4), EPS beat, guidance raised, product catalyst, volume confirmation. They explain the score. They do not change the band.
-5. Wording gate: with `ADVICE_OUTPUT` off the green label is "Conditions met". Only with the flag on may it say "Buy zone" or "Zóna nákupu". Telegram follows the same flag. ADR-001 and the lawyer question (tasks-open G5) still apply.
+5. Wording gate: with `ADVICE_OUTPUT` off the green label is "Conditions met". Only with the flag on may it say "Buy zone" or "Nákupná zóna". Telegram follows the same flag. ADR-001 and the lawyer question (tasks-open G5) still apply.
 6. Telegram has two alert types: an event alert when a ticker enters or leaves a band, and a weekly summary of what is watched. Both link to the web.
 
 ## Message format (Telegram, HTML parse mode)
@@ -28,11 +28,11 @@ Event alert, one message per ticker:
 ```
 🟢 <b>NVDA</b> · Podmienky splnené
 🔴🟠🟡🔵🟢  position marker under the active step
-Bolo: 🔵 Sledovanie (16) → Teraz: 🟢 (18 / 25)
-Potvrdenia: ✓ Rast tržieb ✓ EPS ✓ Insideri (Form 4)
-Údaje: 23 z 25 bodov má overené zdroje
+Predtým: 🔵 Sledované (16) → Teraz: 🟢 (18 / 25)
+Potvrdenia: ✓ Rast tržieb ✓ EPS ✓ Obchody insiderov (Form 4)
+Overené zdroje pre 23 z 25 bodov
 <a href="…/sk/company/NVDA">Otvoriť NVDA</a> · <a href="…/sk/methodology">Metodika</a>
-Informačný skríning podľa zverejnenej metodiky, nie osobné odporúčanie.
+Informačný prehľad podľa zverejnenej metodiky. Nejde o osobné investičné poradenstvo.
 ```
 
 Weekly summary: counts per band, tickers in green and blue as links, who moved up or down since last week, link to the dashboard. English and Slovak, same locale rule as the digest (`DIGEST_LOCALE`).

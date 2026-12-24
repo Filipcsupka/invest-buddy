@@ -12,7 +12,8 @@ describe("localizeCodes", () => {
     expect(localizeCodes("en", "Strong entry, no ADDITIONAL risk.")).toBe("Strong entry, no ADDITIONAL risk.");
   });
   it("maps English evidence labels in Slovak and keeps form names", () => {
-    expect(localizeEvidenceLabel("sk", "Earnings release")).toBe("Výsledková správa");
+    expect(localizeEvidenceLabel("sk", "Earnings release")).toBe("Zverejnenie výsledkov");
+    expect(localizeEvidenceLabel("sk", "Výsledková správa")).toBe("Zverejnenie výsledkov");
     expect(localizeEvidenceLabel("sk", "10-Q")).toBe("10-Q");
     expect(localizeEvidenceLabel("en", "Earnings release")).toBe("Earnings release");
   });

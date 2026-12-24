@@ -100,11 +100,11 @@ it.each(["en", "sk"] as const)("matches the route matrix everywhere on the page 
   // No copy promises scores, the scanner, company pages or stock depth to Free or to everyone.
   const promises = locale === "en"
     ? /stay open to everyone|filters stay free|Always free|Free shows|free window|Dashboard, heat map and scanner|Company page: status|Score history and insider events for the recent window|Every plan shows the same rules and the same scores/i
-    : /zostávajú otvorené pre všetkých|ostávajú zadarmo|Vždy zadarmo|Zadarmo vidíte|bezplatné okno|Dashboard, heat mapa a skener|Stránka spoločnosti: stav|Všetky plány ukazujú rovnaké pravidlá a rovnaké skóre/i;
+    : /zostávajú otvorené pre všetkých|ostávajú zadarmo|Vždy zadarmo|Zadarmo vidíte|bezplatné okno|(?:Dashboard|Prehľad), heat ?mapa a skener|Stránka (?:spoločnosti|firmy): stav|Všetky plány ukazujú rovnaké pravidlá a rovnaké skóre/i;
   expect(page).not.toMatch(promises);
   // The Free plan card lists only the market overview items.
   const freeCard = text(html.slice(html.indexOf('data-plan="free"'), html.indexOf('data-plan="passive"')));
-  expect(freeCard).not.toMatch(locale === "en" ? /score|scanner|company|track record|portfolio/i : /skóre|skener|spoločnost|portfóli/i);
+  expect(freeCard).not.toMatch(locale === "en" ? /score|scanner|company|track record|portfolio/i : /skóre|skener|spoločnost|firm[ayiu]|portfóli/i);
 });
 
 it("shows all four lock forms with the printed word Plus and sample stamps, and keeps the ADR-001 note", async () => {

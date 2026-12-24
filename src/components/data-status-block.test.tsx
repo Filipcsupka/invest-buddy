@@ -61,7 +61,7 @@ describe("DataStatus block", () => {
       expect(html).toContain(t.state.stale);
       expect(html).toContain(t.state.none);
       expect(html).toContain(`${t.coverageLabel}: ${t.level.partial}`);
-      expect(html).toContain(locale === "en" ? "8 of 9 core rules have data" : "8 z 9 základných pravidiel má údaje");
+      expect(html).toContain(locale === "en" ? "8 of 9 core rules have data" : "Údaje pre 8 z 9 základných pravidiel");
       expect(html).toContain(`${COVERAGE_GUARD_POINTS}`);
     }
   });

@@ -26,21 +26,21 @@ const en = {
 export type CompanyMessages = typeof en;
 
 const sk: CompanyMessages = {
-  rulesLede: "Každý riadok ukazuje, čo pravidlo vyžaduje, akú hodnotu našlo a koľko bodov pridáva. Pravidlo bez údajov nepridá nič a nepočíta sa ako nesplnené.",
-  rejectionLede: "Ktorákoľvek z týchto kontrol nastaví stav Kritériá porušené bez ohľadu na percento.",
-  checkColumns: { check: "Kontrola", triggers: "Spustí sa, keď", value: "Hodnota", result: "Výsledok" },
-  rejectionTable: "Vyraďovacie kontroly pre {ticker}",
+  rulesLede: "Pri každom pravidle vidíte jeho podmienku, zistenú hodnotu a počet získaných bodov. Pravidlo bez údajov neprináša žiadne body, ale nepočíta sa ako nesplnené.",
+  rejectionLede: "Stačí, aby platila jediná z týchto podmienok, a akcia prejde do stavu „Kritériá porušené“ bez ohľadu na percento.",
+  checkColumns: { check: "Kontrola", triggers: "Kedy platí", value: "Hodnota", result: "Výsledok" },
+  rejectionTable: "Vylučujúce kontroly pre {ticker}",
   rulesTable: "Pravidlá pre {ticker}",
-  dataStatusTitle: "Z akých údajov stránka vychádza",
+  dataStatusTitle: "Údaje, z ktorých stránka vychádza",
   zoneTag: "Pásmo poklesu",
   tabsLabel: "Sekcie tejto stránky",
-  tabs: { overview: "Prehľad", rules: "Pravidlá", flags: "Príznaky", evidence: "Dôkazy", history: "História" },
-  railLabel: "Zhrnutie, fakty a zdroje",
+  tabs: { overview: "Prehľad", rules: "Pravidlá", flags: "Upozornenia", evidence: "Podklady", history: "História" },
+  railLabel: "Zhrnutie, kľúčové údaje a zdroje",
   factsTitle: "Kľúčové údaje",
   sourcesTitle: "Zdroje",
   paidNote: {
-    "score-history": "Pohľad administrátora: história staršia než {days} je v platenej úrovni",
-    "idea-card": "Pohľad administrátora: karta nápadu je v platenej úrovni",
+    "score-history": "Zobrazenie pre vlastníka: história staršia ako {days} je v platenom pláne",
+    "idea-card": "Zobrazenie pre vlastníka: karta nápadu je v platenom pláne",
   },
 };
 

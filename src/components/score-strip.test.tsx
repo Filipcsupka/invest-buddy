@@ -25,7 +25,7 @@ it("renders nothing when no name has a score", () => {
 it.each(["en", "sk"] as const)("uses distinct coverage labels in a %s score tile", (locale) => {
   const scored = { ...row(1, 80), scores: { data: { earned: 7, evidenced: 8, percent: 70 }, technical: { earned: 6, evidenced: 9, percent: 60 } } } as ScreenRow;
   const html = renderToStaticMarkup(<ScoreStrip locale={locale} rows={[scored]} />);
-  const labels = locale === "sk" ? ["Pokrytie údajov", "Pokrytie techniky"] : ["Data coverage", "Technical coverage"];
+  const labels = locale === "sk" ? ["Dostupnosť údajov o firme", "Dostupnosť technických údajov"] : ["Data coverage", "Technical coverage"];
   for (const label of labels) expect(html.split(label)).toHaveLength(2);
 });
 
@@ -70,7 +70,7 @@ it.each(["en", "sk"] as const)("keeps Conditions met for an ordinary Setup and l
   const drawdown = withCurrentSignal(locale, { ...row(2, 39), state: "ignore", stateLabel: "Ignore" } as ScreenRow, { action: "ADD", reasons: ["Drawdown entry: 63-session drop"] } as Signal);
   const html = renderToStaticMarkup(<ScoreStrip locale={locale} rows={[setup, drawdown]} />);
   expect(html).toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
-  expect(html).toContain(locale === "en" ? "Buy on drawdown" : "Nákup pri prepade");
+  expect(html).toContain(locale === "en" ? "Buy on drawdown" : "Nákup po poklese");
 });
 
 it.each(["ignore", "broken", "insufficient"] as const)("keeps held %s as portfolio context", (state) => {

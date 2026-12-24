@@ -41,12 +41,12 @@ it("shows only known document labels while preserving every source link", () => 
 describe("idea card", () => {
   it.each(["en", "sk"] as const)("shows the drawdown conditions and reason on a stored drawdown Buy (%s)", (locale) => {
     const out = renderToStaticMarkup(<IdeaCard idea={{ ...add, signature: `${add.signature}|drawdown` }} locale={locale} />);
-    expect(out).toContain(locale === "en" ? "Buy on drawdown" : "Nákup pri prepade");
+    expect(out).toContain(locale === "en" ? "Buy on drawdown" : "Nákup po poklese");
     expect(out).not.toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
-    expect(out).toContain(locale === "en" ? "Drawdown entry:" : "Nákup po poklese:");
+    expect(out).toContain(locale === "en" ? "Drawdown entry:" : "Vstup po poklese:");
     process.env.ADVICE_OUTPUT = "off";
     const publicCard = renderToStaticMarkup(<IdeaCard idea={{ ...add, signature: `${add.signature}|drawdown` }} locale={locale} stateLabel={locale === "en" ? "Conditions met" : "Podmienky splnené"} />);
-    expect(publicCard).toContain(locale === "en" ? "Buy on drawdown" : "Nákup pri prepade");
+    expect(publicCard).toContain(locale === "en" ? "Buy on drawdown" : "Nákup po poklese");
     expect(publicCard).not.toContain(locale === "en" ? "Conditions met" : "Podmienky splnené");
   });
   it.each(["en", "sk"] as const)("uses one public Buy action and the held badge (%s)", (locale) => {
@@ -91,7 +91,7 @@ describe("idea card", () => {
     expect(out).toContain("Veľmi silné");
     expect(out).toContain("NVDA - Kúpiť - EUR 60-90");
     expect(html(watch, "sk")).toContain("NEPOTVRDENÉ");
-    expect(html(watch, "sk")).toContain("KONFLIKT PRAVIDIEL");
+    expect(html(watch, "sk")).toContain("PRAVIDLÁ SI ODPORUJÚ");
   });
   it("uses translated body in Slovak and canonical English in English", () => {
     const translated = { ...add, translations: { sk: { verdict: "Slovenský verdikt", whatHappened: ["Slovenský fakt", "Druhý fakt"], whyItMatters: ["Slovenský dôvod"], numbers: [{ label: "Skóre", value: "19" }], plan: { ...add.plan, trigger: "Slovenský spúšťač" }, evidence: [{ url: "https://example.com/nvda-release", label: "Tlačová správa" }] } } };
@@ -99,15 +99,15 @@ describe("idea card", () => {
     expect(html(translated, "sk")).toContain("Slovenský spúšťač");
     expect(html(translated, "en")).toContain(add.verdict);
     expect(html(translated, "en")).not.toContain("Slovenský verdikt");
-    expect(html(add, "sk")).toContain("Preklad nie je dostupný");
-    expect(html(translated, "sk")).not.toContain("Preklad nie je dostupný");
+    expect(html(add, "sk")).toContain("Zobrazené v angličtine");
+    expect(html(translated, "sk")).not.toContain("Zobrazené v angličtine");
     expect(renderToStaticMarkup(<IdeaCard idea={translated} locale="sk" showAmounts={false} />)).not.toMatch(/EUR|€/);
   });
   it("keeps the English conflict when a translation omits it", () => {
     const translated = { ...watch, translations: { sk: { verdict: "Preklad", whatHappened: watch.whatHappened, whyItMatters: watch.whyItMatters, numbers: watch.numbers, plan: watch.plan, evidence: watch.evidence } } };
     const out = html(translated, "sk");
     expect(out).toContain("Sample");
-    expect(out).toContain("Preklad nie je dostupný");
+    expect(out).toContain("Zobrazené v angličtine");
   });
   it("shows each language’s downgrade reason", () => {
     const translated = { ...watch, translations: { en: { downgradeReason: "Guidance fell." }, sk: { verdict: "Preklad", whatHappened: watch.whatHappened, whyItMatters: watch.whyItMatters, numbers: watch.numbers, plan: watch.plan, evidence: watch.evidence, downgradeReason: "Výhľad klesol." } } };
@@ -119,7 +119,7 @@ describe("idea card", () => {
     const out = html({ ...add, translations: { sk } }, "sk");
     expect(out).toContain("Sledovať, žiadne nové peniaze.");
     expect(out).toContain("Vstup je Silné.");
-    expect(out).toContain("Výsledková správa");
+    expect(out).toContain("Zverejnenie výsledkov");
     expect(out).not.toContain("WATCH");
     expect(html({ ...add, whyItMatters: ["Entry is Strong."] }, "sk")).toContain("Entry is Strong.");
   });

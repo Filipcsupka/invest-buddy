@@ -43,7 +43,7 @@ export default async function OwnerDataPage({ params, searchParams }: Props) {
       {section("macro", m.macro, data.macro, [{ key: "series_id", label: m.source }, { key: "obs_date", label: m.latest }, { key: "value", label: m.records }, { key: "source_id", label: m.source }, { key: "observed_at", label: m.enriched }])}
       {section("assets", m.assets, data.assets, [{ key: "vendor_symbol", label: m.tickerLabel }, { key: "asset_class", label: m.assetClass }, { key: "name", label: m.assets }, { key: "exchange", label: m.exchange }, { key: "currency", label: m.currency }, { key: "bar_date", label: m.latest }, { key: "close", label: m.close }, { key: "source_id", label: m.source }])}
       {section("jobs", m.jobs, data.jobs, [{ key: "job", label: m.job }, { key: "status", label: m.status }, { key: "started_at", label: m.started }, { key: "ended_at", label: m.ended }, { key: "counts", label: m.details }])}
-      <p><Link href={`/${locale}/owner/horizons`}>{locale === "sk" ? "Horizontové profily" : "Horizon profiles"}</Link></p>
+      <p><Link href={`/${locale}/owner/horizons`}>{locale === "sk" ? "Profily podľa investičného horizontu" : "Horizon profiles"}</Link></p>
     </div>
   </article>;
 }

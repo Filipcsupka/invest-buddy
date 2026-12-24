@@ -26,7 +26,7 @@ describe("tickerSeoText", () => {
   it("returns null without a score and a not-enough-data text for insufficient state", () => {
     expect(tickerSeoText("en", "ZZZZ", "Zed", null)).toBeNull();
     const t = tickerSeoText("sk", "ZZZZ", "Zed", result("Insufficient/invalid data", []))!;
-    expect(t.title).toBe("ZZZZ, Zed: nedostatok údajov na skóre");
+    expect(t.title).toBe("ZZZZ, Zed: nedostatok údajov na výpočet skóre");
     expect(t.summary).toContain("nemá dosť údajov");
   });
   it("omits the date when the score has none", () => {
@@ -44,7 +44,7 @@ describe("tickerSeoText", () => {
     const t = tickerSeoText("sk", "ZZZZ", "ZZZZ", result("Watch", hits(5)))!;
     expect(t.title).toBe("ZZZZ: spĺňa 5 z 9 pravidiel");
     expect(t.description).toContain("k 9. 10. 2026");
-    expect(t.description).toContain("Stav: Sledovanie");
+    expect(t.description).toContain("Stav: Sledované");
   });
   it("has no advice wording or price in any state and locale", () => {
     for (const locale of ["en", "sk"] as const) {

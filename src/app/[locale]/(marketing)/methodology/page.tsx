@@ -49,7 +49,7 @@ async function Methodology({ params }: LocaleParams) {
   const rp = getRecordPagesMessages(locale).method;
   const cols = getKitMessages(locale).rule.columns;
   const toc = [
-    { id: "decision", label: locale === "sk" ? "Aktuálne rozhodnutie" : "Current verdict" },
+    { id: "decision", label: locale === "sk" ? "Aktuálne vyhodnotenie" : "Current verdict" },
     { id: "score", label: m.methodology.scoreTitle },
     { id: "states", label: m.status.legendTitle },
     { id: "profiles", label: profileCopy[locale].methodTitle },
@@ -73,7 +73,7 @@ async function Methodology({ params }: LocaleParams) {
         meta={<><span className="rp-pill">{m.methodology.versionLine.replace("{version}", RULESET_VERSION).replace("{date}", RULESET_DATE)}</span><Disclaimer text={m.common.disclaimer} /></>}
         actions={<Link className="button secondary" href={`/${locale}/track-record`}>{rp.record}</Link>}
       />
-      <p className="small muted">{locale === "sk" ? "V brokeri hľadaj podľa ISIN uvedeného pri spoločnosti; symbol brokera sa môže líšiť." : "Search your broker by the ISIN shown with each company; broker symbols can differ."}</p>
+      <p className="small muted">{locale === "sk" ? "Ak je pri firme uvedený ISIN, vyhľadajte ju u brokera podľa neho. Symbol u brokera sa môže líšiť." : "Search your broker by the ISIN shown with each company; broker symbols can differ."}</p>
 
       <KpiRow count={4}>
         <KpiCard featured label={rp.rulesLabel}>{formatNumber(locale, ruleCount)}</KpiCard>
@@ -83,11 +83,11 @@ async function Methodology({ params }: LocaleParams) {
       </KpiRow>
 
       <ReadingLayout locale={locale} toc={toc}>
-        <RecordCard id="decision" title={locale === "sk" ? "Aktuálne rozhodnutie" : "Current verdict"}>
-          <p className="prose">{locale === "sk" ? "Každý ticker má jeden aktuálny záver z deterministického signálu: Kúpiť, Sledovať, Držať, Téza porušená alebo Nedostatok údajov. Kúpiť uvádza cestu Trendové nastavenie alebo Vstup po poklese. Chýbajúce alebo nezhodné údaje skóre a signálu znamenajú Nedostatok údajov. Držať a Téza porušená sa vzťahujú len na držané akcie v porovnávacom portfóliu." : "Each ticker has one current verdict from its deterministic signal: Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names either Trend setup or Drawdown entry. Missing or mismatched score and signal data produce Insufficient data. Hold and Thesis broken apply only to benchmark portfolio holdings."}</p>
+        <RecordCard id="decision" title={locale === "sk" ? "Aktuálne vyhodnotenie" : "Current verdict"}>
+          <p className="prose">{locale === "sk" ? "Každá akcia má jedno aktuálne vyhodnotenie, ktoré vychádza z pevných pravidiel: Kúpiť, Sledovať, Držať, Téza neplatí alebo Nedostatok údajov. Pri vyhodnotení „Kúpiť“ je uvedené, či ide o „Vstup v trende“ alebo „Vstup po poklese“. Ak údaje pre skóre alebo signál chýbajú alebo sa nezhodujú, zobrazí sa „Nedostatok údajov“. „Držať“ a „Téza neplatí“ sa používajú len pri akciách, ktoré sú v referenčnom portfóliu." : "Each ticker has one current verdict from its deterministic signal: Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names either Trend setup or Drawdown entry. Missing or mismatched score and signal data produce Insufficient data. Hold and Thesis broken apply only to benchmark portfolio holdings."}</p>
           <p className="prose">{dualWords(locale).policy}</p>
           <p className="prose">{dualWords(locale).provenance}</p>
-          <p className="prose">{locale === "sk" ? "Každé hlavné skóre je podiel potvrdených získaných bodov z pevného maxima 10 (0 až 100 %). Pokrytie dôkazmi je samostatné. Neznámy alebo neaktuálny údaj nepridáva body. Údaj po platnosti ostáva datovaným kontextom vrátane negatívnych zistení pre držané akcie. Nové skopírovanie starého zdroja neobnovuje platnosť tvrdenia. Uložené signály, audity a skóre príručky z 25 ostávajú v histórii." : "Each headline is confirmed earned points divided by a fixed maximum of 10 (0 to 100%). Evidence coverage is separate. Unknown or overdue evidence awards no points. Overdue facts remain dated context, including negative findings for holdings. Copying an old source does not renew a claim. Stored signals, audits and the Guide score out of 25 remain in history."}</p>
+          <p className="prose">{locale === "sk" ? "Každé z dvoch hlavných skóre ukazuje, akú časť z pevného maxima 10 bodov akcia získala na základe potvrdených údajov (0 až 100 %). Dostupnosť údajov sa uvádza samostatne. Za neznámy alebo neaktuálny údaj sa body nepripisujú. Neaktuálne údaje zostávajú zobrazené s dátumom ako kontext, vrátane negatívnych zistení pri držaných akciách. Opätovným prevzatím starého zdroja sa platnosť údaja neobnoví. Staršie signály, kontroly a celkové skóre z 25 bodov zostávajú v histórii." : "Each headline is confirmed earned points divided by a fixed maximum of 10 (0 to 100%). Evidence coverage is separate. Unknown or overdue evidence awards no points. Overdue facts remain dated context, including negative findings for holdings. Copying an old source does not renew a claim. Stored signals, audits and the Guide score out of 25 remain in history."}</p>
         </RecordCard>
         <RecordCard id="profiles" title={profileCopy[locale].methodTitle}><p>{profileCopy[locale].methodBody}</p></RecordCard>
         <RecordCard id="score" title={m.methodology.scoreTitle} lede={dualWords(locale).provenance} flush>
@@ -127,7 +127,7 @@ async function Methodology({ params }: LocaleParams) {
           </DataTable>
         </RecordCard>
 
-        <RecordCard id="states" title={locale === "sk" ? "Historické stavy skóre príručky" : "Historical Guide score states"} lede={locale === "sk" ? "Tieto pásma opisujú uložené historické skóre. Aktuálny vstup určujú dve skóre a vstupné kontroly." : "These bands describe the stored historical score. Current entry uses the two scores and entry checks."}>
+        <RecordCard id="states" title={locale === "sk" ? "Historické stavy celkového skóre" : "Historical Guide score states"} lede={locale === "sk" ? "Tieto pásma opisujú historické celkové skóre. O aktuálnom vstupe rozhodujú dve samostatné skóre a vstupné kontroly." : "These bands describe the stored historical score. Current entry uses the two scores and entry checks."}>
           <p className="rp-axis" aria-hidden="true">{rp.higher}</p>
           <ol className="rp-ladder">
             {bandOrder.map((state, index) => (
@@ -169,14 +169,14 @@ async function Methodology({ params }: LocaleParams) {
           </ul>
         </RecordCard>
 
-        <RecordCard id="worked" title={m.methodology.workedTitle} lede={locale === "sk" ? "Ilustračné príklady nezávislých skóre; nejde o aktuálne hodnotenie spoločností." : "Illustrative independent scores. These are not current company assessments."}>
+        <RecordCard id="worked" title={m.methodology.workedTitle} lede={locale === "sk" ? "Ilustračné príklady nezávislých skóre. Nejde o aktuálne hodnotenie konkrétnych firiem." : "Illustrative independent scores. These are not current company assessments."}>
           <div className="rp-worked">
             <figure aria-label={fill(rp.exampleAria, { n: 1 })}>
-              <figcaption>{locale === "sk" ? "Potvrdené tržby a zisk, slabé technické podmienky" : "Confirmed revenue and earnings, weak Technicals"}</figcaption>
+              <figcaption>{locale === "sk" ? "Potvrdené tržby a zisk, slabé technické skóre" : "Confirmed revenue and earnings, weak Technicals"}</figcaption>
               <DualScores locale={locale} scores={example(["revenue-acceleration", "earnings"])} />
             </figure>
             <figure aria-label={fill(rp.exampleAria, { n: 2 })}>
-              <figcaption>{locale === "sk" ? "Silný technický rast, údaje o firme pod prahom" : "Strong technical rally, company data below threshold"}</figcaption>
+              <figcaption>{locale === "sk" ? "Vysoké technické skóre, údaje o firme pod prahovou hodnotou" : "Strong technical rally, company data below threshold"}</figcaption>
               <DualScores locale={locale} scores={example(["revenue-acceleration", "above-ma", "uptrend", "green-volume", "dip"])} />
             </figure>
           </div>
@@ -199,22 +199,22 @@ async function Methodology({ params }: LocaleParams) {
         </RecordCard>
 
         <RecordCard id="etf-rating" title={locale === "sk" ? "Hodnotenie ETF" : "ETF rating"}>
-          <p className="prose">{locale === "sk" ? `Verzia ${ETF_RULES_VERSION}. Informačné hodnotenie delí získané body doloženými bodmi. Potrebné sú náklady, veľkosť a dve zo skupín likvidita, štruktúra, diverzifikácia, trend alebo riziko. Akumulačné fondy nemajú skupinu výnosov. Pásma sú Spĺňa pravidlá od 72 %, Väčšinou spĺňa od 60 %, Čiastočne spĺňa od 48 % a Spĺňa málo pravidiel pod 48 %. Pri menej ako 70 doložených bodoch je najvyššie pásmo Väčšinou spĺňa a zobrazuje sa Neúplné údaje.` : `Version ${ETF_RULES_VERSION}. This informational rating divides earned points by evidenced points. It needs Cost, Size and two of Liquidity, Structure, Diversification, Trend or Risk. Accumulating funds have no Income group. Bands are Rules met from 72%, Mostly met from 60%, Partly met from 48%, and Few met below 48%. With fewer than 70 evidenced points, the highest band is Mostly met and Incomplete data is shown.`}</p>
+          <p className="prose">{locale === "sk" ? `Verzia ${ETF_RULES_VERSION}. Informačné hodnotenie je podiel získaných bodov z hodnotených bodov. Potrebné sú údaje o nákladoch, veľkosti a aspoň o dvoch z týchto skupín: likvidita, štruktúra, diverzifikácia, trend a riziko. Akumulačné fondy nemajú skupinu Výnosy. Pásma sú „Spĺňa pravidlá“ od 72 %, „Väčšinou spĺňa“ od 60 %, „Čiastočne spĺňa“ od 48 % a „Spĺňa málo pravidiel“ pod 48 %. Ak má fond menej ako 70 hodnotených bodov, najvyššie možné pásmo je „Väčšinou spĺňa“ a zobrazí sa označenie „Neúplné údaje“.` : `Version ${ETF_RULES_VERSION}. This informational rating divides earned points by evidenced points. It needs Cost, Size and two of Liquidity, Structure, Diversification, Trend or Risk. Accumulating funds have no Income group. Bands are Rules met from 72%, Mostly met from 60%, Partly met from 48%, and Few met below 48%. With fewer than 70 evidenced points, the highest band is Mostly met and Incomplete data is shown.`}</p>
           <ul className="rp-list">
             {(locale === "sk" ? [
-              "Náklady (20): TER (12) a náklady oproti podobným fondom (8).",
-              "Veľkosť a vek (12): aktíva v EUR (8) a vek fondu (4).",
-              "Likvidita (12): medián obchodovanej hodnoty za 20 dní (8) a denné cenové rozpätie (4).",
-              "Štruktúra (10): plná replikácia získa 4 body, výber vzorky či fond fondov 3, syntetická 1. Údaj UCITS získa 3, náhradný údaj podľa domicilu 2; domicil a sledovaný index najviac 2 a 1 bod. Pri americkej akciovej expozícii nad 50 % získa domicil 2 body len pre Írsko. Text o replikácii nie je potvrdený správcom.",
-              "Diverzifikácia (14): počet pozícií (4), desať najväčších pozícií (4), najväčší sektor (3) a krajina alebo región (3).",
-              "Trend (12): cena oproti 200-dňovému priemeru (3), 50-dňový oproti 200-dňovému priemeru (2), výnos 12 až 1 mesiac (3) a šesťmesačný výnos oproti dostupnej porovnávacej sérii pri akciových fondoch (4). Svetové fondy používajú cenové série ETF v mene fondu: ACWI.US alebo URTH.US pre USD, IUSQ.XETRA alebo EUNL.XETRA pre EUR. Pri iných menách porovnávacia séria chýba.",
-              "Riziko (12): ročná volatilita (4), trojročný Sharpeho pomer (4) a najväčší trojročný pokles (4).",
-              "Výnosy (8, len distribučné fondy): výnos (4) a aspoň štyri výplaty za rok alebo uvedená mesačná či štvrťročná frekvencia (4).",
-              "Prahy nákladov: TER do 0,10 / 0,20 / 0,30 / 0,50 / 0,75 % získa 12 / 10 / 8 / 5 / 2 bodov. Nákladové poradie medzi aspoň piatimi podobnými fondmi do 25. / 50. / 75. percentilu získa 8 / 5 / 2 body.",
-              "Prahy veľkosti a likvidity: AUM od 1 mld. / 500 mil. / 250 mil. / 100 mil. / 50 mil. EUR získa 8 / 6 / 4 / 3 / 1 bod. Vek od 5 / 3 / 1 roka získa 4 / 3 / 1 bod. Obchodovaná hodnota od 5 mil. / 1 mil. / 250 tis. / 100 tis. EUR získa 8 / 6 / 4 / 2 body. Denné rozpätie do 0,5 / 1 % získa 4 / 2 body.",
-              "Prahy diverzifikácie: aspoň 100 / 50 / 20 pozícií získa 4 / 3 / 2 body; desať najväčších pozícií do 20 / 35 / 50 % získa 4 / 3 / 2. Najväčší sektor do 30 / 50 % získa 3 / 2 a najväčšia krajina alebo región do 60 / 80 % získa 3 / 2 body.",
-              "Prahy trendu a rizika: cena nad 200-dňovým priemerom o 2 %, 50-dňový priemer nad 200-dňovým a kladný výnos 12 až 1 mesiac získajú 3 / 2 / 3 body. Akciový fond získava 4 body za šesťmesačný výnos nad dostupnou porovnávacou sériou. Volatilita akcií do 15 / 20 / 25 % a dlhopisov či peňažných fondov do 5 / 8 / 12 % získa 4 / 3 / 1 bod. Sharpeho pomer od 1 / 0,5 / 0 získa 4 / 3 / 1. Trojročný pokles lepší než -20 / -30 % pri akciách alebo -10 / -15 % pri dlhopisoch získa 4 / 2 body. Výnos od 1,5 / 0,5 % získa 4 / 2 body.",
-              "ETN, ETC, pákové a inverzné fondy či opčné stratégie sú mimo rozsahu. TER nad 1,50 %, AUM pod 20 mil. EUR, vek pod rok, obchodovaná hodnota pod 100 tis. EUR, nesúlad ISIN, stav not_etf alebo posledný výskyt starší než 30 dní znamenajú nesplnené pravidlo. Cena pod oboma priemermi znamená prerušený trend. Pri AUM pod 50 mil. EUR sa zobrazí Upozornenie. Mimo rozsahu, nesplnené pravidlo, prerušený trend a nedostatok údajov skryjú percento.",
+              "Náklady (20): výška TER (12) a TER v porovnaní s podobnými fondmi (8).",
+              "Veľkosť a vek (12): majetok fondu v EUR (8) a vek fondu (4).",
+              "Likvidita (12): medián denného obratu za 20 dní (8) a denné cenové rozpätie (4).",
+              "Štruktúra (10): úplná replikácia získa 4 body, replikácia výberom časti indexu (sampling) alebo fond fondov 3 body a syntetická replikácia 1 bod. Za údaj o UCITS v katalógu fond získa 3 body, a ak údaj chýba, za vhodný domicil 2 body. Za samotný domicil získa najviac 2 body a za uvedený sledovaný index najviac 1 bod. Ak americké akcie tvoria viac ako 50 % fondu, 2 body za domicil získa len fond so sídlom v Írsku. Údaj o replikácii nie je potvrdený emitentom.",
+              "Diverzifikácia (14): počet pozícií (4), podiel desiatich najväčších pozícií (4), najväčší sektor (3) a krajina alebo región (3).",
+              "Trend (12): cena oproti 200-dňovému kĺzavému priemeru (3), 50-dňový kĺzavý priemer oproti 200-dňovému (2), výnos za 12 mesiacov bez posledného mesiaca (3) a pri akciových fondoch šesťmesačný výnos oproti výnosu porovnávacieho indexu alebo ETF, ak je k dispozícii (4). Svetové fondy sa porovnávajú s cenami ETF v rovnakej mene: ACWI.US alebo URTH.US pre USD, IUSQ.XETRA alebo EUNL.XETRA pre EUR. Pri iných menách porovnanie chýba.",
+              "Riziko (12): ročná volatilita (4), Sharpe ratio za tri roky (4) a maximálny pokles za tri roky (4).",
+              "Výnosy (8, len distribučné fondy): dividendový výnos (4) a aspoň štyri výplaty za rok alebo uvedená mesačná či štvrťročná frekvencia výplat (4).",
+              "Prahové hodnoty pre náklady: TER do 0,10 / 0,20 / 0,30 / 0,50 / 0,75 % (počet bodov: 12 / 10 / 8 / 5 / 2) a poradie podľa TER medzi aspoň piatimi podobnými fondmi do 25. / 50. / 75. percentilu (počet bodov: 8 / 5 / 2).",
+              "Prahové hodnoty pre veľkosť a likviditu: AUM od 1 mld. / 500 mil. / 250 mil. / 100 mil. / 50 mil. EUR (počet bodov: 8 / 6 / 4 / 3 / 1), minimálny vek v rokoch 5 / 3 / 1 (počet bodov: 4 / 3 / 1), denný obrat od 5 mil. / 1 mil. / 250 tis. / 100 tis. EUR (počet bodov: 8 / 6 / 4 / 2) a denné cenové rozpätie do 0,5 / 1 % (počet bodov: 4 / 2).",
+              "Prahové hodnoty pre diverzifikáciu: aspoň 100 / 50 / 20 pozícií (počet bodov: 4 / 3 / 2), podiel desiatich najväčších pozícií do 20 / 35 / 50 % (počet bodov: 4 / 3 / 2), podiel najväčšieho sektora do 30 / 50 % (počet bodov: 3 / 2) a podiel najväčšej krajiny alebo regiónu do 60 / 80 % (počet bodov: 3 / 2).",
+              "Prahové hodnoty pre trend a riziko: cena viac ako 2 % nad 200-dňovým kĺzavým priemerom (3 body), 50-dňový kĺzavý priemer nad 200-dňovým (2 body) a kladný výnos za 12 mesiacov bez posledného mesiaca (3 body). Akciový fond získa 4 body, ak jeho šesťmesačný výnos prekoná výnos dostupného porovnávacieho indexu alebo ETF. Ďalej volatilita do 15 / 20 / 25 % pri akciách a do 5 / 8 / 12 % pri dlhopisových či peňažných fondoch (počet bodov: 4 / 3 / 1), Sharpe ratio od 1 / 0,5 / 0 (počet bodov: 4 / 3 / 1), maximálny pokles za tri roky menší ako 20 / 30 % pri akciách alebo 10 / 15 % pri dlhopisoch (počet bodov: 4 / 2) a dividendový výnos od 1,5 / 0,5 % (počet bodov: 4 / 2).",
+              "ETN, ETC, pákové a inverzné fondy a opčné stratégie sú mimo rozsahu hodnotenia. Stav „Nesplnené pravidlo“ dostane fond s TER nad 1,50 %, AUM pod 20 mil. EUR, vekom pod jeden rok, denným obratom pod 100 tis. EUR alebo nezhodou ISIN, ako aj produkt, ktorý nie je ETF, a fond, ktorého kotáciu sme v údajoch naposledy zaznamenali pred viac ako 30 dňami. Záverečná cena pod oboma kĺzavými priemermi znamená prerušený trend. Pri AUM pod 50 mil. EUR sa pridá označenie „Pozor“. Pri stavoch „Mimo rozsahu“, „Nesplnené pravidlo“, „Prerušený trend“ a „Nedostatok údajov“ sa percento nezobrazuje.",
             ] : [
               "Cost (20): absolute TER (12) and TER among comparable funds (8).",
               "Size and age (12): assets in EUR (8) and fund age (4).",
@@ -231,7 +231,7 @@ async function Methodology({ params }: LocaleParams) {
               "ETNs, ETCs, leveraged or inverse funds and options strategies are out of scope. TER above 1.50%, AUM below EUR 20m, age under one year, traded value below EUR 100k, ISIN mismatch, not_etf status or a listing unseen for more than 30 days fails a rule. A close below both averages marks a broken trend. AUM below EUR 50m adds Caution. Failed, out-of-scope, broken-trend and insufficient-data results hide the percentage.",
             ]).map((line) => <li key={line}>{line}</li>)}
           </ul>
-          <p className="prose">{locale === "sk" ? "Prahy a body sú pravidlá produktu. Podklady k smeru pravidiel:" : "The bands and points are product rules. Sources for the criteria:"}</p>
+          <p className="prose">{locale === "sk" ? "Pásma a body sú vlastné pravidlá produktu. Zdroje ku kritériám:" : "The bands and points are product rules. Sources for the criteria:"}</p>
           <ul className="rp-list">
             <li><a href="https://www.justetf.com/en-de/academy/make-the-right-etf-selection.html">{locale === "sk" ? "justETF, výber ETF" : "justETF, ETF selection"}</a></li>
             <li><a href="https://www.justetf.com/en/academy/die-richtige-etf-auswahl.html">{locale === "sk" ? "justETF, kritériá výberu" : "justETF, selection criteria"}</a></li>

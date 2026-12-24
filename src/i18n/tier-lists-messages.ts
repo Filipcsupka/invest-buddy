@@ -8,9 +8,9 @@ const en = {
 };
 
 const sk: typeof en = {
-  streakNote: "Filtre zmien ukazujú pravidlá získané alebo stratené tento týždeň.",
-  changePresetLock: "V platenej úrovni",
-  ideasCount: "Počet nápadov v zozname: {n}.",
+  streakNote: "Filtre zmien ukazujú, ktoré splnené pravidlá tento týždeň pribudli alebo ubudli.",
+  changePresetLock: "V platenom pláne",
+  ideasCount: "Počet nápadov: {n}.",
 };
 
 export type TierListsMessages = typeof en;

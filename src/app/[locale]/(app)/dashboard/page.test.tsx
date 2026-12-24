@@ -50,7 +50,7 @@ describe("dashboard overview", () => {
     const html = renderToStaticMarkup(await Dashboard(props(locale)));
     expect(html).toContain(locale === "en" ? "Company data" : "Údaje o firme");
     expect(html).toContain(locale === "en" ? "Technical score" : "Technické skóre");
-    expect(html).toContain(locale === "en" ? "Evidence coverage" : "Pokrytie dôkazmi");
+    expect(html).toContain(locale === "en" ? "Evidence coverage" : "Dostupnosť údajov");
   });
   it.each(["en", "sk"])("shows current held Buy and Thesis broken ideas only behind the action flag (%s)", async (locale) => {
     const [row] = await scoredUniverse();
@@ -64,7 +64,7 @@ describe("dashboard overview", () => {
     expect(buy).toContain(locale === "en" ? "Buy" : "Kúpiť");
     heldSignals.mockResolvedValue([{ symbol: row.instrument.ticker, action: "THESIS_BROKEN" }]);
     const broken = renderToStaticMarkup(await Dashboard(props(locale)));
-    expect(broken).toContain(locale === "en" ? "Thesis broken" : "Investičná téza neplatí");
+    expect(broken).toContain(locale === "en" ? "Thesis broken" : "Téza neplatí");
     expect(broken).toContain(row.instrument.ticker);
     process.env.ADVICE_OUTPUT = "off";
     expect(renderToStaticMarkup(await Dashboard(props(locale)))).not.toContain("data-held-signals");
@@ -75,7 +75,7 @@ describe("dashboard overview", () => {
     expect(empty).not.toMatch(/SAMPLE DATA|UKÁŽKOVÉ ÚDAJE/);
     scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: "2026-01-01", stale: true });
     const old = renderToStaticMarkup(await Dashboard(props(locale)));
-    expect(old).toContain(locale === "en" ? "Stale since" : "Zastarané od");
+    expect(old).toContain(locale === "en" ? "Stale since" : "Neaktuálne od");
   });
 
   it("uses dashboard metadata and puts the portfolio first, then stocks, then ETFs", async () => {
@@ -89,10 +89,10 @@ describe("dashboard overview", () => {
     const order = ["data-portfolio", "data-stocks-block", "data-etf-block"].map((marker) => html.indexOf(marker));
     expect(order.every((index) => index > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(html).toContain("Prehľad najvyšších skóre");
+    expect(html).toContain("Akcie s najvyšším skóre");
     expect(html).toContain("Zmeny stavov");
     expect(html).toMatch(/href="\/sk\/company\/[A-Z.]+"/);
-    expect(html).not.toContain("Hľadať v zozname");
+    expect(html).not.toContain("Hľadať medzi hodnotenými akciami");
     expect(html).not.toContain("data-investor-paths");
   });
 
@@ -127,7 +127,7 @@ describe("dashboard overview", () => {
     expect(card("etf")).toContain("30,0 %");
     expect(card("etf")).toContain("−1,25 %");
     expect(card("etf")).not.toContain("Žiadne ETF v portfóliu");
-    expect(card("etf")).toContain("Výnos voči nákupnej cene (minulosť, nie prognóza)");
+    expect(card("etf")).toContain("Výnos oproti nákupnej cene (doterajší, nie prognóza)");
   });
 
   it("shows the history notice below the minimum number of points", async () => {
@@ -170,7 +170,7 @@ describe("dashboard overview", () => {
     expect(html).toContain("No fund has a current rating yet.");
   });
 
-  it.each([["en", "Not enough rating history to compare yet."], ["sk", "Na porovnanie zatiaľ nie je dosť histórie hodnotení."]])("says when there is no earlier run to compare (%s)", async (locale, text) => {
+  it.each([["en", "Not enough rating history to compare yet."], ["sk", "Na porovnanie zatiaľ chýbajú staršie hodnotenia."]])("says when there is no earlier run to compare (%s)", async (locale, text) => {
     etfChanges.mockResolvedValue({ asOf: "2026-11-20", comparable: false, changes: [] });
     const html = renderToStaticMarkup(await Dashboard(props(locale)));
     expect(html).toContain(text);

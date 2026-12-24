@@ -8,9 +8,9 @@ afterEach(() => { if (original === undefined) delete process.env.DATA_MODE; else
 it("hides the fixture sector label on live rows in both languages", () => {
   process.env.DATA_MODE = "db";
   expect(sectorLabel("en", "Sample extension")).toBe("Screening universe");
-  expect(sectorLabel("sk", "Sample extension")).toBe("Zoznam sledovaných akcií");
+  expect(sectorLabel("sk", "Sample extension")).toBe("Hodnotené akcie");
   process.env.DATA_MODE = "fixture";
-  expect(sectorLabel("sk", "Sample extension")).toBe("Ukážkové rozšírenie");
+  expect(sectorLabel("sk", "Sample extension")).toBe("Doplnené ukážkové akcie");
 });
 
 describe("rule thresholds, points of possible and rejection checks", () => {
@@ -18,12 +18,12 @@ describe("rule thresholds, points of possible and rejection checks", () => {
     expect(ruleThreshold("en", "dip")).toBe("Needs: close 5% to 10% below the 20-day high while the uptrend rule holds");
     expect(ruleThreshold("sk", "dip")?.replace(/\s/g, " ")).toContain("5 % až 10 %");
     expect(ruleThreshold("en", "accumulation")).toContain("1.25 times");
-    expect(ruleThreshold("sk", "accumulation")).toContain("1,25-násobok");
+    expect(ruleThreshold("sk", "accumulation")).toContain("1,25-násobkom");
     expect(ruleThreshold("en", "green-volume")).toContain("1.2 times");
     expect(ruleThreshold("en", "uptrend")).toContain("10 sessions");
     for (const rule of ruleGroups.flatMap((group) => group.rules)) {
       expect(ruleThreshold("en", rule.id), rule.id).toMatch(/^Needs: /);
-      expect(ruleThreshold("sk", rule.id), rule.id).toMatch(/^Vyžaduje: /);
+      expect(ruleThreshold("sk", rule.id), rule.id).toMatch(/^Podmienka: /);
     }
   });
 
