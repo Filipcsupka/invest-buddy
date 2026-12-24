@@ -38,9 +38,9 @@ const en = {
     overview: {
       name: "Market overview",
       plan: "Free",
-      body: "A free account. The method and the dates of US data releases and Fed decisions on the dashboard are open; indices, the economy page and the Calendar page join once the data licence allows, and until then they are part of Passive.",
+      body: "A free account. The method and the dates of US data releases and Fed decisions on the dashboard are open; indices, the economy page and the Calendar page are part of Passive.",
       action: "Read the method",
-      items: ["The method, with every rule and threshold", "Dates of US data releases and Fed decisions on the dashboard", "Index and economy views, once the data licence allows"],
+      items: ["The method, with every rule and threshold", "Dates of US data releases and Fed decisions on the dashboard"],
     },
   } satisfies Record<"active" | "passive" | "overview", PathCopy>,
   overviewLicensed: {
@@ -82,9 +82,9 @@ const sk: PathMessages = {
     overview: {
       name: "Prehľad trhu",
       plan: "Zadarmo",
-      body: "Bezplatný účet. Metodika a termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad sú prístupné. Indexy, stránka Ekonomika a stránka Kalendár pribudnú, keď to umožní licencia na údaje. Dovtedy sú v pláne Pasívny.",
+      body: "Bezplatný účet. Metodika a termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad sú prístupné. Indexy, stránka Ekonomika a stránka Kalendár sú v pláne Pasívny.",
       action: "Prečítať metodiku",
-      items: ["Metodika so všetkými pravidlami a prahovými hodnotami", "Termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad", "Indexy a stránka Ekonomika, keď to umožní licencia na údaje"],
+      items: ["Metodika so všetkými pravidlami a prahovými hodnotami", "Termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad"],
     },
   },
   overviewLicensed: {

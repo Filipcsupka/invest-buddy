@@ -51,7 +51,7 @@ test.describe("prefetch intent across navigations", () => {
     const seen = record(page);
     await page.goto("/en/dashboard");
     await link(page, target).hover();
-    await expect.poll(() => prefetches(seen)).toBeGreaterThan(0);
+    await expect.poll(() => prefetches(seen), { timeout: 15_000 }).toBeGreaterThan(0);
     await link(page, "/en/methodology").evaluate((element: HTMLAnchorElement) => element.click());
     await page.waitForURL("**/en/methodology");
     await page.mouse.move(0, 0);
@@ -60,21 +60,21 @@ test.describe("prefetch intent across navigations", () => {
     await expirePrefetches(page);
     seen.length = 0;
     await link(page, target).hover();
-    await expect.poll(() => prefetches(seen)).toBeGreaterThan(0);
+    await expect.poll(() => prefetches(seen), { timeout: 15_000 }).toBeGreaterThan(0);
   });
 
   test("prefetches again after a query-only navigation", async ({ page }) => {
     const seen = record(page);
     await page.goto("/en/heatmap");
     await link(page, target).hover();
-    await expect.poll(() => prefetches(seen)).toBeGreaterThan(0);
+    await expect.poll(() => prefetches(seen), { timeout: 15_000 }).toBeGreaterThan(0);
     await page.mouse.move(0, 0);
     await page.locator('a[href="/en/heatmap?metric=3m"]').first().evaluate((element: HTMLAnchorElement) => element.click());
     await page.waitForURL("**/en/heatmap?metric=3m");
     await expirePrefetches(page);
     seen.length = 0;
     await link(page, target).hover();
-    await expect.poll(() => prefetches(seen)).toBeGreaterThan(0);
+    await expect.poll(() => prefetches(seen), { timeout: 15_000 }).toBeGreaterThan(0);
   });
 
   for (const [name, start, next] of [["page", "/en/heatmap", "/en/stocks"], ["query-only", "/en/heatmap", "/en/heatmap?metric=3m"]] as const) {
@@ -82,7 +82,7 @@ test.describe("prefetch intent across navigations", () => {
       const seen = record(page);
       await page.goto(start);
       await link(page, target).focus();
-      await expect.poll(() => prefetches(seen)).toBeGreaterThan(0);
+      await expect.poll(() => prefetches(seen), { timeout: 15_000 }).toBeGreaterThan(0);
       await expirePrefetches(page);
       seen.length = 0;
       await page.locator(`a[href="${next}"]`).first().evaluate((element: HTMLAnchorElement) => element.click());

@@ -35,8 +35,8 @@ const en = {
   tiers: {
     freeTitle: "Free",
     freePrice: "No card needed",
-    free: ["The method, with every rule and threshold", "Dates of US data releases and Fed decisions on the dashboard", "Saved preferences in your account", "Index and economy views, once the data licence allows"],
-    plusStatus: "Opens when the data licence and billing are ready.",
+    free: ["The method, with every rule and threshold", "Dates of US data releases and Fed decisions on the dashboard", "Saved preferences in your account"],
+    plusStatus: "Opens when billing is ready.",
   },
   sticky: "Create free account",
 };
@@ -73,8 +73,8 @@ const sk: WelcomeMessages = {
   tiers: {
     freeTitle: "Zadarmo",
     freePrice: "Bez platobnej karty",
-    free: ["Metodika so všetkými pravidlami a prahovými hodnotami", "Termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad", "Uložené nastavenia vo vašom účte", "Indexy a stránka Ekonomika, keď to umožní licencia na údaje"],
-    plusStatus: "Spustíme, keď budeme mať licenciu na údaje a pripravené platby.",
+    free: ["Metodika so všetkými pravidlami a prahovými hodnotami", "Termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad", "Uložené nastavenia vo vašom účte"],
+    plusStatus: "Spustíme, keď budú pripravené platby.",
   },
   sticky: "Vytvoriť bezplatný účet",
 };
