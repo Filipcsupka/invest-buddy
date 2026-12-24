@@ -42,7 +42,7 @@ const en = {
   } as Partial<Record<TierId, Row>>,
   plans: {
     title: "Plans and prices",
-    lede: "Three plans, one for each path. The free market overview covers the method. Passive adds ETF ratings and market views. Plus, the Active investor plan, adds the Stock screen. Paid plans open once the data licence and billing are ready.",
+    lede: "Three plans, one for each path. The free market overview covers the method. Passive adds ETF ratings and market views. Plus, the Active investor plan, adds the Stock screen. Paid plans open once billing is ready.",
     freeName: "Free",
     freeNote: "No card needed to sign up. Free stays free.",
     freeAction: "Create free account",
@@ -53,12 +53,12 @@ const en = {
     vat: "VAT included.",
     planned: "Planned price",
     soonTitle: "Opens soon",
-    soonBody: "Plus opens when the data licence and billing are ready. Nothing is charged before then.",
+    soonBody: "Plus opens when billing is ready. Nothing is charged before then.",
     notify: "Notify me when Plus opens",
     choose: "Choose Plus",
     refund: "Paid plans will come with a thirty-day refund.",
     passiveName: "Passive",
-    passiveSoonBody: "Passive opens together with Plus, once the data licence and billing are ready. Nothing is charged before then.",
+    passiveSoonBody: "Passive opens together with Plus, once billing is ready. Nothing is charged before then.",
     notifyPassive: "Notify me when Passive opens",
   },
   access: {
@@ -66,7 +66,6 @@ const en = {
     lede: "Every plan uses the same published rules. A paid plan opens more areas; it never changes a score.",
     caption: "Areas by plan",
     colArea: "Area",
-    withLicence: "Once the data licence allows",
     rows: {
       method: "The method, with every rule and threshold",
       macro: "Dates of US data releases and Fed decisions on the dashboard",
@@ -134,7 +133,7 @@ const sk: PricingMessages = {
   },
   plans: {
     title: "Plány a ceny",
-    lede: "Tri plány podľa toho, ako investujete. Bezplatný prehľad trhu obsahuje metodiku. Pasívny plán pridáva hodnotenie ETF a prehľady trhov. Plus, plán pre aktívnych investorov, pridáva Prehľad akcií. Platené plány spustíme, keď budeme mať licenciu na údaje a pripravené platby.",
+    lede: "Tri plány podľa toho, ako investujete. Bezplatný prehľad trhu obsahuje metodiku. Pasívny plán pridáva hodnotenie ETF a prehľady trhov. Plus, plán pre aktívnych investorov, pridáva Prehľad akcií. Platené plány spustíme, keď budú pripravené platby.",
     freeName: "Zadarmo",
     freeNote: "Na registráciu nepotrebujete platobnú kartu. Bezplatný plán zostane bezplatný.",
     freeAction: "Vytvoriť bezplatný účet",
@@ -145,12 +144,12 @@ const sk: PricingMessages = {
     vat: "Vrátane DPH.",
     planned: "Plánovaná cena",
     soonTitle: "Čoskoro",
-    soonBody: "Plán Plus spustíme, keď budeme mať licenciu na údaje a pripravené platby. Dovtedy nič neúčtujeme.",
+    soonBody: "Plán Plus spustíme, keď budú pripravené platby. Dovtedy nič neúčtujeme.",
     notify: "Dostať upozornenie na spustenie plánu Plus",
     choose: "Vybrať Plus",
     refund: "Platené plány budú zahŕňať možnosť vrátenia peňazí do tridsiatich dní.",
     passiveName: "Pasívny",
-    passiveSoonBody: "Pasívny plán spustíme spolu s plánom Plus, keď budeme mať licenciu na údaje a pripravené platby. Dovtedy nič neúčtujeme.",
+    passiveSoonBody: "Pasívny plán spustíme spolu s plánom Plus, keď budú pripravené platby. Dovtedy nič neúčtujeme.",
     notifyPassive: "Dostať upozornenie na spustenie Pasívneho plánu",
   },
   access: {
@@ -158,7 +157,6 @@ const sk: PricingMessages = {
     lede: "Všetky plány používajú rovnaké zverejnené pravidlá. Platený plán sprístupní viac častí webu, skóre však nikdy nemení.",
     caption: "Časti webu podľa plánu",
     colArea: "Časť webu",
-    withLicence: "Keď to umožní licencia na údaje",
     rows: {
       method: "Metodika so všetkými pravidlami a prahovými hodnotami",
       macro: "Termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad",

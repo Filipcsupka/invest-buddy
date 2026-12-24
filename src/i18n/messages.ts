@@ -662,7 +662,7 @@ const en = {
     drawdownSources: "The evidence is directional: George and Hwang on 52-week highs, Daniel and Moskowitz on market-wide reversals, Asness, Frazzini and Pedersen on quality, and Meursault and colleagues on earnings news. These studies do not validate the chosen thresholds or an entry rule for a single stock.",
     historyBody: "Invalid inputs and price histories shorter than 200 bars get no score and no state other than Not enough data. MA200 needs 200 bars and the MA50 slope needs 60.",
     dataTitle: "Data and audit",
-    dataBody: "The site currently runs on synthetic price series and illustrative structured flags. The sample universe holds the 28 tickers named in the investing guide and seven labelled extensions scored by the same rules. Each company page lists its rule hits and inputs. No live quotes, licensed data feed or alert history are connected. The guide's personal capital and position rules are left out of this public screen.",
+    dataBody: "The site currently runs on synthetic price series and illustrative structured flags. The sample universe holds the 28 tickers named in the investing guide and seven labelled extensions scored by the same rules. Each company page lists its rule hits and inputs. No live quotes or alert history are connected. The guide's personal capital and position rules are left out of this public screen.",
     verdictMap: {
       title: "Verdicts and rule states",
       lede: "The stock area names one verdict per ticker. Public pages show the matching rule state.",
@@ -1578,7 +1578,7 @@ const sk: Messages = {
     drawdownSources: "Štúdie slúžia len ako všeobecné východisko: George a Hwang skúmajú 52-týždňové maximá, Daniel a Moskowitz obraty celého trhu, Asness, Frazzini a Pedersen kvalitu firiem a Meursault s kolektívom správy o hospodárskych výsledkoch. Nepotvrdzujú zvolené hranice ani vstupné pravidlo pre jednotlivú akciu.",
     historyBody: "Pri neplatných vstupných údajoch alebo histórii kratšej ako 200 denných cien sa skóre nepočíta a jediným stavom je „Nedostatok údajov“. MA200 potrebuje 200 denných cien, sklon MA50 ich potrebuje 60.",
     dataTitle: "Údaje a overiteľnosť",
-    dataBody: "Stránka zatiaľ používa fiktívne ceny a ilustračné vstupné údaje. Medzi ukážkovými akciami je 28 akcií z investičnej príručky a sedem osobitne označených doplnených akcií, ktoré sa hodnotia podľa rovnakých pravidiel. Na stránke každej firmy nájdete splnené pravidlá aj vstupné údaje. Aktuálne kurzy, licencovaný zdroj údajov ani história upozornení nie sú pripojené. Osobné pravidlá príručky o kapitáli a veľkosti pozícií nie sú súčasťou tohto verejného prehľadu.",
+    dataBody: "Stránka zatiaľ používa fiktívne ceny a ilustračné vstupné údaje. Medzi ukážkovými akciami je 28 akcií z investičnej príručky a sedem osobitne označených doplnených akcií, ktoré sa hodnotia podľa rovnakých pravidiel. Na stránke každej firmy nájdete splnené pravidlá aj vstupné údaje. Aktuálne kurzy ani história upozornení nie sú pripojené. Osobné pravidlá príručky o kapitáli a veľkosti pozícií nie sú súčasťou tohto verejného prehľadu.",
     verdictMap: {
       title: "Vyhodnotenia a stavy pravidiel",
       lede: "Časť Akcie uvádza pri každej akcii jedno vyhodnotenie. Verejné stránky zobrazujú zodpovedajúci stav pravidiel.",

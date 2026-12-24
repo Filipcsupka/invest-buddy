@@ -54,10 +54,8 @@ export default async function Pricing({ params }: LocaleParams) {
   const yearly = formatEur(locale, PLUS_PRICE.yearlyEur);
   const paths = getPathMessages(locale).paths;
   const a = pm.access;
-  // Free, Passive, Plus per area, read from the route gates (src/config/plan-access.ts). "licence" marks what a free account gets
-  // only once a vendor display licence exists; canSeeStockData keeps stock scores in Plus regardless of either vendor flag.
   const access = ACCESS_AREAS.map((area) => [area, ...PRICED_PLANS.map((plan) => planAccess(area, plan))] as const);
-  const cell = (value: PlanAccess) => value === "yes" ? pm.included : value === "no" ? pm.notIncluded : a.withLicence;
+  const cell = (value: PlanAccess) => value === "yes" ? pm.included : pm.notIncluded;
   const stockCell = (plan: PricedPlan) => planAccess("stocks", plan);
   return (
     <article className={`frame page ${styles.page}`}>

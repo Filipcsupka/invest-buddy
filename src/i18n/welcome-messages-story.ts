@@ -79,7 +79,7 @@ const en = {
     sources: [
       { name: "SEC EDGAR", use: "Annual and quarterly reports, insider filings (Form 4)", status: "Public source. The revenue table on this page is open to all. Other filing views need a paid plan", ok: true },
       { name: "US Treasury, Federal Reserve, BLS", use: "Rates, inflation and other macro series", status: "Public source. The dashboard lists the dates of US data releases and Fed decisions for every visitor. The Calendar page and other series are part of Passive", ok: true },
-      { name: "Market prices", use: "Price rules, charts and the daily scores", status: "Licence in progress. Sample data until then", ok: false },
+      { name: "Market prices", use: "Price rules, charts and the daily scores", status: "Sample data on the public pages", ok: false },
     ],
   },
   plans: {
@@ -92,9 +92,9 @@ const en = {
     title: "Questions",
     items: [
       { q: "Is this investment advice?", a: "No. The site applies one published rule set and shows the result. It gives no position sizes, price targets or personal instructions, and every visitor sees the same output. A rule state describes the rules, not a trade." },
-      { q: "Where does the data come from?", a: "Filings come from SEC EDGAR and macro series from US government sources, all public. Market prices need a licence for public display. Until it is in place, the scores on this site are sample data." },
+      { q: "Where does the data come from?", a: "Filings come from SEC EDGAR and macro series from US government sources, all public. The scores on the public pages use sample data." },
       { q: "Why sample data?", a: "So you can see exactly how a score is built before live scores open. The sample uses invented companies, so no figure can be mistaken for a rating of a real one. The section with real filings is the exception and is marked as real." },
-      { q: "What does the free account include?", a: "The method with every rule and threshold, the dates of US data releases and Fed decisions on the dashboard, and saved preferences. The Calendar page, indices and the economy page join once the data licence allows. ETF ratings are part of Passive. Stock scores and the stock screen are part of Plus." },
+      { q: "What does the free account include?", a: "The method with every rule and threshold, the dates of US data releases and Fed decisions on the dashboard, and saved preferences. The Calendar page, indices and the economy page are part of Passive. ETF ratings are part of Passive. Stock scores and the stock screen are part of Plus." },
       { q: "What happens to my data?", a: "We store your email address, a hash of your password, and your preferences. No tracking cookies, no data sales. Product news by email is a separate opt-in." },
       { q: "Can I delete my account?", a: "Yes, from the account page. Deleting removes your profile and preferences. The privacy page lists what must be kept by law and for how long." },
       { q: "Who is behind InvestBuddy?", a: "The operator's name and contact details will be published with the legal pages, which are waiting for a lawyer's review." },
@@ -184,7 +184,7 @@ const sk: WelcomeStoryMessages = {
     sources: [
       { name: "SEC EDGAR", use: "Ročné a štvrťročné správy, obchody insiderov z hlásení Form 4", status: "Verejný zdroj. Tabuľka tržieb na tejto stránke je prístupná všetkým. Ostatné prehľady hlásení sú v platenom pláne", ok: true },
       { name: "US Treasury, Federal Reserve, BLS", use: "Úrokové sadzby, inflácia a ďalšie makroekonomické údaje", status: "Verejný zdroj. Stránka Prehľad ukazuje každému návštevníkovi termíny zverejnenia amerických údajov a rozhodnutí Fedu. Stránka Kalendár a ostatné makroekonomické údaje patria do plánu Pasívny", ok: true },
-      { name: "Trhové ceny", use: "Cenové pravidlá, grafy a denné skóre", status: "Licenciu vybavujeme. Dovtedy ukážkové údaje", ok: false },
+      { name: "Trhové ceny", use: "Cenové pravidlá, grafy a denné skóre", status: "Na verejných stránkach ukážkové údaje", ok: false },
     ],
   },
   plans: {
@@ -197,9 +197,9 @@ const sk: WelcomeStoryMessages = {
     title: "Časté otázky",
     items: [
       { q: "Je to investičné poradenstvo?", a: "Nie. Web hodnotí akcie podľa zverejnených pravidiel a ukazuje výsledok. Neuvádza veľkosti pozícií, cieľové ceny ani osobné pokyny a každý návštevník vidí to isté. Stav hovorí o pravidlách, nie o tom, či obchodovať." },
-      { q: "Odkiaľ pochádzajú údaje?", a: "Hlásenia firiem pochádzajú z databázy SEC EDGAR a makroekonomické údaje zo zdrojov vlády USA. Všetky sú verejné. Na verejné zobrazovanie trhových cien potrebujeme licenciu. Kým ju nebudeme mať, skóre na tomto webe sú ukážkové." },
+      { q: "Odkiaľ pochádzajú údaje?", a: "Hlásenia firiem pochádzajú z databázy SEC EDGAR a makroekonomické údaje zo zdrojov vlády USA. Všetky sú verejné. Skóre na verejných stránkach sú ukážkové." },
       { q: "Prečo ukážkové údaje?", a: "Aby ste presne videli, ako skóre vzniká, ešte skôr, než spustíme skutočné skóre. V ukážke sú vymyslené firmy, aby si nikto nepomýlil ukážkové číslo s hodnotením skutočnej firmy. Výnimkou je časť so skutočnými hláseniami, ktorá je tak aj označená." },
-      { q: "Čo obsahuje bezplatný účet?", a: "Metodiku so všetkými pravidlami a prahovými hodnotami, termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad a uložené nastavenia. Stránka Kalendár, indexy a stránka Ekonomika pribudnú, keď to umožní licencia na údaje. Hodnotenie ETF patrí do plánu Pasívny. Skóre akcií a prehľad akcií patria do plánu Plus." },
+      { q: "Čo obsahuje bezplatný účet?", a: "Metodiku so všetkými pravidlami a prahovými hodnotami, termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad a uložené nastavenia. Stránka Kalendár, indexy a stránka Ekonomika sú v pláne Pasívny. Hodnotenie ETF patrí do plánu Pasívny. Skóre akcií a prehľad akcií patria do plánu Plus." },
       { q: "Čo sa deje s mojimi údajmi?", a: "Ukladáme vašu e-mailovú adresu, odtlačok (hash) hesla a vaše nastavenia. Nepoužívame sledovacie cookies a údaje nepredávame. Novinky vám pošleme e-mailom len vtedy, ak nám na to dáte samostatný súhlas." },
       { q: "Môžem svoj účet zmazať?", a: "Áno, na stránke účtu. Spolu s účtom sa zmaže aj váš profil a nastavenia. Na stránke o ochrane súkromia nájdete, čo musíme podľa zákona uchovať a ako dlho." },
       { q: "Kto stojí za InvestBuddy?", a: "Meno a kontaktné údaje prevádzkovateľa zverejníme spolu s právnymi textami, ktoré ešte musí skontrolovať právnik." },
