@@ -7,7 +7,7 @@ vi.mock("@/markets/gate", async () => {
   const { notFound } = await import("next/navigation");
   return { assertViewable: async () => { if (!viewable()) notFound(); }, marketsViewable: () => viewable() };
 });
-vi.mock("@/db/etf-view", () => ({ readEtfFundView: (...args: unknown[]) => detail(...args) }));
+vi.mock("@/db/etf-view", () => ({ etfSource: () => null, readEtfFundView: (...args: unknown[]) => detail(...args) }));
 // The paid fund permission (canOpenFunds) follows the same switch here; detail-wording and access tests cover it with real viewers.
 vi.mock("@/components/etf/owner", async () => {
   const { notFound } = await import("next/navigation");

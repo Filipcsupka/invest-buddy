@@ -56,8 +56,16 @@ function cachedPeer<T>(key: string, db: Query, read: () => Promise<T>): Promise<
   return value;
 }
 
+export const etfSource = (): Query | null => process.env.DATA_MODE === "fixture" ? null : getPool();
+
+export async function etfHoldingsCount(listingKey: string, db: Query | null = etfSource()): Promise<number> {
+  if (!db) return 0;
+  const result = await db.query<Row>(`SELECT count(*) AS holdings_total FROM etf_holdings WHERE listing_key=$1`, [listingKey]);
+  return number(result.rows[0]?.holdings_total) ?? 0;
+}
+
 /** Read-only view for licensed detail tabs; peer reads use indexed candidates and a short cache. */
-export async function readEtfFundView(fund: CatalogFund, tab: EtfTab = "overview", db: Query | null = getPool(), holdingsPage = 1): Promise<FundView> {
+export async function readEtfFundView(fund: CatalogFund, tab: EtfTab = "overview", db: Query | null = etfSource(), holdingsPage = 1): Promise<FundView> {
   const page = Math.min(1000, Math.max(1, Math.floor(holdingsPage) || 1));
   const detail = await etfDetailView(fund.listingKey, { holdingsLimit: tab === "holdings" ? 50 : 1, holdingsOffset: tab === "holdings" ? (page - 1) * 50 : 0,
     barDays: tab === "performance" ? 1300 : tab === "overview" ? 400 : 1,
