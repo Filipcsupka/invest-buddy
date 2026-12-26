@@ -21,7 +21,6 @@ describe("company layout JSON-LD", () => {
   it.each([
     ["a visitor", { tier: "free", preview: false }],
     ["a free account", { tier: "free", preview: false, userId: "6", plan: "free" }],
-    ["a Passive account", { tier: "free", preview: false, userId: "5", plan: "passive" }],
     ["the owner in free preview", { tier: "free", preview: true, owner: true, userId: "1" }],
   ] as [string, Viewer][])("answers 404 and reads no instrument or score for %s while the stock gate is on", async (_name, viewer) => {
     vi.stubEnv("DATA_MODE", "db");

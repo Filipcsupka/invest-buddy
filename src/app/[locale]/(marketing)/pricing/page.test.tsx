@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { FEATURE_TIERS, TIERS, TIER_LIMITS } from "@/config/tiers";
 import { getMessages } from "@/i18n";
+import { getPathMessages } from "@/i18n/path-messages";
 import { getPricingMessages } from "@/i18n/pricing-messages";
 import { canSeeStockData } from "@/viewer/viewer";
-import { PASSIVE_PRICE, PLUS_PRICE, formatEur, yearlyPerMonth } from "@/app/[locale]/pricing/plans";
+import { PLUS_PRICE, formatEur, yearlyPerMonth } from "@/app/[locale]/pricing/plans";
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); }, usePathname: () => "/en/pricing" }));
 vi.mock("next/headers", () => ({ headers: async () => { throw new Error("headers() must not be read on the pricing page"); } }));
@@ -79,24 +80,22 @@ it("shows the Plus depth numbers from TIER_LIMITS and no free depth in the stock
   expect(en).toContain(`Saved screens: ${TIER_LIMITS.paid.savedScreens}`);
   expect(en).toContain(`Up to ${TIER_LIMITS.paid.watchlistTickers} tickers`);
   expect(en).toContain("Full history");
-  // Free and Passive do not open the stock area, so no free depth is promised.
   expect(en).not.toContain(`Last ${TIER_LIMITS.free.scoreHistoryDays} days`);
   expect(en).not.toContain(`Last ${TIER_LIMITS.free.insiderDays} days`);
   expect(text(await render("sk"))).not.toContain(`Posledných ${TIER_LIMITS.free.scoreHistoryDays} dní`);
 });
 
 /** Route matrix (docs/paywall-segments.md): which plan opens each area. */
-const MATRIX = { method: ["yes", "yes", "yes"], macro: ["yes", "yes", "yes"], markets: ["licence", "yes", "yes"], funds: ["no", "yes", "yes"], stocks: ["no", "no", "yes"] };
+const MATRIX = { method: ["yes", "yes"], macro: ["yes", "yes"], markets: ["yes", "yes"], funds: ["yes", "yes"], stocks: ["no", "yes"] };
 
 it.each(["en", "sk"] as const)("matches the route matrix everywhere on the page in %s: stock features only in Plus", async (locale) => {
   const html = await render(locale);
   const page = text(html);
   const access = (area: string) => [...(html.match(new RegExp(`<tr data-area="${area}">[\\s\\S]*?</tr>`))?.[0] ?? "").matchAll(/data-access="(\w+)"/g)].map((m) => m[1]);
   for (const [area, expected] of Object.entries(MATRIX)) expect(access(area), area).toEqual(expected);
-  // Every stock feature row: not in Free, not in Passive, in Plus.
   for (const id of paid) {
     const row = html.match(new RegExp(`<tr data-tier-id="${id}">[\\s\\S]*?</tr>`))?.[0] ?? "";
-    expect([...row.matchAll(/data-access="(\w+)"/g)].map((m) => m[1]), id).toEqual(["no", "no", "yes"]);
+    expect([...row.matchAll(/data-access="(\w+)"/g)].map((m) => m[1]), id).toEqual(["no", "yes"]);
   }
   // No copy promises scores, the scanner, company pages or stock depth to Free or to everyone.
   const promises = locale === "en"
@@ -104,15 +103,16 @@ it.each(["en", "sk"] as const)("matches the route matrix everywhere on the page 
     : /zostávajú otvorené pre všetkých|ostávajú zadarmo|Vždy zadarmo|Zadarmo vidíte|bezplatné okno|(?:Dashboard|Prehľad), heat ?mapa a skener|Stránka (?:spoločnosti|firmy): stav|Všetky plány ukazujú rovnaké pravidlá a rovnaké skóre/i;
   expect(page).not.toMatch(promises);
   // The Free plan card lists only the market overview items.
-  const freeCard = text(html.slice(html.indexOf('data-plan="free"'), html.indexOf('data-plan="passive"')));
+  const freeCard = text(html.slice(html.indexOf('data-plan="free"'), html.indexOf('data-plan="plus"')));
   expect(freeCard).not.toMatch(locale === "en" ? /score|scanner|company|track record|portfolio/i : /skóre|skener|spoločnost|firm[ayiu]|portfóli/i);
 });
 
-it("shows all four lock forms with the printed word Plus and sample stamps, and keeps the ADR-001 note", async () => {
+it("shows the three stock lock examples with the printed word Plus and sample stamps, and keeps the ADR-001 note", async () => {
   process.env.WAITLIST = "on";
   const html = await render("en");
-  for (const form of ["control", "depth", "teaser", "card"]) expect(html).toContain(`data-form="${form}"`);
-  expect(html.match(/<span>Plus<\/span>/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+  for (const form of ["control", "depth", "teaser"]) expect(html).toContain(`data-form="${form}"`);
+  expect(html.match(/<span>Plus<\/span>/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+  expect(html).not.toContain('data-form="card"');
   expect(html).toContain(">Sample<");
   expect(html).not.toMatch(/filter:\s*blur|backdrop-filter/);
   expect(text(html)).toContain("not personal investment advice");
@@ -123,41 +123,33 @@ it("reads no request API, so the page is the same for every visitor", () => {
   expect(source).not.toMatch(/next\/headers|searchParams|withPageLog/);
 });
 
-it("formats the Passive price per locale and keeps its yearly arithmetic true", () => {
-  expect(formatEur("en", PASSIVE_PRICE.monthlyEur)).toBe("€5");
-  expect(formatEur("sk", PASSIVE_PRICE.monthlyEur).replace(/\s/g, " ")).toBe("5 €");
-  expect(formatEur("en", PASSIVE_PRICE.yearlyEur)).toBe("€50");
-  expect(Math.round(PASSIVE_PRICE.monthlyEur * 10 * 100) / 100).toBe(PASSIVE_PRICE.yearlyEur);
-  expect(yearlyPerMonth(PASSIVE_PRICE)).toBe(4.17);
-});
-
 it.each([
-  ["en", ["Market overview", "Passive investor", "Active investor"], ["€0", "€5", "€50", "€9.90", "€99"], "about €4.17 a month", "VAT included"],
-  ["sk", ["Prehľad trhu", "Pasívny investor", "Aktívny investor"], ["0 €", "5 €", "50 €", "9,90 €", "99 €"], "približne 4,17 € mesačne", "Vrátane DPH"],
-] as const)("shows the three plans side by side, cheapest first, in %s", async (locale, names, prices, passiveNote, vat) => {
+  ["en", ["Market overview", "Active investor"], ["€0", "€9.90", "€99"], "about €8.25 a month", "VAT included"],
+  ["sk", ["Prehľad trhu", "Aktívny investor"], ["0 €", "9,90 €", "99 €"], "približne 8,25 € mesačne", "Vrátane DPH"],
+] as const)("shows the two plans side by side, cheapest first, in %s", async (locale, names, prices, yearlyNote, vat) => {
   const html = await render(locale);
   const page = text(html);
   const plans = [...html.matchAll(/<article[^>]*data-plan="(\w+)"/g)].map((match) => match[1]);
-  expect(plans).toEqual(["free", "passive", "plus"]);
+  expect(plans).toEqual(["free", "plus"]);
   const cards = text(html.slice(html.indexOf('data-plan="free"'), html.indexOf('id="access"')));
   let at = -1;
   for (const name of names) { const next = cards.indexOf(name); expect(next, name).toBeGreaterThan(at); at = next; }
   for (const price of prices) expect(page, price).toContain(price);
-  expect(page).toContain(passiveNote);
+  expect(page).toContain(yearlyNote);
   expect(page).toContain(vat);
-  for (const id of ["free", "passive", "plus"]) expect(html).toContain(`id="${id}"`);
+  for (const id of ["free", "plus"]) expect(html).toContain(`id="${id}"`);
   expect(page).not.toMatch(/trader|obchodník/i);
   expect(page).not.toMatch(banned);
 });
 
-it("tables which areas each plan opens: stocks only in Plus, funds from Passive up", async () => {
+it("tables which areas each plan opens: stocks in Plus and funds in both plans", async () => {
   const html = await render("en");
   const row = (area: string) => [...(html.match(new RegExp(`<tr data-area="${area}">[\\s\\S]*?</tr>`))?.[0] ?? "").matchAll(/data-access="(\w+)"/g)].map((m) => m[1]);
-  expect(row("method")).toEqual(["yes", "yes", "yes"]);
-  expect(row("macro")).toEqual(["yes", "yes", "yes"]);
-  expect(row("markets")).toEqual(["licence", "yes", "yes"]);
-  expect(row("funds")).toEqual(["no", "yes", "yes"]);
-  expect(row("stocks")).toEqual(["no", "no", "yes"]);
+  expect(row("method")).toEqual(["yes", "yes"]);
+  expect(row("macro")).toEqual(["yes", "yes"]);
+  expect(row("markets")).toEqual(["yes", "yes"]);
+  expect(row("funds")).toEqual(["yes", "yes"]);
+  expect(row("stocks")).toEqual(["no", "yes"]);
 });
 
 it.each(["on", "off"] as const)("pricing stock cells match the stock gate with private use %s and either licence value", async (privateUse) => {
@@ -168,7 +160,6 @@ it.each(["on", "off"] as const)("pricing stock cells match the stock gate with p
     const env = { EODHD_PRIVATE_USE: privateUse, VENDOR_DISPLAY_LICENSE: licence, DATA_MODE: "db" };
     const viewers = [
       { tier: "free", preview: false, userId: "free", plan: "free" },
-      { tier: "free", preview: false, userId: "passive", plan: "passive" },
       { tier: "paid", preview: false, userId: "plus", plan: "plus" },
     ] as const;
     expect(cells).toEqual(viewers.map((viewer) => canSeeStockData(viewer, env) ? "yes" : "no"));
@@ -178,7 +169,23 @@ it.each(["on", "off"] as const)("pricing stock cells match the stock gate with p
 it.each(["en", "sk"] as const)("names the stock screen in the intro as the sidebar and the glossary do (%s)", (locale) => {
   const label = getMessages(locale).nav.stockScreen;
   const { lede } = getPricingMessages(locale).plans;
-  expect(lede).toContain(label);
+  expect(lede.toLowerCase()).toContain(label.toLowerCase());
   expect(lede).not.toMatch(/scanner|skener/i);
   expect(readFileSync("docs/glossary.md", "utf8")).toContain(`| ${getMessages("en").nav.stockScreen} | ${getMessages("sk").nav.stockScreen} |`);
+});
+
+it.each(["en", "sk"] as const)("lists the six Plus selling points and marks daily alerts as planned (%s)", async (locale) => {
+  const html = await render(locale);
+  const card = html.match(/<article[^>]*data-plan="plus"[\s\S]*?<\/article>/)?.[0] ?? "";
+  const bullets = [...card.matchAll(/<li>[\s\S]*?<\/li>/g)].map((match) => text(match[0]).trim());
+  const { active } = getPathMessages(locale).paths;
+  const { plans, rows, statusLive, statusPlanned } = getPricingMessages(locale);
+  expect(bullets).toEqual([
+    `${active.items[0]} ${statusLive}`,
+    `${active.items[1]} ${statusLive}`,
+    `${rows["scanner-filters-advanced"]!.label} ${statusLive}`,
+    `${rows["scanner-streak"]!.label} ${statusLive}`,
+    `${plans.fullScoreHistory} ${statusLive}`,
+    `${rows["alerts-daily"]!.label} ${statusPlanned}`,
+  ]);
 });

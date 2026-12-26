@@ -38,9 +38,13 @@ it("keeps paid sections behind preview links in shared HTML", () => {
   try {
     Object.assign(process.env, { MARKETS_VIEWS: "on", EODHD_PRIVATE_USE: "on" });
     const html = renderToStaticMarkup(<Nav locale="en" />);
-    for (const route of ["etf", "indices", "economy", "calendar", "news", "congress", "screener"]) {
+    for (const route of ["news", "congress", "screener"]) {
       expect(html).not.toContain(`href="/en/${route}"`);
       expect(html).toContain(`page=${encodeURIComponent(route)}`);
+    }
+    for (const route of ["etf", "indices", "economy", "calendar"]) {
+      expect(html).toContain(`href="/en/${route}"`);
+      expect(html).not.toContain(`page=${route}`);
     }
   } finally {
     for (const [key, value] of [["MARKETS_VIEWS", saved.markets], ["EODHD_PRIVATE_USE", saved.use]] as const) if (value === undefined) delete process.env[key]; else process.env[key] = value;

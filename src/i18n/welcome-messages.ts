@@ -35,7 +35,7 @@ const en = {
   tiers: {
     freeTitle: "Free",
     freePrice: "No card needed",
-    free: ["The method, with every rule and threshold", "Dates of US data releases and Fed decisions on the dashboard", "Saved preferences in your account"],
+    free: ["ETF ratings and fund pages", "Indices, the economy page and the calendar", "The method, with every rule and threshold", "Dates of US data releases and Fed decisions on the dashboard", "Saved preferences in your account"],
     plusStatus: "Opens when billing is ready.",
   },
   sticky: "Create free account",
@@ -73,7 +73,7 @@ const sk: WelcomeMessages = {
   tiers: {
     freeTitle: "Zadarmo",
     freePrice: "Bez platobnej karty",
-    free: ["Metodika so všetkými pravidlami a prahovými hodnotami", "Termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad", "Uložené nastavenia vo vašom účte"],
+    free: ["Hodnotenie ETF a stránky fondov", "Indexy, stránka Ekonomika a kalendár", "Metodika so všetkými pravidlami a prahovými hodnotami", "Termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad", "Uložené nastavenia vo vašom účte"],
     plusStatus: "Spustíme, keď budú pripravené platby.",
   },
   sticky: "Vytvoriť bezplatný účet",

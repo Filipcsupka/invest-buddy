@@ -43,7 +43,7 @@ async function EtfFundPage({ params }: Props) {
   const result = await etfCatalogDetail(key.toUpperCase());
   if (!result) notFound();
   const { fund, sample } = result;
-  const owner = await etfOwnerView();
+  const marketAccess = await etfOwnerView();
   const pickOwner = await etfPickOwnerView();
   const detail = pickOwner && fund.pickSymbol ? await etfDetail(fund.pickSymbol) : null;
   const m = getEtfMessages(locale);
@@ -66,7 +66,7 @@ async function EtfFundPage({ params }: Props) {
         <div><dt>{m.enrichment}</dt><dd>{m[fund.enrichmentStatus]}</dd></div><div><dt>{m.shortlist}</dt><dd>{fund.shortlist ? m.yes : m.no}</dd></div><div><dt>{m.firstSeen}</dt><dd>{displayedDate(locale, fund.firstSeen)}</dd></div><div><dt>{m.enrichedAt}</dt><dd>{displayedDate(locale, fund.enrichedAt)}</dd></div><div><dt>{m.lastCatalogSync}</dt><dd>{displayedDate(locale, fund.lastSeen)}</dd></div>
         <div><dt>{m.source}</dt><dd>{isVendorSourceUrl(fund.sourceUrl) ? m.sourceProvider : fund.sourceUrl?.startsWith("https://") ? <a href={fund.sourceUrl} target="_blank" rel="noopener noreferrer">{m.sourceIssuer}</a> : m.noValue}</dd></div>
       </dl></RecordCard>
-      {owner ? <RecordCard id="fund-vendor" title={d.vendorData} lede={d.ownerOnly}>
+      {marketAccess ? <RecordCard id="fund-vendor" title={d.vendorData} lede={d.vendorLede}>
         <nav className="kit-tabs" aria-label={d.tabsLabel}>{ETF_TABS.map((tab) => <IntentLink key={tab} href={etfTabHref(locale, fund.listingKey, tab)}>{d[tab]}</IntentLink>)}</nav>
       </RecordCard> : null}
       {pickOwner ? <RecordCard id="fund-pick" title={m.picksTitle} meta={freshness(detail?.pick.lastSeenAt ?? null)}>{detail ? <p><IntentLink href={`/${locale}/etf/${encodeURIComponent(detail.pick.symbol)}`}>{m.pickLink}: {detail.pick.symbol}</IntentLink> {!canScore ? <CallBadge call={detail.pick.call} locale={locale} /> : null} · {m.conviction}: {detail.pick.conviction === null ? m.noValue : `${detail.pick.conviction}/5`}</p> : <p>{m.noPick}</p>}</RecordCard> : null}

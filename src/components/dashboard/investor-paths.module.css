@@ -1,4 +1,3 @@
-/* Three path cards. Grid on wide screens, one column on phones. The viewer's own path takes the signal border; a locked plan uses the tier violet, always with the lock icon and the plan word. */
 .paths { display: grid; gap: var(--s4); margin: 0 0 var(--s6); }
 .head { display: grid; gap: var(--s1); }
 .title { margin: 0; font-family: var(--display); font-size: var(--t-h2); font-weight: 800; letter-spacing: -0.02em; }
@@ -6,9 +5,7 @@
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--s4); margin: 0; padding: 0; list-style: none; }
 .item { display: grid; }
 .card { display: grid; grid-template-rows: auto auto auto auto 1fr auto; gap: var(--s3); padding: var(--s5); border: 1px solid var(--rule); }
-/* Area colour per path (Stocks teal, ETF indigo, Indices magenta), matching the sidebar groups. It marks the name and, for the viewer's own path, the border. */
 .card[data-area="stocks"] { --card-area: var(--area-stocks); }
-.card[data-area="etf"] { --card-area: var(--area-etf); }
 .card[data-area="indices"] { --card-area: var(--area-indices); }
 .card[data-state="current"] { border-color: var(--card-area, var(--signal)); box-shadow: var(--shadow-2); }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; min-height: 1.5rem; }

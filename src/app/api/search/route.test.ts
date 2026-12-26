@@ -31,7 +31,6 @@ const row = { ticker: "NVDA", name: "NVIDIA Corporation", sector: "Growth", tier
 it.each([
   ["a visitor", { tier: "free", preview: false }],
   ["a free account", { tier: "free", preview: false, owner: false, userId: "6", plan: "free" }],
-  ["a Passive account", { tier: "free", preview: false, owner: false, userId: "5", plan: "passive" }],
   ["the owner in free preview", { tier: "admin", preview: true, owner: true, userId: "1" }],
 ])("returns no ticker and reads no universe for %s", async (_name, who) => {
   vi.stubEnv("DATA_MODE", "db");

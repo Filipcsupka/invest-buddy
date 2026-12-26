@@ -61,8 +61,7 @@
   --tier-on: light-dark(#ffffff, #1f0f45);
   --tier-wash: light-dark(#ede6fa, #2a1c4d);
   --tier-line: light-dark(#8a6fd0, #7b62c2);
-  /* Area colours: one hue per investor path, so a reader always knows the area. Stocks teal (Active), ETF indigo (Passive),
-     Indices magenta (Market overview). Hues no status band, the signal or the tier mark uses. `-nav` is the value on the navy sidebar,
+  /* Area colours: Stocks teal, ETF indigo, Indices magenta. `-nav` is the value on the navy sidebar,
      which is navy in both themes. Always paired with a label or an icon, never colour alone. */
   --area-stocks: light-dark(#0a6f68, #4fd1c5);
   --area-stocks-on: light-dark(#ffffff, #04201d);

@@ -181,7 +181,7 @@ describe("sector heat map page", () => {
     vi.stubEnv("MARKETS_VIEWS", "on");
     vi.stubEnv("DATA_MODE", "db");
     const saved = who.viewer;
-    who.viewer = { tier: "free", preview: false, userId: "3", plan: "passive" };
+    who.viewer = { tier: "free", preview: false, userId: "3", plan: "free" };
     try {
       await expect(Heatmap(props("en"))).rejects.toThrow(/404|NOT_FOUND/);
       expect(scores).not.toHaveBeenCalled();

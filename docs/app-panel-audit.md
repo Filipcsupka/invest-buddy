@@ -14,7 +14,7 @@ First customers are served from EODHD data only: US equity scoring, SEC filings,
 
 ## What "licensed for customers" means here
 
-While `EODHD_PRIVATE_USE=on`, every EODHD-derived route opens for the owner and for customers with an active Plus plan (paid or trial); free accounts and visitors are redirected to sign-in or the "opens soon" page, and the panel shows those entries locked with a Plus chip and a preview page. `owner-allocation` stays owner-only. Owner decision 2026-11-12: output is informational screening only, so Plus customers see the scores. The vendor display licence (TASK-064) is still open. The market views (indices, forex, crypto, economy, congress, news, screener) are owner-only whatever the licence says, because `marketsViewable` requires the owner session.
+ETF ratings and fund pages are open to visitors and free accounts. With `MARKETS_VIEWS=on`, indices, the economy page, the calendar and fund data tabs are also open to every viewer. The owner and customers with an active Plus plan or trial can open stock scores and stock market views. Stock scores are informational screening. `owner-allocation` stays owner-only.
 
 ## Table
 
@@ -30,9 +30,9 @@ While `EODHD_PRIVATE_USE=on`, every EODHD-derived route opens for the owner and 
 | Sizing guide | Yes, `/sizing` | Own content | No: `ADVICE_OUTPUT` is off | Hide (already hidden by the flag) |
 | Methodology | Yes, `/methodology` | Own content | Yes, no vendor data | Show, open to all |
 | Pricing | Yes, `/pricing` | Own content | Yes, no vendor data | Show, open to all |
-| ETF research | Yes, `/etf` | EODHD fund data (300 funds tracked on 2026-11-07) and exchange catalogs. The region column was dashes and 26 of 31 incomplete funds stayed incomplete at the vendor | No: not in the first-customer scope, and `requireEtfDataAccess` returns 404 to non-owners once EODHD enrichment exists | Hide from customers, owner only. Listed under Coming later |
+| ETF ratings | Yes, `/etf` and `/etf/fund/*` | EODHD fund data and exchange catalogs | Open to visitors and free accounts | Show directly. ETF research and picks are owner-only |
 | ETF track record | Yes, `/etf/track-record` | ETF outcomes, which need picks at least 30 days old. The first run wrote no rows on 2026-11-07 | No, and no data to show yet | Hide from customers, owner only |
-| Indices | Yes, `/indices` | EODHD market bars | No: owner-only through the market gate, outside the first-customer scope | Hide from customers, owner only |
+| Indices | Yes, `/indices` | EODHD market bars | Open to visitors and free accounts with `MARKETS_VIEWS=on` | Show directly |
 | Forex | Yes, `/forex` | EODHD forex bars | Same | Hide from customers, owner only |
 | Crypto | Yes, `/crypto` | EODHD crypto bars | Same | Hide from customers, owner only |
 | Economy | Yes, `/economy` | EODHD macro indicators and Treasury rates, plus stored macro series. Some values were stale on 2026-11-07 (rates dated 5 November, German debt showing 1990) | No: owner-only through the market gate | Hide from customers, owner only. Listed under Coming later |
@@ -52,7 +52,7 @@ Indices, forex, crypto, congress, news and the screener have no entry in that gr
 
 ## What the panel does with this
 
-Customers and visitors receive the first two groups in the shared HTML (Stocks and Method and plans) and the Coming later group. The ETF and Markets groups render only after `/api/me` confirms the owner, so they are never in the shared HTML and never in a customer response. The owner sees them with an Owner only tag and does not see the Coming later group, since the real links replace it. Hiding an entry does not replace the server gate: the proxy and `requireEtfDataAccess` still answer 401 or 404 for a customer who types the address.
+Visitors and free accounts get a direct link to ETF ratings. With `MARKETS_VIEWS=on`, the Markets group also links directly to indices, the economy page and the calendar. The ETF track record link requires an owner session. The proxy and page gates enforce access for direct requests.
 
 ## Follow-ups outside this change
 

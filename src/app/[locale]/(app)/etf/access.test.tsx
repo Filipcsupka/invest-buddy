@@ -30,9 +30,9 @@ import { ETF_TABS } from "@/components/etf/tabs";
 afterEach(() => vi.unstubAllEnvs());
 // [name, viewer, ETF pages and tabs, stock-level market gate]
 const viewers: [string, Viewer, boolean, boolean][] = [
-  ["anonymous", { tier: "free", preview: false }, false, false],
-  ["free", { tier: "free", preview: false, userId: "free", plan: "free" }, false, false],
-  ["passive", { tier: "free", preview: false, userId: "passive", plan: "passive" }, true, false],
+  ["preview", { tier: "free", preview: true, owner: true }, true, false],
+  ["anonymous", { tier: "free", preview: false }, true, false],
+  ["free", { tier: "free", preview: false, userId: "free", plan: "free" }, true, false],
   ["trial", { tier: "paid", preview: false, userId: "trial", plan: "trial" }, true, true],
   ["plus", { tier: "paid", preview: false, userId: "plus", plan: "plus" }, true, true],
   ["owner", { tier: "admin", preview: false, userId: "owner", owner: true }, true, true],
@@ -45,7 +45,11 @@ it.each(viewers)("enforces page and vendor tab access for %s", async (_name, vie
   state.vendor = true;
   const props = { params: Promise.resolve({ locale: "en", key: "TEST" }) };
   for (const page of [ListPage, FundPage]) {
-    if (allowed) expect(renderToStaticMarkup(await page(props))).toContain("ETF");
+    if (allowed) {
+      const html = renderToStaticMarkup(await page(props));
+      expect(html).toContain("ETF");
+      expect(html).not.toContain("for subscribed viewers");
+    }
     else await expect(page(props)).rejects.toThrow(/404|NOT_FOUND/);
   }
   for (const metadata of [listMetadata, fundMetadata]) {
@@ -60,35 +64,25 @@ it.each(viewers)("enforces page and vendor tab access for %s", async (_name, vie
   if (stockMarkets) await expect(assertViewable()).resolves.toBeUndefined();
   else await expect(assertViewable()).rejects.toThrow(/404|NOT_FOUND/);
 });
-it.each([[false, false, false], [true, false, false], [false, true, false]])("gates anonymous catalog access for vendor=%s private=%s", async (vendor, privateMode, allowed) => {
+it.each([[false, false], [true, false], [false, true]])("opens the anonymous catalog for vendor=%s private=%s", async (vendor, privateMode) => {
   vi.stubEnv("DATA_MODE", "db");
   vi.stubEnv("EODHD_PRIVATE_USE", privateMode ? "on" : "off");
   state.viewer = { tier: "free", preview: false };
   state.vendor = vendor;
-  if (allowed) await expect(requireEtfScreeningAccess()).resolves.toBeUndefined();
-  else await expect(requireEtfScreeningAccess()).rejects.toThrow(/404|NOT_FOUND/);
+  await expect(requireEtfScreeningAccess()).resolves.toBeUndefined();
 });
 
-it("a licensed free account opens no ETF page or fund tab; Passive does", async () => {
-  vi.stubEnv("DATA_MODE", "db");
-  vi.stubEnv("EODHD_PRIVATE_USE", "off");
-  vi.stubEnv("VENDOR_DISPLAY_LICENSE", "on");
-  vi.stubEnv("MARKETS_VIEWS", "on");
-  state.vendor = true;
-  const props = { params: Promise.resolve({ locale: "en", key: "TEST" }) };
+it("keeps ETF fund tabs behind the market flag", async () => {
+  vi.stubEnv("MARKETS_VIEWS", "off");
   state.viewer = { tier: "free", preview: false, userId: "free", plan: "free" };
-  for (const page of [ListPage, FundPage]) await expect(page(props)).rejects.toThrow(/404|NOT_FOUND/);
+  const props = { params: Promise.resolve({ locale: "en", key: "TEST" }) };
+  await expect(FundPage(props)).resolves.toBeDefined();
   for (const tab of ETF_TABS) await expect(TabPage({ params: Promise.resolve({ locale: "en", key: "TEST", tab }) })).rejects.toThrow(/404|NOT_FOUND/);
-  // The free licensed market rule still opens indices, economy and calendar.
-  await expect(assertViewable("eodhd", "indices")).resolves.toBeUndefined();
-  await expect(assertViewable("eodhd", "etf")).rejects.toThrow(/404|NOT_FOUND/);
-  state.viewer = { tier: "free", preview: false, userId: "passive", plan: "passive" };
-  for (const tab of ETF_TABS) expect(renderToStaticMarkup(await TabPage({ params: Promise.resolve({ locale: "en", key: "TEST", tab }) }))).toContain("frame page");
 });
 
 const pick = { symbol: "FTSS", exchange: "NYSEARCA", name: "Model pick fund", isin: null, assetClass: "equity", region: "US", call: "AVOID", conviction: 3, thesis: "", whatHappened: [], whyItMatters: "", plan: { entryZone: null, addWhen: null, stopAddingWhen: null }, risks: [],
   terPct: 0.1, aumUsdM: 10, trackedIndex: null, domicile: null, replication: null, price: null, priceCurrency: null, priceAsOf: null, evidence: [], verificationStatus: "partial", firstSeenAt: "2026-10-21", lastSeenAt: "2026-10-21", benchmarkSymbol: "SPY" };
-it.each(viewers.filter(([, , allowed]) => allowed))("shows model calls and the call filter only to the owner: %s", async (name, viewer) => {
+it.each(viewers.filter(([, , allowed]) => allowed))("shows model calls and the call filter only to the owner: %s", async (name, viewer, _allowed, stockMarkets) => {
   vi.stubEnv("DATA_MODE", "db");
   vi.stubEnv("EODHD_PRIVATE_USE", "on");
   vi.stubEnv("MARKETS_VIEWS", "on");
@@ -97,6 +91,8 @@ it.each(viewers.filter(([, , allowed]) => allowed))("shows model calls and the c
   state.lists = [];
   try {
     const html = renderToStaticMarkup(await ListPage({ params: Promise.resolve({ locale: "en" }), searchParams: Promise.resolve({ call: "AVOID", assetClass: "equity" }) }));
+    expect(html.match(/data-form="card"/g) ?? []).toHaveLength(stockMarkets ? 0 : 1);
+    if (!stockMarkets) expect(html).toContain('href="/en/pricing#plus"');
     // The catalog read never receives the call parameter.
     expect(state.lists.every((args) => !Object.hasOwn((args as [Record<string, string>])[0], "call"))).toBe(true);
     if (name === "owner") {

@@ -5,7 +5,7 @@ test.describe.configure({ retries: 0 });
 
 const routes = ["calendar", "congress", "dashboard", "economy", "etf", "etf/track-record", "heatmap", "ideas", "indices", "insiders", "methodology", "news", "pricing", "screener", "sizing", "stocks", "track-record"];
 const ownerPages = ["account", "owner-allocation", "owner/data", "owner/horizons"];
-const visitorRoutes = ["dashboard", "heatmap", "methodology", "plus-preview?page=calendar", "plus-preview?page=congress", "plus-preview?page=economy", "plus-preview?page=etf", "plus-preview?page=ideas", "plus-preview?page=indices", "plus-preview?page=insiders", "plus-preview?page=news", "plus-preview?page=screener", "pricing", "stocks", "track-record"];
+const visitorRoutes = ["calendar", "dashboard", "economy", "etf", "heatmap", "indices", "methodology", "plus-preview?page=congress", "plus-preview?page=ideas", "plus-preview?page=insiders", "plus-preview?page=news", "plus-preview?page=screener", "pricing", "stocks", "track-record"];
 
 for (const locale of locales) {
   for (const width of widths) {

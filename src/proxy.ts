@@ -127,8 +127,8 @@ async function handle(request: NextRequest) {
     return response;
   }
   // Stock sections need the owner or an Active plan (Plus or trial, canSeeStockData) whatever EODHD_PRIVATE_USE and
-  // VENDOR_DISPLAY_LICENSE say; only the fixture sample universe with private use off is open. Fund sections need the owner,
-  // Active or Passive. owner-allocation stays owner-only. The dashboard gates its own vendor content, so it is not refused here.
+  // VENDOR_DISPLAY_LICENSE say; only the fixture sample universe with private use off is open.
+  // owner-allocation stays owner-only. The dashboard gates its own vendor content, so it is not refused here.
   // ETF data tabs and insiders (while markets are enabled) share the market gate.
   const area = areaOfPath(request.nextUrl.pathname);
   const access = areaAccess(area);
@@ -139,7 +139,7 @@ async function handle(request: NextRequest) {
   if (stockRoutesGated() && privateDataRoute && !pageGatedSections.has(section) && !legallyClosed) {
     const who = await viewer();
     const asViewer = await pageViewer();
-    const allowed = section === "owner-allocation" ? who?.owner === true : fundDataSections.has(section) ? canOpenFunds(asViewer) : canSeeStockData(asViewer);
+    const allowed = section === "owner-allocation" ? who?.owner === true : fundDataSections.has(section) && access !== "owner" ? canOpenFunds(asViewer) : canSeeStockData(asViewer);
     if (!allowed && who && access === "owner" && documentRequest(request.headers)) return withPrivate(statusPage("notFound", 404, locale === "sk" ? "sk" : "en", requestId));
     if (!allowed) return denied(request, locale, section, Boolean(who));
   }

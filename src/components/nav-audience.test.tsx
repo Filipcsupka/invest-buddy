@@ -15,7 +15,8 @@ afterEach(() => {
 });
 const as = (me: Extract<IdentityState, { status: "ready" }>["me"]) => { state.current = { status: "ready", me }; };
 const links = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]!);
-const paid = ["etf", "indices", "economy", "calendar", "news", "congress", "insiders", "screener"];
+const paid = ["news", "congress", "insiders", "screener"];
+const publicRoutes = ["etf", "indices", "economy", "calendar"];
 
 it.each(["en", "sk"] as const)("locks paid sections for free and anonymous viewers (%s)", (locale) => {
   Object.assign(process.env, { MARKETS_VIEWS: "on", EODHD_PRIVATE_USE: "on", INSIDERS_PAGE: "on" });
@@ -28,6 +29,10 @@ it.each(["en", "sk"] as const)("locks paid sections for free and anonymous viewe
       expect(hrefs).not.toContain(`/${locale}/${route}`);
       expect(hrefs).toContain(`/${locale}/plus-preview?page=${encodeURIComponent(route)}`);
     }
+    for (const route of publicRoutes) {
+      expect(hrefs, route).toContain(`/${locale}/${route}`);
+      expect(hrefs, route).not.toContain(`/${locale}/plus-preview?page=${route}`);
+    }
     expect(hrefs.some((href) => href.includes("etf/track-record") || href.includes("etf%2Ftrack-record"))).toBe(false);
   }
 });
@@ -37,7 +42,7 @@ it.each(["en", "sk"] as const)("opens the sections for owner, Plus and active tr
   for (const me of [{ kind: "owner", markets: true }, { kind: "customer", email: "a@b.cz", plan: "plus", markets: false }, { kind: "customer", email: "a@b.cz", plan: "trial", trialDaysLeft: 3, markets: false }] as const) {
     as(me);
     const hrefs = links(renderToStaticMarkup(<Nav locale={locale} />));
-    for (const route of ["dashboard", "stocks", "heatmap", "track-record", ...paid, "methodology", "pricing"]) expect(hrefs).toContain(`/${locale}/${route}`);
+    for (const route of ["dashboard", "stocks", "heatmap", "track-record", ...paid, ...publicRoutes, "methodology", "pricing"]) expect(hrefs).toContain(`/${locale}/${route}`);
     expect(hrefs).not.toContain(`/${locale}/portfolio`);
     // The ETF track record measures the research model's picks: owner only, and customers never receive the link.
     if (me.kind === "owner") expect(hrefs).toContain(`/${locale}/etf/track-record`);
@@ -45,36 +50,22 @@ it.each(["en", "sk"] as const)("opens the sections for owner, Plus and active tr
   }
 });
 
-it.each(["plus", "trial"] as const)("labels ETF and market links Plus for %s customers", (plan) => {
+it.each(["plus", "trial"] as const)("labels only paid links Plus for %s customers", (plan) => {
   Object.assign(process.env, { MARKETS_VIEWS: "on", EODHD_PRIVATE_USE: "on", INSIDERS_PAGE: "on" });
   as({ kind: "customer", email: "a@b.cz", plan, markets: false });
   const html = renderToStaticMarkup(<Nav locale="en" />);
-  for (const route of ["etf", "indices", "economy", "calendar", "news", "congress", "insiders", "screener"]) {
+  for (const route of ["stocks", "heatmap", "track-record", ...paid, ...publicRoutes]) {
     const link = html.match(new RegExp(`<a[^>]*href="/en/${route}"[^>]*>[\\s\\S]*?<\\/a>`))?.[0];
-    expect(link, route).toContain('data-tier="plus"');
-    expect(link, route).not.toContain('data-tier="free"');
+    expect(link, route).toContain(publicRoutes.includes(route) ? 'data-tier="free"' : 'data-tier="plus"');
   }
 });
 
-it.each(["en", "sk"] as const)("opens ETF, indices, economy and calendar for Passive, and keeps stock sections locked (%s)", (locale) => {
-  Object.assign(process.env, { MARKETS_VIEWS: "on", EODHD_PRIVATE_USE: "on", INSIDERS_PAGE: "on" });
-  as({ kind: "customer", email: "a@b.cz", plan: "passive", markets: false });
-  const html = renderToStaticMarkup(<Nav locale={locale} />);
-  const hrefs = links(html);
-  for (const route of ["dashboard", "etf", "indices", "economy", "calendar", "methodology", "pricing"]) expect(hrefs, route).toContain(`/${locale}/${route}`);
-  expect(hrefs.some((href) => href.includes("track-record") && href.includes("etf"))).toBe(false);
-  for (const route of ["stocks", "heatmap", "track-record", "news", "congress", "insiders", "screener"]) {
-    expect(hrefs, route).not.toContain(`/${locale}/${route}`);
-    expect(hrefs, route).toContain(`/${locale}/plus-preview?page=${encodeURIComponent(route)}`);
-  }
-  const etf = html.match(new RegExp(`<a[^>]*href="/${locale}/etf"[^>]*>[\\s\\S]*?<\\/a>`))?.[0];
-  expect(etf).toContain(locale === "en" ? ">Passive<" : ">Pasívny<");
-});
-
-it("parses the Passive plan from /api/me", async () => {
+it("accepts Free and Plus from /api/me and rejects the retired plan value", async () => {
   const { parseMe } = await import("./auth/identity-store");
-  expect(parseMe({ kind: "customer", email: "a@b.cz", plan: "passive" })).toEqual({ kind: "customer", email: "a@b.cz", plan: "passive", markets: false });
-  expect(parseMe({ kind: "customer", email: "a@b.cz", plan: "gold" })).toBeNull();
+  for (const plan of ["free", "plus"]) {
+    expect(parseMe({ kind: "customer", email: "a@b.cz", plan })).toEqual({ kind: "customer", email: "a@b.cz", plan, markets: false });
+  }
+  expect(parseMe({ kind: "customer", email: "a@b.cz", plan: "passive" })).toBeNull();
 });
 
 it("shows insiders in Stocks when markets are off", () => {
@@ -134,7 +125,7 @@ it.each([
 
 it.each(["en", "sk"] as const)("marks the Stocks and Funds groups with their area and lists Indices under Markets (%s)", (locale) => {
   Object.assign(process.env, { MARKETS_VIEWS: "on", EODHD_PRIVATE_USE: "on", INSIDERS_PAGE: "on" });
-  as({ kind: "customer", email: "a@b.cz", plan: "passive", markets: false });
+  as(viewers.free);
   const html = renderToStaticMarkup(<Nav locale={locale} />);
   const group = (area: string) => html.match(new RegExp(`<nav[^>]*data-area="${area}"[^>]*>[\\s\\S]*?</nav>`))?.[0] ?? "";
   expect(group("stocks")).toContain(`/${locale}/plus-preview?page=stocks`);
@@ -157,33 +148,14 @@ it.each(["en", "sk"] as const)("shows the sizing guide to the owner only, and on
   expect(links(renderToStaticMarkup(<Nav locale={locale} />)).some((href) => href.includes("sizing"))).toBe(false);
 });
 
-it.each(["en", "sk"] as const)("opens indices, economy and calendar for a licensed free account, and keeps ETF and stock-only markets locked (%s)", (locale) => {
-  Object.assign(process.env, { MARKETS_VIEWS: "on", EODHD_PRIVATE_USE: "off", VENDOR_DISPLAY_LICENSE: "on", INSIDERS_PAGE: "on" });
-  try {
-    as({ kind: "customer", email: "a@b.cz", plan: "free", markets: false });
-    const html = renderToStaticMarkup(<Nav locale={locale} />);
-    const hrefs = links(html);
-    for (const route of ["indices", "economy", "calendar"]) expect(hrefs, route).toContain(`/${locale}/${route}`);
-    for (const route of ["etf", "news", "congress", "insiders", "screener"]) expect(hrefs, route).toContain(`/${locale}/plus-preview?page=${encodeURIComponent(route)}`);
-    const indices = html.match(new RegExp(`<a[^>]*href="/${locale}/indices"[^>]*>[\\s\\S]*?</a>`))?.[0];
-    expect(indices).toContain('data-tier="free"');
-    // A visitor still goes to the preview: the licensed rule needs a signed-in account.
-    as({ kind: "anon", markets: false });
-    expect(links(renderToStaticMarkup(<Nav locale={locale} />))).toContain(`/${locale}/plus-preview?page=indices`);
-    // Without the licence the free account is locked out again.
-    delete process.env.VENDOR_DISPLAY_LICENSE;
-    as({ kind: "customer", email: "a@b.cz", plan: "free", markets: false });
-    expect(links(renderToStaticMarkup(<Nav locale={locale} />))).toContain(`/${locale}/plus-preview?page=indices`);
-  } finally { delete process.env.VENDOR_DISPLAY_LICENSE; }
-});
-
-it.each(["en", "sk"] as const)("stored data: names Passive for the ETF catalog and lists no market area while markets are off (%s)", (locale) => {
+it.each(["en", "sk"] as const)("stored data: lists the ETF catalog and hides market pages while markets are off (%s)", (locale) => {
   Object.assign(process.env, { EODHD_PRIVATE_USE: "on", INSIDERS_PAGE: "on", MARKETS_VIEWS: "off", ADVICE_OUTPUT: "off" });
   as(viewers.free);
   const html = renderToStaticMarkup(<Nav locale={locale} />);
   const hrefs = links(html);
   for (const route of ["indices", "economy", "calendar", "news", "congress", "screener", "ideas", "sizing"]) expect(hrefs.some((href) => href.includes(route)), route).toBe(false);
-  expect(html.match(new RegExp(`<a[^>]*href="/${locale}/plus-preview\\?page=etf"[^>]*>[\\s\\S]*?</a>`))?.[0]).toContain(locale === "en" ? ">Passive<" : ">Pasívny<");
+  expect(hrefs).toContain(`/${locale}/etf`);
+  expect(hrefs).not.toContain(`/${locale}/plus-preview?page=etf`);
   process.env.INSIDERS_PAGE = "off";
   expect(links(renderToStaticMarkup(<Nav locale={locale} />)).some((href) => href.includes("insiders"))).toBe(false);
 });

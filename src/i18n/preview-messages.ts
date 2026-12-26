@@ -3,20 +3,12 @@ import type { Locale } from "./index";
 const en = {
   stamp: "Sample",
   notes: {
-    funds: "The sample below uses invented funds and figures. It shows the layout, not live data.",
-    indices: "The sample below uses invented indices and figures. It shows the layout, not live data.",
-    figures: "The sample below uses invented figures. It shows the layout, not live data.",
-    dates: "The sample below uses invented companies and dates. It shows the layout, not live data.",
     filings: "The sample below uses an invented company, invented people and invented filings. It shows the layout, not live data.",
     headlines: "The sample below uses invented companies and headlines. It shows the layout, not live data.",
     trades: "The sample below uses invented members, companies and trades. It shows the layout, not live data.",
     events: "The sample below uses invented companies and events. It shows the layout, not live data.",
     companies: "The sample below uses invented companies and figures. It shows the layout, not live data.",
   },
-  etf: { title: "Sample ETF ratings" },
-  indices: { title: "Sample indices" },
-  economy: { title: "Sample par yields" },
-  calendar: { earnings: "Sample earnings dates", macro: "Sample economic releases" },
   insiders: { title: "Sample insider filings", people: ["Sample officer A", "Sample director B", "Sample officer C", "Sample director D"] },
   news: {
     title: "Sample headlines",
@@ -45,20 +37,12 @@ const en = {
 const sk: typeof en = {
   stamp: "Ukážka",
   notes: {
-    funds: "Ukážka nižšie používa vymyslené fondy a čísla. Ukazuje rozloženie, nie skutočné údaje.",
-    indices: "Ukážka nižšie používa vymyslené indexy a čísla. Ukazuje rozloženie, nie skutočné údaje.",
-    figures: "Ukážka nižšie používa vymyslené čísla. Ukazuje rozloženie, nie skutočné údaje.",
-    dates: "Ukážka nižšie používa vymyslené firmy a dátumy. Ukazuje rozloženie, nie skutočné údaje.",
     filings: "Ukážka nižšie používa vymyslenú firmu, vymyslené osoby a vymyslené hlásenia. Ukazuje rozloženie, nie skutočné údaje.",
     headlines: "Ukážka nižšie používa vymyslené firmy a titulky. Ukazuje rozloženie, nie skutočné údaje.",
     trades: "Ukážka nižšie používa vymyslených členov, firmy a obchody. Ukazuje rozloženie, nie skutočné údaje.",
     events: "Ukážka nižšie používa vymyslené firmy a udalosti. Ukazuje rozloženie, nie skutočné údaje.",
     companies: "Ukážka nižšie používa vymyslené firmy a čísla. Ukazuje rozloženie, nie skutočné údaje.",
   },
-  etf: { title: "Ukážka hodnotenia ETF" },
-  indices: { title: "Ukážka indexov" },
-  economy: { title: "Ukážka výnosov (par yield)" },
-  calendar: { earnings: "Ukážka termínov výsledkov", macro: "Ukážka ekonomických údajov" },
   insiders: { title: "Ukážka hlásení insiderov", people: ["Ukážkový člen vedenia A", "Ukážkový člen správnej rady B", "Ukážkový člen vedenia C", "Ukážkový člen správnej rady D"] },
   news: {
     title: "Ukážka titulkov",

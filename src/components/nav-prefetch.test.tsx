@@ -31,8 +31,8 @@ it("prefetches sidebar pages only after intent and never the locked previews", (
   Object.assign(process.env, { MARKETS_VIEWS: "on", EODHD_PRIVATE_USE: "on" });
   try {
     const html = renderToStaticMarkup(<Nav locale="en" />);
-    for (const path of ["dashboard", "methodology", "pricing"]) expect(prefetchOf(html, `/en/${path}`), path).toBe("false");
-    for (const page of ["stocks", "heatmap", "track-record", "etf", "indices"]) expect(prefetchOf(html, `/en/plus-preview?page=${page}`), page).toBe("false");
+    for (const path of ["dashboard", "methodology", "pricing", "etf", "indices", "economy", "calendar"]) expect(prefetchOf(html, `/en/${path}`), path).toBe("false");
+    for (const page of ["stocks", "heatmap", "track-record", "news"]) expect(prefetchOf(html, `/en/plus-preview?page=${page}`), page).toBe("false");
   } finally {
     for (const [key, value] of [["MARKETS_VIEWS", saved.markets], ["EODHD_PRIVATE_USE", saved.use]] as const) if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
