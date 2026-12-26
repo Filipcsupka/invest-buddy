@@ -4,6 +4,8 @@ import type { StoreRow } from "@/data/store";
 import type { RuleStreak } from "@/db/rules-streak";
 import type { PublicHorizon } from "@/data/public-horizons";
 import { byScore, toRankRow, toRow, type RankRow, type ScreenRow } from "@/components/view-model";
+import { dualScore } from "@/engine/dual-score";
+import type { Signal } from "@/engine/signals";
 import { filterScores, parseFilters, type Query, type ScannerFilters, type ScannerState } from "../scanner/filters";
 import { type FloorMetrics } from "../scanner/floor";
 import { matchesPreset, presets } from "../scanner/presets";
@@ -24,7 +26,7 @@ function legacy(rows: StoreRow[], filters: ScannerFilters, query: Query, held: S
   const visible = filterScores(rows, { ...filters, state: "" }, held, "en", streaks, floorData, horizons).map(screenRow).filter((row) => !filters.state || groupState(row) === filters.state).sort((a, b) => {
     if (filters.sort === "score") return byScore(a, b);
     const field = { f: "fundamentals", t: "technical", m: "macro", ticker: "ticker", sector: "sector", state: "state" } as const;
-    const key = field[filters.sort];
+    const key = field[filters.sort as keyof typeof field];
     const first = a[key], second = b[key];
     return (typeof first === "number" && typeof second === "number" ? second - first : String(first).localeCompare(String(second), "en")) || a.ticker.localeCompare(b.ticker);
   });
@@ -56,7 +58,7 @@ it("keeps 540-row scanner rows, order, pages, and counts identical to the existi
   };
   const screenRow = (row: StoreRow) => toRow("en", row, signalFor(row), held.has(row.instrument.ticker));
   const rankRow = (row: StoreRow) => toRankRow("en", row, signalFor(row), held.has(row.instrument.ticker));
-  const rankOf = ({ ticker, sector, percent, fundamentals, technical, macro, state, drawdownEntry }: ScreenRow): RankRow => ({ ticker, sector, percent, fundamentals, technical, macro, state, drawdownEntry });
+  const rankOf = ({ ticker, sector, percent, fundamentals, technical, macro, state, drawdownEntry, noSignal }: ScreenRow): RankRow => ({ ticker, sector, percent, fundamentals, technical, macro, state, drawdownEntry, noSignal });
   const queries: Query[] = [
     {}, { page: "27" }, { floor: "off", source: "guide", sort: "ticker", page: "3" },
     { state: "setup", floor: "off", held: "yes", sort: "state", page: "2" },
@@ -76,3 +78,40 @@ it("keeps 540-row scanner rows, order, pages, and counts identical to the existi
     expect(presented).toBeLessThanOrEqual(20);
   }
 }, 30000);
+
+it.each([
+  ["data", "TOP-DATA"], ["technical", "TOP-TECH"], ["coverage", "TOP-COVERAGE"], ["verdict", "TOP-VERDICT"],
+])("sorts by %s before paging and puts collect-only names without a signal last in both directions", async (sort, first) => {
+  const template = (await scoredUniverse()).find(({ instrument }) => instrument.ticker === "NVDA")!;
+  const tickers = [...Array.from({ length: 20 }, (_, i) => `BASE-${i}`), "TOP-DATA", "TOP-TECH", "TOP-COVERAGE", "TOP-VERDICT", "NO-SIGNAL"];
+  const rows = tickers.map((ticker) => ({
+    instrument: { ...template.instrument, ticker, list: ticker === "NO-SIGNAL" ? "extended" as const : template.instrument.list },
+    result: { ...template.result, ticker },
+  }));
+  const scores = new Map([
+    ["TOP-DATA", dualScore([{ id: "revenue-acceleration", matched: true }])],
+    ["TOP-TECH", dualScore([{ id: "above-ma", matched: true }])],
+    ["TOP-COVERAGE", dualScore([{ id: "revenue-acceleration" }, { id: "earnings" }, { id: "above-ma" }])],
+  ]);
+  const signalFor = ({ instrument, result }: StoreRow): (Signal & { asOf: string }) | undefined => instrument.ticker === "NO-SIGNAL" ? undefined : {
+    symbol: instrument.ticker, asOf: result.asOf, action: instrument.ticker === "TOP-VERDICT" ? "ADD" : "WATCH",
+    sizeTier: instrument.ticker === "TOP-VERDICT" ? "ADD_THIRD" : "NONE",
+    amountMinEur: 0, amountMaxEur: 0, ratings: { company: "Good", entry: "Good", catalyst: "Neutral" },
+    points: { company: 0, entry: 0, catalyst: 0 }, unconfirmed: false, carriedFrom: null, confirmedFields: [],
+    reasons: [], ruleHits: [], ownerNotes: [], ruleConfigVersion: "test",
+    scores: scores.get(instrument.ticker) ?? dualScore([]),
+  };
+  const listing = (query: Query) => scannerListing({
+    rows, filters: parseFilters(query), query, held: new Set(), locale: "en", streaks: {}, floorData: {}, horizons: {},
+    rankRow: (row) => toRankRow("en", row, signalFor(row), false),
+    screenRow: (row) => toRow("en", row, signalFor(row), false),
+    signalScores: (row) => signalFor(row)?.scores,
+  });
+  const firstPage = listing({ sort });
+  const secondPage = listing({ sort, page: "2" });
+  expect(firstPage.pageRows).toHaveLength(20);
+  expect(firstPage.pageRows[0].ticker).toBe(first);
+  expect(secondPage.pageRows).toHaveLength(5);
+  expect(secondPage.pageRows.at(-1)?.ticker).toBe("NO-SIGNAL");
+  expect(listing({ sort, dir: "asc", page: "2" }).pageRows.slice(-2).map((row) => row.ticker)).toEqual([first, "NO-SIGNAL"]);
+});

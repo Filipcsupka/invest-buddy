@@ -1,26 +1,25 @@
+import type { RecordSignal } from "@/db/track-record";
+import type { Verdict } from "@/engine/ticker-decision";
 import { getMessages, type Locale } from "./index";
-import { flags } from "@/config/flags";
+import { verdictLabel } from "./ticker-decision";
 
-const scoreStates = {
-  "Setup met (>=18)": "setup",
-  Watch: "watch",
-  Wait: "wait",
-  Ignore: "ignore",
-  "Criteria broken": "broken",
-  "Insufficient/invalid data": "insufficient",
-} as const;
+const scoreVerdicts = new Map<string, Verdict>([
+  ["Setup met (>=18)", "buy"],
+  ["Criteria broken", "thesis-broken"],
+]);
+
+const judgeVerdicts = new Map<string, Verdict>([
+  ["START_POSITION", "buy"],
+  ["ADD", "buy"],
+  ["HIGH_CONVICTION_ADD", "buy"],
+  ["THESIS_BROKEN", "thesis-broken"],
+]);
 
 /** Stored record codes are localized at the display edge. */
-export function recordSignalLabel(locale: Locale, signal: { tier: string; state: string }): string {
-  const m = getMessages(locale);
-  if (!flags().ADVICE_OUTPUT) {
-    return m.states[scoreStates[signal.state as keyof typeof scoreStates]] ?? m.trackRecord.ruleEvent;
-  }
-  const tier = m.trackRecord.signalTiers[signal.tier as keyof typeof m.trackRecord.signalTiers] ?? signal.tier;
-  const state = m.states[scoreStates[signal.state as keyof typeof scoreStates]]
-    ?? m.ideas.actions[signal.state as keyof typeof m.ideas.actions]
-    ?? signal.state;
-  // These tiers already say what the state says; do not repeat it.
-  const repeats = (signal.tier === "BROKEN" && signal.state === "Criteria broken") || (signal.tier === "SETUP" && signal.state === "Setup met (>=18)") || (signal.tier.startsWith("ADD_") && ["ADD", "HIGH_CONVICTION_ADD"].includes(signal.state));
-  return repeats ? tier : `${tier} · ${state}`;
+export function recordSignalDisplay(locale: Locale, signal: Pick<RecordSignal, "source" | "state">, adviceOutput: boolean) {
+  const isScore = signal.source === "score";
+  const verdicts = isScore ? scoreVerdicts : judgeVerdicts;
+  const verdict = adviceOutput || isScore ? verdicts.get(signal.state) : undefined;
+  const label = verdict ? verdictLabel(locale, verdict, adviceOutput) : getMessages(locale).trackRecord.ruleEvent;
+  return { verdict, label };
 }

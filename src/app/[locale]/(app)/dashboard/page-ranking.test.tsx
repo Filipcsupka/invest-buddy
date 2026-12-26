@@ -50,6 +50,21 @@ it("formats only the strip rows of a 540-ticker universe and keeps the full coun
   expect(html.match(/href="\/en\/company\/W\d{4}"/g)?.length).toBe(presented.count);
 });
 
+it("ranks a signalled name before a higher-scoring collect-only name in the strip", async () => {
+  const [extended, core] = await universe(2);
+  extended.instrument.list = "extended";
+  core.instrument.list = "core";
+  extended.result = { ...extended.result, state: "Watch", ruleHits: extended.result.ruleHits.map((hit) => ({ ...hit, matched: true, unknown: false })) };
+  core.result = { ...core.result, state: "Watch", ruleHits: core.result.ruleHits.map((hit) => ({ ...hit, matched: false, unknown: false })) };
+  const rows = [extended, core];
+  scores.mockResolvedValue({ rows, sample: false, lastUpdated: extended.result.asOf, stale: false });
+  signals.mockResolvedValue([{ symbol: core.instrument.ticker, asOf: core.result.asOf, action: "WATCH", ratings: { company: "Good", entry: "Good", catalyst: "Neutral" }, confirmedFields: [], ruleHits: [], reasons: [] }]);
+  const html = renderToStaticMarkup(await Dashboard({ params: Promise.resolve({ locale: "en" }) }));
+  const links = [...html.matchAll(/href="\/en\/company\/(W\d{4})"/g)].map((match) => match[1]);
+  expect(links).toEqual([core.instrument.ticker, extended.instrument.ticker]);
+  expect(html).toContain("No signal yet (collect-only list)");
+});
+
 it("names a changed ticker outside the strip with its identity and broker symbol", async () => {
   const rows = await universe(60);
   const weakest = rows[2];

@@ -12,7 +12,7 @@ import { reasonsFor, sectorLabel, stateKey } from "@/i18n/score-text";
 import { type StateKey } from "@/i18n/rules";
 import type { Signal } from "@/engine/signals";
 import { tickerDecision, type TickerDecision } from "@/engine/ticker-decision";
-import { decisionSentence, verdictLabel, pathLabel } from "@/i18n/ticker-decision";
+import { decisionSentence, verdictText, pathLabel } from "@/i18n/ticker-decision";
 import { dualWords } from "@/i18n/dual-score";
 
 const BUY_ACTIONS: readonly Signal["action"][] = ["START_POSITION", "ADD", "HIGH_CONVICTION_ADD"];
@@ -36,6 +36,7 @@ export type ScreenRow = {
   extension: boolean;
   /** Collect-only (extended list) name, scored only under the owner-private SCORE_EXTENDED switch. */
   collectOnly: boolean;
+  noSignal: boolean;
   date: string;
   dateLabel: string;
   total: number;
@@ -72,7 +73,9 @@ export type ScreenRow = {
  */
 export const displayedState = (result: Pick<ScoreResult, "state" | "ruleHits">): StateKey => displayScore(stateKey(result.state), result.ruleHits ?? []).state;
 
-function rowCore(result: ScoreResult, signal?: Signal | null, held?: boolean) {
+export const isCollectOnlyWithoutSignal = (list: Instrument["list"], decision?: Pick<TickerDecision, "reason">) => list === "extended" && decision?.reason === "missing-signal";
+
+function rowCore(instrument: Instrument, result: ScoreResult, signal?: Signal | null, held?: boolean) {
   const state = stateKey(result.state);
   const scored = state !== "insufficient";
   const adviceOutput = flags().ADVICE_OUTPUT;
@@ -80,13 +83,13 @@ function rowCore(result: ScoreResult, signal?: Signal | null, held?: boolean) {
   const decision = held === undefined ? undefined : tickerDecision(result, signal, held);
   const scores = signal?.scores ?? dualScore(result.ruleHits);
   const decisionState: StateKey = decision?.verdict === "buy" ? "setup" : decision?.verdict === "thesis-broken" ? "broken" : decision?.verdict === "hold" ? "wait" : decision?.verdict === "watch" ? "watch" : decision?.verdict === "insufficient" ? "insufficient" : display.state;
-  return { scored, adviceOutput, display, decision, scores, decisionState };
+  return { scored, adviceOutput, display, decision, scores, decisionState, noSignal: isCollectOnlyWithoutSignal(instrument.list, decision) };
 }
 
-export type RankRow = Pick<ScreenRow, "ticker" | "sector" | "percent" | "fundamentals" | "technical" | "macro" | "state" | "drawdownEntry">;
+export type RankRow = Pick<ScreenRow, "ticker" | "sector" | "percent" | "fundamentals" | "technical" | "macro" | "state" | "drawdownEntry"> & Partial<Pick<ScreenRow, "noSignal">>;
 
 export function toRankRow(locale: Locale, { instrument, result }: { instrument: Instrument; result: ScoreResult }, signal?: Signal | null, held?: boolean): RankRow {
-  const { scored, decision, scores, decisionState } = rowCore(result, signal, held);
+  const { scored, decision, scores, decisionState, noSignal } = rowCore(instrument, result, signal, held);
   return {
     ticker: instrument.ticker,
     sector: sectorLabel(locale, instrument.sector),
@@ -96,27 +99,29 @@ export function toRankRow(locale: Locale, { instrument, result }: { instrument: 
     macro: result.macro,
     state: decisionState,
     drawdownEntry: decision?.path === "drawdown",
+    noSignal,
   };
 }
 
 export function toRow(locale: Locale, { instrument, result }: { instrument: Instrument; result: ScoreResult }, signal?: Signal | null, held?: boolean): ScreenRow {
   const m = getMessages(locale);
-  const { scored, adviceOutput, display, decision, scores, decisionState } = rowCore(result, signal, held);
+  const { scored, adviceOutput, display, decision, scores, decisionState, noSignal } = rowCore(instrument, result, signal, held);
   const label = m.status.labels[display.state];
   const aria = display.state === "insufficient" ? m.status.summaryAriaNone : display.state === "broken" ? m.status.summaryAriaBroken : m.status.summaryAria;
   const words = dualWords(locale);
-  const verdict = decision ? verdictLabel(locale, decision.verdict, adviceOutput) : label;
+  const verdict = decision ? verdictText(locale, decision, noSignal, adviceOutput) : label;
   const verdictPath = decision?.path ? `${verdict} · ${pathLabel(locale, decision.path)}` : verdict;
   return {
     decision,
     scores,
-    decisionSentence: decision ? decisionSentence(locale, decision) : undefined,
+    decisionSentence: decision ? decisionSentence(locale, decision, noSignal) : undefined,
     ticker: instrument.ticker,
     identity: instrument.identity,
     name: instrument.name,
     sector: sectorLabel(locale, instrument.sector),
     extension: instrument.source === "sample extension" && process.env.DATA_MODE === "fixture",
     collectOnly: instrument.list === "extended",
+    noSignal,
     date: result.asOf,
     dateLabel: formatDate(locale, result.asOf),
     total: result.total,
@@ -138,7 +143,7 @@ export function toRow(locale: Locale, { instrument, result }: { instrument: Inst
     position: decisionState === "insufficient" ? null : ["broken", "ignore", "wait", "watch", "setup"].indexOf(decisionState),
     pointsKnown: display.coreKnown,
     noDataRules: display.unknownCore.map((id) => m.status.ruleShort[id]).join(", "),
-    statusAria: scored ? `${verdictPath}. ${words.data}: ${formatScorePercent(locale, scores.data.percent)} (${scores.data.earned}/10), ${words.coverage}: ${scores.data.evidenced}/10. ${words.technical}: ${formatScorePercent(locale, scores.technical.percent)} (${scores.technical.earned}/10), ${words.coverage}: ${scores.technical.evidenced}/10.` : fill(aria, { label, step: 0, percent: "", known: display.coreKnown, total: display.coreTotal }),
+    statusAria: scored ? `${verdictPath}. ${words.data}: ${formatScorePercent(locale, scores.data.percent)} (${scores.data.earned}/10), ${words.coverage}: ${scores.data.evidenced}/10. ${words.technical}: ${formatScorePercent(locale, scores.technical.percent)} (${scores.technical.earned}/10), ${words.coverage}: ${scores.technical.evidenced}/10.` : noSignal ? verdictPath : fill(aria, { label, step: 0, percent: "", known: display.coreKnown, total: display.coreTotal }),
     pointsNote: display.state === "broken" ? m.status.pointsNotCountedPlain : null,
   };
 }
@@ -149,7 +154,9 @@ function agreementSummary(labels: Record<(typeof AGREEMENT_ORDER)[number] | "agr
   return labels[AGREEMENT_ORDER.find((key) => values.includes(key)) ?? "agree"];
 }
 
-export const byScore = (a: Pick<ScreenRow, "percent" | "ticker">, b: Pick<ScreenRow, "percent" | "ticker">) => (b.percent ?? -1) - (a.percent ?? -1) || a.ticker.localeCompare(b.ticker);
+type ScoreRank = Pick<RankRow, "percent" | "ticker" | "noSignal">;
+
+export const byScore = (a: ScoreRank, b: ScoreRank) => Number(a.noSignal === true) - Number(b.noSignal === true) || (b.percent ?? -1) - (a.percent ?? -1) || a.ticker.localeCompare(b.ticker);
 
 /** One source as the page shows it: a localized label, an optional publish date and an https link only for displayable documents. */
 export type SourceLink = { key: string; kind: SourceKind; label: string; date: string | null; dateLabel: string | null; href: string | null };

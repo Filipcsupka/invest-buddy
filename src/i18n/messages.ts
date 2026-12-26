@@ -189,7 +189,7 @@ const en = {
   },
   status: {
     labels: { broken: "Criteria broken", ignore: "Not now", wait: "Waiting", watch: "Watching", setup: "Conditions met", insufficient: "Not enough data" },
-    drawdownEntry: { label: "Buy on drawdown", summaryAria: "Status {label}, rule score {percent}, data from {known} of {total} core rules", scoreCaption: "Rule score from points with data", checksTitle: "Drawdown entry checks", drop: "Drop from high", dropValue: "52-week: {drop52}; 63-session: {drop63}", relative: "Sector or SPY comparison", relativeValue: "52-week {benchmark52}: {excess52} pp; 63-session {benchmark63}: {excess63} pp (limit 10 pp)", revenue: "Revenue confirmed not declining", positives: "Fresh positive fundamentals", positivesValue: "{count} positive; {fields} confirmed key fields", stable: "Stabilisation", stableValue: "Higher low: {higherLow}; close vs MA20: {aboveMa20}" },
+    drawdownEntry: { label: "Buy on drawdown", summaryAria: "Status {label}, rule score {percent}, data from {known} of {total} core rules", scoreCaption: "Rule score from points with data", drop: "Drop from high", dropValue: "52-week: {drop52}; 63-session: {drop63}", relative: "Sector or SPY comparison", relativeValue: "52-week {benchmark52}: {excess52} pp; 63-session {benchmark63}: {excess63} pp (limit 10 pp)", revenue: "Revenue confirmed not declining", positives: "Fresh positive fundamentals", positivesValue: "{count} positive; {fields} confirmed key fields", stable: "Stabilisation", stableValue: "Higher low: {higherLow}; close vs MA20: {aboveMa20}" },
     advice: { setup: "Buy zone" },
     headline: {
       broken: "Criteria broken: a rejection rule applies, whatever the total.",
@@ -559,10 +559,7 @@ const en = {
     noSignals: "No signals have been recorded yet.",
     date: "Date",
     ticker: "Ticker",
-    state: "Tier and state",
-    stateOnly: "Rule state",
     ruleEvent: "Recorded rule event",
-    signalTiers: { SETUP: "Conditions met", BROKEN: "Criteria broken", STARTER: "Starter", STANDARD: "Standard", FULL: "Full", ADD_THIRD: "Buy · 1/3", ADD_HALF: "Buy · 1/2", NONE: "No new money" },
     return1: "1 trading day",
     return5: "5 trading days",
     return20: "20 trading days",
@@ -1105,7 +1102,7 @@ const sk: Messages = {
   },
   status: {
     labels: { broken: "Kritériá porušené", ignore: "Teraz nie", wait: "Čaká sa", watch: "Sledované", setup: "Podmienky splnené", insufficient: "Nedostatok údajov" },
-    drawdownEntry: { label: "Nákup po poklese", summaryAria: "Stav {label}, skóre pravidiel {percent}, údaje pre {known} z {total} základných pravidiel", scoreCaption: "Skóre pravidiel z hodnotených bodov", checksTitle: "Kontroly vstupu po poklese", drop: "Pokles od maxima", dropValue: "52 týždňov: {drop52}; 63 obchodných dní: {drop63}", relative: "Porovnanie so sektorom alebo SPY", relativeValue: "Za 52 týždňov ({benchmark52}): {excess52} p. b.; za 63 obchodných dní ({benchmark63}): {excess63} p. b. (limit 10 p. b.)", revenue: "Potvrdené, že tržby neklesajú", positives: "Aktuálne priaznivé fundamenty", positivesValue: "Počet priaznivých zistení: {count}; počet potvrdených kľúčových údajov: {fields}", stable: "Stabilizácia ceny", stableValue: "Vyššie minimum: {higherLow}; záverečná cena oproti MA20: {aboveMa20}" },
+    drawdownEntry: { label: "Nákup po poklese", summaryAria: "Stav {label}, skóre pravidiel {percent}, údaje pre {known} z {total} základných pravidiel", scoreCaption: "Skóre pravidiel z hodnotených bodov", drop: "Pokles od maxima", dropValue: "52 týždňov: {drop52}; 63 obchodných dní: {drop63}", relative: "Porovnanie so sektorom alebo SPY", relativeValue: "Za 52 týždňov ({benchmark52}): {excess52} p. b.; za 63 obchodných dní ({benchmark63}): {excess63} p. b. (limit 10 p. b.)", revenue: "Potvrdené, že tržby neklesajú", positives: "Aktuálne priaznivé fundamenty", positivesValue: "Počet priaznivých zistení: {count}; počet potvrdených kľúčových údajov: {fields}", stable: "Stabilizácia ceny", stableValue: "Vyššie minimum: {higherLow}; záverečná cena oproti MA20: {aboveMa20}" },
     advice: { setup: "Nákupná zóna" },
     headline: {
       broken: "Kritériá porušené: platí vylučujúce pravidlo bez ohľadu na súčet bodov.",
@@ -1475,10 +1472,7 @@ const sk: Messages = {
     noSignals: "Zatiaľ nebol zaznamenaný žiadny signál.",
     date: "Dátum",
     ticker: "Ticker",
-    state: "Úroveň a stav",
-    stateOnly: "Stav pravidiel",
     ruleEvent: "Zaznamenaná udalosť podľa pravidiel",
-    signalTiers: { SETUP: "Podmienky splnené", BROKEN: "Kritériá porušené", STARTER: "Úvodná", STANDARD: "Štandardná", FULL: "Plná", ADD_THIRD: "Kúpiť · 1/3", ADD_HALF: "Kúpiť · 1/2", NONE: "Bez ďalšej investície" },
     return1: "1 obchodný deň",
     return5: "5 obchodných dní",
     return20: "20 obchodných dní",
