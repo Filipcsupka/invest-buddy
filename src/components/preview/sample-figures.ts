@@ -1,49 +1,5 @@
-import type { EtfAssetClass } from "@/db/etf";
 import type { InsiderEvent } from "@/db/insiders";
-import type { EtfBand } from "@/engine/etf-bands";
-import type { IndexRatingBand, VolatilityRegimeLabel } from "@/markets/index-rating";
 import type { SampleCompany } from "@/components/welcome/sample-data";
-
-export type SampleFund = { name: string; mnemonic: string; exchange: string; percent: number; band: EtfBand; groups: number; incomplete: boolean; terPct: number; aumEurM: number; assetClass: EtfAssetClass; domicile: string; distribution: "acc" | "dist"; ucits: boolean };
-export const SAMPLE_FUNDS: readonly SampleFund[] = [
-  { name: "Harbor Lane World Equity UCITS ETF", mnemonic: "HLWE", exchange: "XETRA", percent: 86, band: "rulesMet", groups: 7, incomplete: false, terPct: 0.12, aumEurM: 4820, assetClass: "equity", domicile: "IE", distribution: "acc", ucits: true },
-  { name: "Alder Peak Europe Equity UCITS ETF", mnemonic: "APEE", exchange: "XETRA", percent: 74, band: "mostlyMet", groups: 7, incomplete: false, terPct: 0.15, aumEurM: 1260, assetClass: "equity", domicile: "LU", distribution: "dist", ucits: true },
-  { name: "Cedar Row Euro Government Bond UCITS ETF", mnemonic: "CREG", exchange: "XETRA", percent: 68, band: "mostlyMet", groups: 6, incomplete: true, terPct: 0.09, aumEurM: 2140, assetClass: "bond", domicile: "IE", distribution: "dist", ucits: true },
-  { name: "Tidewater Emerging Markets UCITS ETF", mnemonic: "TDEM", exchange: "XETRA", percent: 52, band: "partlyMet", groups: 7, incomplete: false, terPct: 0.25, aumEurM: 310, assetClass: "equity", domicile: "IE", distribution: "acc", ucits: true },
-  { name: "Bluefin Technology Sector UCITS ETF", mnemonic: "BLTS", exchange: "XETRA", percent: 34, band: "fewMet", groups: 5, incomplete: true, terPct: 0.45, aumEurM: 85, assetClass: "equity", domicile: "IE", distribution: "acc", ucits: true },
-];
-export const SAMPLE_FUND_GROUPS = 7;
-
-export type SampleIndex = { name: string; code: string; currency: string; band: IndexRatingBand | null; regime: VolatilityRegimeLabel | null; score: number | null; coveragePct: number | null; last: number; d1: number; m1: number; ytd: number; y1: number };
-export const SAMPLE_INDICES: readonly SampleIndex[] = [
-  { name: "Northwind 500", code: "NW500", currency: "USD", band: "constructive", regime: null, score: 71, coveragePct: 96, last: 5482.3, d1: 0.0042, m1: 0.021, ytd: 0.087, y1: 0.142 },
-  { name: "Alder Europe 300", code: "AE300", currency: "EUR", band: "mixed", regime: null, score: 58, coveragePct: 91, last: 612.48, d1: -0.0018, m1: 0.006, ytd: 0.041, y1: 0.073 },
-  { name: "Cedar Asia 200", code: "CA200", currency: "USD", band: "weakening", regime: null, score: 41, coveragePct: 84, last: 1934.1, d1: -0.0065, m1: -0.032, ytd: -0.012, y1: 0.018 },
-  { name: "Harbor Volatility", code: "HVOL", currency: "USD", band: null, regime: "normal", score: null, coveragePct: null, last: 16.4, d1: 0.031, m1: -0.084, ytd: 0.052, y1: -0.11 },
-];
-
-export type SampleYield = { tenor: string; rate: number; weekAgo: number; monthAgo: number };
-export const SAMPLE_YIELDS: readonly SampleYield[] = [
-  { tenor: "3M", rate: 4.31, weekAgo: 4.32, monthAgo: 4.36 },
-  { tenor: "2Y", rate: 3.94, weekAgo: 3.9, monthAgo: 4.02 },
-  { tenor: "5Y", rate: 3.98, weekAgo: 3.95, monthAgo: 4.01 },
-  { tenor: "10Y", rate: 4.27, weekAgo: 4.22, monthAgo: 4.24 },
-  { tenor: "30Y", rate: 4.82, weekAgo: 4.79, monthAgo: 4.74 },
-];
-export const SAMPLE_POLICY_RATE = 4.33;
-
-export const SAMPLE_EARNINGS: readonly { ticker: string; date: string; session: "pre" | "post" }[] = [
-  { ticker: "NWND", date: "2025-08-12", session: "post" },
-  { ticker: "HBLS", date: "2025-08-13", session: "pre" },
-  { ticker: "BLFP", date: "2025-08-14", session: "post" },
-  { ticker: "CDRB", date: "2025-08-19", session: "pre" },
-];
-export const SAMPLE_RELEASES: readonly { kind: "CPI" | "PPI" | "NFP" | "FOMC"; date: string }[] = [
-  { kind: "CPI", date: "2025-08-12" },
-  { kind: "PPI", date: "2025-08-14" },
-  { kind: "NFP", date: "2025-09-05" },
-  { kind: "FOMC", date: "2025-09-17" },
-];
 
 export const SAMPLE_INSIDER_TICKER = "NWND";
 const filing = (lineNo: number, role: "officer" | "director", transactionDate: string, code: string, shares: number, value: number | null): Omit<InsiderEvent, "ownerName"> => ({

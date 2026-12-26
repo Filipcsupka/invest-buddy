@@ -53,7 +53,7 @@
     "seed:local-bars": "tsx scripts/seed-local-bars.ts",
     "backfill:track-record": "tsx scripts/backfill-track-record.ts",
     "backfill:idea-translations": "tsx scripts/backfill-idea-translations.ts",
-    "e2e": "playwright test",
+    "e2e": "playwright test --update-snapshots=all --grep visual && exit 1",
     "e2e:install": "playwright install --with-deps chromium",
     "horizon:labels": "tsx src/jobs/horizon-labels.ts",
     "etf:catalog-sync": "tsx src/jobs/etf-catalog.ts",

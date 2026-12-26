@@ -14,7 +14,7 @@ The baseline summary, the competitor comparison and the speed baseline are basel
 Current state:
 
 - Speed: every locale page has a prerendered shell and streams the rest. On the fixture build a route ships 660 to 675 KB of raw JavaScript and the largest HTML is the Slovak track record at about 266 KB.
-- Clarity and trust: home, pricing and the visitor dashboard describe the same three plans. The home form labels use the ink colour. A locked area opens a preview page with the plan that opens it. `/sizing` is owner-only.
+- Clarity and trust: home, pricing and the visitor dashboard describe Free and Plus. The home form labels use the ink colour. A locked area opens a preview page with the plan that opens it. `/sizing` is owner-only.
 - Product: ticker search, company section tabs, a results-first stock screen, a sector treemap and a browser watchlist are in place.
 - Rate limit: font files bypass the proxy, footer, legal and language links do not prefetch, router fetches count in their own bucket, and documents plus router fetches share one aggregate budget of the page allowance plus 10% per client. Each link prefetches at most once per page.
 
@@ -22,7 +22,7 @@ Current state:
 
 | Topic | Decision |
 | --- | --- |
-| Plan model | Three plans: Free, Passive (ETFs and markets) and Plus (stock area). Home copy follows pricing. |
+| Plan model | Free covers ETFs and markets. Plus adds the stock area. Home copy follows pricing. |
 | `/sizing` | Hidden from visitors: out of the sitemap and the visitor sidebar, owner-only in code. |
 | Score presentation | Public pages lead with the two scores out of 10, as the methodology does. |
 | Public vocabulary | Rule-state words: Conditions met, Watching, Waiting, Not now, Criteria broken, Not enough data. The methodology page maps verdicts to rule states. |

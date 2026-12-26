@@ -45,26 +45,14 @@ it.each([
   expect(html).toContain(`<strong>${name}</strong>`);
   expect(html).toContain(`>${chip}</span>`);
   expect(html).toContain(sentence);
-  expect(html).not.toMatch(/Plus|Passive|Pasívny|pricing/);
+  expect(html).not.toMatch(/Plus|pricing/);
 });
 
-it.each([["en", "Passive", "part of the Passive and Plus plans"], ["sk", "Pasívny", "súčasťou plánov Pasívny a Plus"]] as const)("names Passive for fund and market pages (%s)", async (locale, chip, sentence) => {
-  process.env.EODHD_PRIVATE_USE = "on";
-  for (const [path, name] of [["etf", locale === "en" ? "ETF ratings" : "Hodnotenie ETF"], ["indices", locale === "en" ? "Indices" : "Indexy"], ["economy", null], ["calendar", null]] as const) {
-    const html = note(await render(locale, { next: `/${locale}/${path}` }));
-    expect(html, path).toContain('data-plan="passive"');
-    expect(html, path).toMatch(new RegExp(`data-chip="plus">${chip}</span>`));
-    expect(html, path).toContain(sentence);
-    if (name) expect(html, path).toContain(`<strong>${name}</strong>`);
+it.each(["en", "sk"] as const)("offers no sign-in plan for public ETF and market pages (%s)", async (locale) => {
+  Object.assign(process.env, { DATA_MODE: "db", EODHD_PRIVATE_USE: "on" });
+  for (const path of ["etf", "etf/fund/VWCE", "etf/fund/VWCE/holdings", "indices", "economy", "calendar", "plus-preview?page=etf"]) {
+    expect(note(await render(locale, { next: `/${locale}/${path}` })), path).toBeNull();
   }
-});
-
-it.each([["en", "Free account", "opens with a free account"], ["sk", "Bezplatný účet", "otvára s bezplatným účtom"]] as const)("says a free account opens the licensed market views (%s)", async (locale, chip, sentence) => {
-  Object.assign(process.env, { EODHD_PRIVATE_USE: "off", VENDOR_DISPLAY_LICENSE: "on" });
-  const html = note(await render(locale, { next: `/${locale}/indices` }));
-  expect(html).toContain('data-plan="free"');
-  expect(html).toMatch(new RegExp(`data-chip="free">${chip}</span>`));
-  expect(html).toContain(sentence);
 });
 
 it.each([
@@ -90,7 +78,7 @@ it.each(["on", "off"] as const)("stored data, markets %s: an ETF research page i
     expect(html).toContain('data-plan="owner"');
     expect(html).toContain(`<strong>${name}</strong>`);
     expect(html).toContain(sentence);
-    expect(html).not.toMatch(/Plus|Passive|Pasívny|pricing/);
+    expect(html).not.toMatch(/Plus|pricing/);
   }
 });
 
@@ -99,8 +87,5 @@ it.each(["en", "sk"] as const)("stored data: an area that is switched off gets n
   for (const path of ["calendar", "indices", "economy", "news", "congress", "screener", "etf/fund/vwce-xetra/holdings", "sizing", "ideas", "plus-preview?page=calendar"]) {
     expect(note(await render(locale, { next: `/${locale}/${path}`, mode: "sign-in" })), path).toBeNull();
   }
-  expect(note(await render(locale, { next: `/${locale}/etf` }))).toContain('data-plan="passive"');
-  process.env.MARKETS_VIEWS = "on";
-  expect(note(await render(locale, { next: `/${locale}/calendar` }))).toContain('data-plan="passive"');
-  expect(note(await render(locale, { next: `/${locale}/etf/fund/vwce-xetra/holdings` }))).toContain('data-asked="etf" data-plan="passive"');
+  expect(note(await render(locale, { next: `/${locale}/etf` }))).toBeNull();
 });

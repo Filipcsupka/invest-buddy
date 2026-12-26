@@ -2,17 +2,17 @@ import Link from "next/link";
 import { IconArrowRight } from "@/components/icons";
 import { AreaChip, IconLock } from "@/components/kit";
 import { PATH_AREA, PATH_HREF, type PathCard } from "@/config/investor-paths";
-import { fill, type Locale } from "@/i18n";
+import { fill, getMessages, type Locale } from "@/i18n";
 import { getPathMessages } from "@/i18n/path-messages";
 import { PLAN_PRICES, formatEur } from "@/app/[locale]/pricing/plans";
 import styles from "./investor-paths.module.css";
 
 /**
- * "Choose your path": Active, Passive and Market overview, each with its plan and price. Server-rendered; the cards come from
+ * "Choose your path": Active and Market overview, each with its plan and price. Server-rendered; the cards come from
  * pathCards, so access is whatever the server gates decided. A locked card names its plan with a lock and leads to that plan on the
  * pricing page. No modal, no countdown, no urgency (funnel-design s3, ADR-001).
  */
-export function InvestorPaths({ locale, cards, signedIn, licensed }: { locale: Locale; cards: PathCard[]; signedIn: boolean; licensed: boolean }) {
+export function InvestorPaths({ locale, cards, signedIn }: { locale: Locale; cards: PathCard[]; signedIn: boolean }) {
   const t = getPathMessages(locale);
   return (
     <section className={styles.paths} aria-labelledby="paths-title" data-investor-paths="">
@@ -23,10 +23,9 @@ export function InvestorPaths({ locale, cards, signedIn, licensed }: { locale: L
       <ul className={styles.grid}>
         {cards.map((card) => {
           const copy = t.paths[card.id];
-          const overviewText = card.id === "overview" && licensed ? t.overviewLicensed : null;
           const price = card.id === "overview" ? null : PLAN_PRICES[card.id];
           const action = card.state === "locked" ? t.seePlan
-            : card.id === "overview" && card.href === PATH_HREF.overview ? t.overviewLicensed.action
+            : card.id === "overview" && card.href === PATH_HREF.overviewFallback ? getMessages(locale).nav.methodology
             : copy.action;
           const titleId = `path-${card.id}-title`;
           return (
@@ -47,9 +46,9 @@ export function InvestorPaths({ locale, cards, signedIn, licensed }: { locale: L
                   <span className="num">{price ? fill(t.perMonth, { price: formatEur(locale, price.monthlyEur) }) : t.free}</span>
                   {price && <span className={`${styles.year} num`}>{fill(t.perYear, { price: formatEur(locale, price.yearlyEur) })}</span>}
                 </p>
-                <p className={styles.body}>{overviewText?.body ?? copy.body}</p>
+                <p className={styles.body}>{copy.body}</p>
                 <ul className={styles.items}>
-                  {(overviewText?.items ?? copy.items).map((item) => <li key={item}>{item}</li>)}
+                  {copy.items.map((item) => <li key={item}>{item}</li>)}
                 </ul>
                 <Link className={card.state === "locked" ? `arrow-link ${styles.action}` : `button${card.state === "current" ? "" : " secondary"} ${styles.action}`} href={`/${locale}${card.href}`} prefetch={false}>
                   {action}

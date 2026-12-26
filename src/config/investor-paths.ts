@@ -1,30 +1,24 @@
 import type { InvestorPath } from "@/viewer/viewer";
 
 /**
- * The three investor paths (owner request 2026-11-13, docs/paywall-segments.md). Pure data: which plan each path is, what it
+ * The two investor paths (docs/paywall-segments.md). Pure data: which plan each path is, what it
  * includes, where it leads. Access itself is decided by the server gates (canSeeStockData, canOpenFunds, marketsViewable); the
  * dashboard and the pricing page only read the result.
  */
-export const PATH_ORDER = ["active", "passive", "overview"] as const satisfies readonly InvestorPath[];
+export const PATH_ORDER = ["active", "overview"] as const satisfies readonly InvestorPath[];
 
-/** Stored plan behind each path. `plus` is the existing Plus plan, shown as the Active investor path. */
-export const PATH_PLAN = { active: "plus", passive: "passive", overview: "free" } as const satisfies Record<InvestorPath, string>;
-
-/** Active includes Passive and the market overview; Passive includes the market overview. */
 export const PATH_INCLUDES: Record<InvestorPath, readonly InvestorPath[]> = {
-  active: ["active", "passive", "overview"],
-  passive: ["passive", "overview"],
+  active: ["active", "overview"],
   overview: ["overview"],
 };
 
 /** Area each path opens. The market overview leads to the indices when the viewer may open them, otherwise to the method. */
-export const PATH_HREF = { active: "/stocks", passive: "/etf", overview: "/indices", overviewFallback: "/methodology" } as const;
+export const PATH_HREF = { active: "/stocks", overview: "/indices", overviewFallback: "/methodology" } as const;
 
-/** Area colour and chip of each path: Active is the Stocks area, Passive the ETF area, Market overview the Indices area. */
-export const PATH_AREA = { active: "stocks", passive: "etf", overview: "indices" } as const satisfies Record<InvestorPath, "stocks" | "etf" | "indices">;
+export const PATH_AREA = { active: "stocks", overview: "indices" } as const satisfies Record<InvestorPath, "stocks" | "indices">;
 
 /** Each path's plan card on /pricing (element ids on that page). */
-export const PRICING_ANCHOR: Record<InvestorPath, string> = { active: "plus", passive: "passive", overview: "free" };
+export const PRICING_ANCHOR: Record<InvestorPath, string> = { active: "plus", overview: "free" };
 
 export type PathCardState = "current" | "open" | "locked";
 /** `included`: the viewer's own plan covers this path (as opposed to a path that is open to everyone, for example without private use). */

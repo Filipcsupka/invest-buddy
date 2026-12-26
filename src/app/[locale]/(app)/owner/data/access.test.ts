@@ -17,18 +17,17 @@ afterEach(() => {
   if (originalLicense === undefined) delete process.env.VENDOR_DISPLAY_LICENSE; else process.env.VENDOR_DISPLAY_LICENSE = originalLicense;
 });
 
-it("blocks public ETF rendering when EODHD enrichment is stored", async () => {
+it("opens stored ETF data to visitors and the owner's free preview", async () => {
   process.env.EODHD_PRIVATE_USE = "off";
   delete process.env.VENDOR_DISPLAY_LICENSE;
-  await expect(requireEtfDataAccess()).rejects.toThrow(/404|NOT_FOUND/);
-  state.viewer = { tier: "admin", preview: false, owner: true, userId: "owner" };
+  await expect(requireEtfDataAccess()).resolves.toBeUndefined();
+  state.viewer = { tier: "free", preview: true, owner: true };
   await expect(requireEtfDataAccess()).resolves.toBeUndefined();
 });
 
 it.each([
   ["anonymous", { tier: "free", preview: false }, false],
   ["free", { tier: "free", preview: false, userId: "free", plan: "free" }, false],
-  ["passive", { tier: "free", preview: false, userId: "passive", plan: "passive" }, false],
   ["trial", { tier: "paid", preview: false, userId: "trial", plan: "trial" }, true],
   ["plus", { tier: "paid", preview: false, userId: "plus", plan: "plus" }, true],
   ["owner", { tier: "admin", preview: false, owner: true, userId: "owner" }, true],
@@ -47,7 +46,6 @@ it.each(["on", "off"] as const)("private use %s: a display licence never opens c
     for (const viewer of [
       { tier: "free", preview: false } as Viewer,
       { tier: "free", preview: false, userId: "free", plan: "free" } as Viewer,
-      { tier: "free", preview: false, userId: "passive", plan: "passive" } as Viewer,
     ]) {
       state.viewer = viewer;
       await expect(requireCompanyDataAccess("ASML")).rejects.toThrow(/404|NOT_FOUND/);

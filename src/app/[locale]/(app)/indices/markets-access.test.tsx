@@ -17,16 +17,16 @@ const params = { params: Promise.resolve({ locale: "en" }) };
 const viewers: Record<string, Viewer> = {
   anonymous: { tier: "free", preview: false },
   free: { tier: "free", preview: false, userId: "6", plan: "free" },
-  passive: { tier: "free", preview: false, userId: "5", plan: "passive" },
   plus: { tier: "paid", preview: false, userId: "3", plan: "plus" },
   trial: { tier: "paid", preview: false, userId: "4", plan: "trial" },
   owner: { tier: "admin", preview: false, owner: true, userId: "1" },
+  preview: { tier: "free", preview: true, owner: true },
 };
 const open: Record<MarketSection, string[]> = {
-  indices: ["passive", "plus", "trial", "owner"],
-  economy: ["passive", "plus", "trial", "owner"],
-  calendar: ["passive", "plus", "trial", "owner"],
-  etf: ["passive", "plus", "trial", "owner"],
+  indices: ["anonymous", "free", "plus", "trial", "owner", "preview"],
+  economy: ["anonymous", "free", "plus", "trial", "owner", "preview"],
+  calendar: ["anonymous", "free", "plus", "trial", "owner", "preview"],
+  etf: ["anonymous", "free", "plus", "trial", "owner", "preview"],
   stocks: ["plus", "trial", "owner"],
 };
 
@@ -41,12 +41,18 @@ it.each(Object.keys(viewers))("market page gate per section for %s", async (name
   }
 });
 
-it("renders the indices page for Passive and refuses the stock screener", async () => {
-  state.viewer = viewers.passive!;
-  expect(renderToStaticMarkup(await Indices(params))).toContain("frame");
-  await expect(Screener({ ...params, searchParams: Promise.resolve({}) })).rejects.toThrow(/404|NOT_FOUND/);
-  state.viewer = viewers.free!;
-  await expect(Indices(params)).rejects.toThrow(/404|NOT_FOUND/);
+it.each(["anonymous", "free", "plus", "trial", "owner"])("renders indices with the expected stock marker for %s", async (name) => {
+  state.viewer = viewers[name]!;
+  const html = renderToStaticMarkup(await Indices(params));
+  expect(html).toContain("frame");
+  const cards = html.match(/data-form="card"/g) ?? [];
+  if (name === "anonymous" || name === "free") {
+    expect(cards).toHaveLength(1);
+    expect(html).toContain('href="/en/pricing#plus"');
+    await expect(Screener({ ...params, searchParams: Promise.resolve({}) })).rejects.toThrow(/404|NOT_FOUND/);
+  } else {
+    expect(cards).toHaveLength(0);
+  }
 });
 
 it.each([

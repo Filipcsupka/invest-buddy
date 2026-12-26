@@ -29,9 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { ...pageMetadata(locale, path, isEtfTab(tab) ? m[tab] : m.vendorData, m.vendorLede), robots: { index: false, follow: false } };
 }
 
-/** Owner-only vendor fund data, rendered from stored rows. Facts only: no calls, scores or states. */
 async function EtfFundTabPage({ params, searchParams }: Props) {
-  // The market gate for the ETF section, then the paid fund permission: a licensed free account never opens fund tabs.
   await assertViewable("eodhd", "etf");
   await requireEtfScreeningAccess();
   const locale = await resolveLocale(params);
@@ -48,7 +46,7 @@ async function EtfFundTabPage({ params, searchParams }: Props) {
   const m = getEtfDetailMessages(locale), e = getEtfMessages(locale);
   const fm = getEtfFundMessages(locale);
   return <div className="frame page">
-    <RecordHead area={<AreaChip locale={locale} area="etf" />} title={fund.name} lede={m.vendorLede} stamp={<span className="stamp">{m.ownerOnly}</span>}
+    <RecordHead area={<AreaChip locale={locale} area="etf" />} title={fund.name} lede={m.vendorLede}
       actions={<><IntentLink className="button secondary" href={`/${locale}/etf/fund/${encodeURIComponent(fund.listingKey)}`}>{e.fundDetails}</IntentLink><IntentLink className="button secondary" href={`/${locale}/methodology`}>{fm.methodology}</IntentLink></>} />
     <EtfTabNav locale={locale} listingKey={fund.listingKey} active={tab} />
     <div className={s.stack}>

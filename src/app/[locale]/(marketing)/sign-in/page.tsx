@@ -41,7 +41,7 @@ async function SignIn({ params, searchParams }: Props) {
       {asked && (
         <aside className={styles.asked} aria-label={t.asked.label} data-asked={asked.key} data-plan={asked.plan}>
           <p className={styles.askedLabel}>{t.asked.label}</p>
-          <p className={styles.askedPage}><strong>{asked.name}</strong><ChipTag chip={asked.plan === "free" ? "free" : "plus"} label={asked.plan === "owner" ? getMessages(locale).nav.ownerOnly : asked.plan === "free" ? id.freeAccount : asked.plan === "passive" ? id.plan.passive : id.plus} /></p>
+          <p className={styles.askedPage}><strong>{asked.name}</strong><ChipTag chip="plus" label={asked.plan === "owner" ? getMessages(locale).nav.ownerOnly : id.plus} /></p>
           <p>{t.asked[asked.plan]}</p>
           {asked.plan !== "owner" && <Link href={`/${locale}/pricing`} prefetch={false}>{t.asked.plans}</Link>}
         </aside>

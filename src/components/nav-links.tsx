@@ -9,18 +9,14 @@ import { IntentLink } from "./kit/intent-link";
 import { dialogOpen } from "./search/keyboard";
 import styles from "./nav-links.module.css";
 
-/**
- * `passive`: a locked item the Passive plan also opens (fund and market views). Stock items never set it.
- * `freeOpen`: a locked item every signed-in account opens, set only while a vendor display licence allows the free market views.
- */
-export type NavItem = { href: string; text: string; icon?: string; locked?: boolean; passive?: boolean; freeOpen?: boolean; tier?: "open" | "free" | "plus" };
-export type LockLabels = { open: string; free: string; plus: string; locked: string; owner: string; passive?: string; lockedPassive?: string };
+export type NavItem = { href: string; text: string; icon?: string; locked?: boolean; tier?: "open" | "free" | "plus" };
+export type LockLabels = { open: string; free: string; plus: string; locked: string; owner: string };
 /** `everyone`: all viewers. `owner`: rendered only for a confirmed owner session, so shared HTML never holds these entries. */
 export type Audience = "everyone" | "owner" | "visitor" | "member";
 /** Investor-path area of a sidebar group: its label, icons and current-page mark take that area colour (tokens `--area-*-nav`). */
 export type NavArea = "stocks" | "etf" | "indices";
 
-export type NavAccess = { owner: boolean; customer: boolean; plus: boolean; passive: boolean };
+export type NavAccess = { owner: boolean; customer: boolean; plus: boolean };
 
 export function useNavAccess(): NavAccess {
   const identity = useIdentity();
@@ -29,11 +25,10 @@ export function useNavAccess(): NavAccess {
     owner: me?.kind === "owner",
     customer: me?.kind === "customer",
     plus: me?.kind === "customer" && (me.plan === "plus" || me.plan === "trial"),
-    passive: me?.kind === "customer" && me.plan === "passive",
   };
 }
 
-export const lockedFor = (item: NavItem, access: NavAccess) => Boolean(item.locked && !access.owner && !access.plus && !(access.passive && item.passive) && !(access.customer && item.freeOpen));
+export const lockedFor = (item: NavItem, access: NavAccess) => Boolean(item.locked && !access.owner && !access.plus);
 export const previewHref = (locale: string, item: NavItem) => `/${locale}/plus-preview?page=${encodeURIComponent(item.href.slice(1))}`;
 
 /** Tier chip: a lock glyph plus the tier name for an item the viewer's tier cannot open, the plain tier name otherwise. */
@@ -55,7 +50,7 @@ function Chip({ tier, label, locked }: { tier: string; label: string; locked?: b
 export function NavLinks({ locale, label, items, sectionLabel, lock, audience = "everyone", separator = false, area }: { locale: string; label: string; sectionLabel?: string; items: NavItem[]; lock?: LockLabels; audience?: Audience; separator?: boolean; area?: NavArea }) {
   const pathname = usePathname();
   const access = useNavAccess();
-  const { owner, customer, plus, passive } = access;
+  const { owner, customer } = access;
   const signedIn = owner || customer;
   if ((audience === "owner" && !owner) || (audience === "visitor" && signedIn) || (audience === "member" && !signedIn)) return null;
   return (
@@ -69,12 +64,12 @@ export function NavLinks({ locale, label, items, sectionLabel, lock, audience = 
       {items.map((item) => {
         if (lock && lockedFor(item, access)) {
           const showLock = customer;
-          const lockedLabel = item.passive ? lock.lockedPassive ?? lock.locked : lock.locked;
+          const lockedLabel = lock.locked;
           return (
             <Link key={item.href} href={previewHref(locale, item)} prefetch={false} className={showLock ? styles.locked : undefined} aria-label={showLock ? `${item.text}, ${lockedLabel}` : item.text} title={showLock ? `${item.text}: ${lockedLabel}` : item.text} data-locked={showLock ? "" : undefined}>
               <SideIcon name={item.icon ?? item.href.slice(1)} />
               <span className={`nav-text${showLock ? ` ${styles.blur}` : ""}`} aria-hidden={showLock ? "true" : undefined}>{item.text}</span>
-              {showLock && <Chip tier="plus" label={item.passive ? lock.passive ?? lock.plus : lock.plus} locked />}
+              {showLock && <Chip tier="plus" label={lock.plus} locked />}
             </Link>
           );
         }
@@ -85,7 +80,7 @@ export function NavLinks({ locale, label, items, sectionLabel, lock, audience = 
           <IntentLink key={item.href} href={href} aria-current={current ? "page" : undefined} title={item.text}>
             <SideIcon name={item.icon ?? item.href.slice(1)} />
             <span className="nav-text">{item.text}</span>
-            {customer && lock && audience !== "owner" && <Chip tier={!plus && !owner && !(passive && item.passive) && item.freeOpen ? "free" : tier} label={passive && item.passive && tier === "plus" ? lock.passive ?? lock.plus : !plus && !owner && item.freeOpen ? lock.free : lock[tier]} />}
+            {customer && lock && audience !== "owner" && <Chip tier={tier} label={lock[tier]} />}
           </IntentLink>
         );
       })}

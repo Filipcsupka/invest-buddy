@@ -18,8 +18,8 @@ afterEach(() => { state.current = { status: "server" }; });
 const items = [
   { href: "/dashboard", text: "Dashboard" },
   { href: "/stocks", text: "Stock screen", locked: true },
-  { href: "/etf", text: "ETF ratings", locked: true, passive: true },
-  { href: "/indices", text: "Indices", locked: true, passive: true, freeOpen: true },
+  { href: "/etf", text: "ETF ratings" },
+  { href: "/indices", text: "Indices" },
   { href: "/pricing", text: "Pricing" },
 ] as const;
 const hrefs = (me?: Extract<IdentityState, { status: "ready" }>["me"]) => {
@@ -29,13 +29,12 @@ const hrefs = (me?: Extract<IdentityState, { status: "ready" }>["me"]) => {
 };
 
 it("starts with no ticker and lists pages by what the viewer may open", () => {
-  const locked = ["/en/dashboard", "/en/plus-preview?page=stocks", "/en/plus-preview?page=etf", "/en/plus-preview?page=indices", "/en/pricing"];
+  const locked = ["/en/dashboard", "/en/plus-preview?page=stocks", "/en/etf", "/en/indices", "/en/pricing"];
   expect(hrefs()).toEqual(locked);
   expect(state.tickers).toEqual([]);
   expect(state.pages.map((page) => page.name)).toEqual(items.map((item) => item.text));
   expect(hrefs({ kind: "anon", markets: false })).toEqual(locked);
-  expect(hrefs({ kind: "customer", email: "a@b.cz", plan: "free", markets: false })).toEqual(["/en/dashboard", "/en/plus-preview?page=stocks", "/en/plus-preview?page=etf", "/en/indices", "/en/pricing"]);
-  expect(hrefs({ kind: "customer", email: "a@b.cz", plan: "passive", markets: false })).toEqual(["/en/dashboard", "/en/plus-preview?page=stocks", "/en/etf", "/en/indices", "/en/pricing"]);
+  expect(hrefs({ kind: "customer", email: "a@b.cz", plan: "free", markets: false })).toEqual(["/en/dashboard", "/en/plus-preview?page=stocks", "/en/etf", "/en/indices", "/en/pricing"]);
   const open = items.map((item) => `/en${item.href}`);
   expect(hrefs({ kind: "customer", email: "a@b.cz", plan: "plus", markets: false })).toEqual(open);
   expect(hrefs({ kind: "owner", markets: true })).toEqual(open);
@@ -63,7 +62,6 @@ it("shows loaded tickers only to the viewer and the opening they were loaded for
     viewerKey({ status: "pending" }, false),
     viewerKey(ready({ kind: "anon", markets: false }), false),
     viewerKey(ready({ kind: "customer", email: "a@b.cz", plan: "free", markets: false }), false),
-    viewerKey(ready({ kind: "customer", email: "a@b.cz", plan: "passive", markets: false }), false),
     viewerKey(plus, false),
     viewerKey(ready({ kind: "customer", email: "c@d.cz", plan: "plus", markets: false }), false),
     viewerKey(ready({ kind: "customer", email: "a@b.cz", plan: "trial", trialDaysLeft: 3, markets: false }), false),
