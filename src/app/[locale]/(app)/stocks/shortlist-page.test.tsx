@@ -52,7 +52,7 @@ describe("shortlist visibility", () => {
     expect(en).toContain("Company score");
     expect(en).toContain("Technical score");
     expect(en).not.toContain('data-tier-lock="scanner-shortlist"');
-    expect(en.indexOf('data-shortlist="top"')).toBeGreaterThan(en.lastIndexOf('id="scanner-group-'));
+    expect(en.indexOf('data-shortlist="top"')).toBeGreaterThan(en.indexOf('id="scanner-results"'));
     expect(en).toMatch(/<details[^>]*data-collapsed="shortlist"/);
     expect(en).toMatch(/<details[^>]*data-collapsed="setup"/);
     expect(en).not.toMatch(/<details[^>]*data-collapsed="[^"]*"[^>]*open/);

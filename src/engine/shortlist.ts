@@ -26,14 +26,15 @@ export type ShortlistReason =
   | "LIQUIDITY_OK" | "LIQUIDITY_LOW" | "LIQUIDITY_UNKNOWN"
   | "REPORT_SOON" | "REPORT_CLEAR" | "REPORT_UNKNOWN"
   | "DRAWDOWN_DEEP" | "DRAWDOWN_CLEAR" | "DRAWDOWN_UNKNOWN";
-export type TieBreak = "percent" | "coverage" | "rs" | "atr" | "tradedValue" | "ticker";
-export const TIE_BREAKS: readonly TieBreak[] = ["percent", "coverage", "rs", "atr", "tradedValue", "ticker"];
+export type TieBreak = "collectOnly" | "percent" | "coverage" | "rs" | "atr" | "tradedValue" | "ticker";
+export const TIE_BREAKS: readonly TieBreak[] = ["collectOnly", "percent", "coverage", "rs", "atr", "tradedValue", "ticker"];
 
 export interface ShortlistBar { close: number; high: number; low: number; volume: number }
 
 /** One stored listing row of the day. */
 export interface ShortlistInput {
   ticker: string;
+  collectOnly?: boolean;
   /** Displayed state (displayScore), not the stored state. */
   displayState: StateKey;
   /** Displayed percent, null when the state shows none. */
@@ -56,6 +57,7 @@ export interface ShortlistCheck { id: CheckId; gate: GateId; status: CheckStatus
 export interface ShortlistMetrics { rsReturnPercent: number | null; rsPercentile: number | null; tradedValueUsd: number | null; atrPercent: number | null; drawdownPercent: number | null; reportSessions: number | null }
 export interface ShortlistRow extends ShortlistMetrics {
   ticker: string;
+  collectOnly?: boolean;
   sector: SectorGroup;
   theme: Theme;
   percent: number | null;
@@ -172,12 +174,13 @@ function checksFor(input: ShortlistInput, metrics: ShortlistMetrics, config: Sho
   return [evidence, rs, liquidity, report, drawdown];
 }
 
-type Ranked = Pick<ShortlistRow, "ticker" | "percent" | "evidencedPoints" | "rsPercentile" | "atrPercent" | "tradedValueUsd">;
+type Ranked = Pick<ShortlistRow, "ticker" | "collectOnly" | "percent" | "evidencedPoints" | "rsPercentile" | "atrPercent" | "tradedValueUsd">;
 /** Higher first; a missing value sorts after any known one. */
 const desc = (a: number | null, b: number | null) => (a === null ? (b === null ? 0 : 1) : b === null ? -1 : b - a);
 /** Lower first; a missing value sorts after any known one. */
 const asc = (a: number | null, b: number | null) => (a === null ? (b === null ? 0 : 1) : b === null ? -1 : a - b);
 const COMPARE: Record<TieBreak, (a: Ranked, b: Ranked) => number> = {
+  collectOnly: (a, b) => Number(a.collectOnly === true) - Number(b.collectOnly === true),
   percent: (a, b) => desc(a.percent, b.percent),
   coverage: (a, b) => desc(a.evidencedPoints, b.evidencedPoints),
   rs: (a, b) => desc(a.rsPercentile, b.rsPercentile),
@@ -206,7 +209,7 @@ export function buildShortlist(asOf: string, universe: readonly ShortlistInput[]
     const checks = checksFor(input, metrics, config);
     const dropReasons = checks.filter((c) => c.status === "fail").map((c) => c.reason);
     return {
-      ticker: input.ticker, sector: input.sector, theme: input.theme ?? "unknown", percent: input.percent, evidencedPoints: input.evidencedPoints, reportDate: input.reportDate, ...metrics, checks,
+      ticker: input.ticker, collectOnly: input.collectOnly, sector: input.sector, theme: input.theme ?? "unknown", percent: input.percent, evidencedPoints: input.evidencedPoints, reportDate: input.reportDate, ...metrics, checks,
       kept: dropReasons.length === 0, dropReasons,
       notAssessed: checks.filter((c) => c.status === "not-assessed").map((c) => c.id),
       flags: checks.filter((c) => c.status === "flag").map((c) => c.reason),

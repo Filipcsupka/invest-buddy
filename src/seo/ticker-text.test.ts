@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tickerSeoText } from "./ticker-text";
 import { CORE_RULES } from "@/engine/display-score";
+import { tickerDecision } from "@/engine/ticker-decision";
 import { seoMessages } from "@/i18n/seo-messages";
 import { plural } from "@/i18n";
 
@@ -28,6 +29,15 @@ describe("tickerSeoText", () => {
     const t = tickerSeoText("sk", "ZZZZ", "Zed", result("Insufficient/invalid data", []))!;
     expect(t.title).toBe("ZZZZ, Zed: nedostatok údajov na výpočet skóre");
     expect(t.summary).toContain("nemá dosť údajov");
+  });
+  it.each([
+    ["en", "No signal yet (collect-only list)", "Insufficient data"],
+    ["sk", "Zatiaľ bez signálu (iba zber údajov)", "Nedostatok údajov"],
+  ] as const)("uses the collect-only verdict in the title and summary in %s", (locale, label, insufficient) => {
+    const decision = tickerDecision(null, null, false);
+    const text = tickerSeoText(locale, "ZZZZ", "Zed Corp", null, decision, true);
+    expect(text).toEqual({ title: `ZZZZ, Zed Corp · ${label}`, description: `ZZZZ: ${label}.`, summary: `ZZZZ: ${label}.` });
+    expect(tickerSeoText(locale, "ZZZZ", "Zed Corp", null, decision)?.title).toContain(insufficient);
   });
   it("omits the date when the score has none", () => {
     const t = tickerSeoText("en", "ZZZZ", "ZZZZ", result("Wait", hits(3), ""))!;

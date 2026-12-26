@@ -31,9 +31,9 @@ The RS window is 63 sessions (about three months) because the listing read keeps
 
 ## Order
 
-Kept names are ranked by, in order: displayed percent (higher first), points with data (higher), RS percentile (higher), ATR percent over 14 sessions (lower), traded value (higher), ticker. A missing value sorts after any known one. The full view groups the ranked names by sector group, and each row shows the first key that placed it below the row above in the same group. The first row of a group says so.
+Kept names on the collect-only list (`extended`) rank after names with a signal. Within each group, the rank uses displayed percent (higher first), points with data (higher), RS percentile (higher), ATR percent over 14 sessions (lower), traded value (higher), then ticker. A missing value sorts after any known one. The full view groups the ranked names by sector group, and each row shows the first key that placed it below the row above in the same group. The first row of a group says so.
 
-When a model portfolio snapshot is stored, the model portfolio lens below runs after this order. Names in a theme the model already holds above its cap move below all other names, and each part keeps the order above. A row moved this way says so instead of naming a tie-breaker.
+When a model portfolio snapshot is stored, the model portfolio lens preserves collect-only status as the first ranking key. Within each group, names in themes above their cap rank after the other names. Each part keeps the shortlist order above. Where adjacent rows differ by theme cap, the lower row gives the cap as its ranking reason.
 
 ## Sector groups
 
@@ -49,7 +49,7 @@ The kept list is grouped by sector group with a count and share, for example "9 
 
 ## Top picks (S1)
 
-A day can have dozens of Setup met names, so the scanner opens with the first `SHORTLIST_TOP_N` names (default 6, accepted 1 to 15) in lens order. The block is titled "Highest ranked by the rules". Each name shows its theme, sector group, displayed percent, F3 flags and why it sits where it does: first by the rules, the tie-breaker against the name above with its value, or "placed after the names above" when the lens moved it. Below the names are two collapsed parts: the full shortlist (on the scanner, the grouped view described above) and every Setup met name of the day.
+A day can have dozens of Setup met names, so the scanner opens with the first `SHORTLIST_TOP_N` names (default 6, accepted 1 to 15) in lens order. The block is titled "Highest ranked by the rules". Each row shows the Company and Technical scores out of 10 with evidence coverage for each, plus the theme, sector group and any flags or portfolio cap notes. Below the names are two collapsed parts: the full shortlist (on the scanner, the grouped view described above) and every Setup met name of the day.
 
 The wording follows ADR-001: no action words, no amounts, no position sizes. The page tests check the rendered block in both languages for buy, sell, hold, recommend and their Slovak forms, and for EUR.
 
@@ -78,7 +78,7 @@ Mapping choices to note:
 
 The model portfolio is the owner's IBKR holdings from the stored Flex snapshot (`portfolio_snapshots`, written by the portfolio job). The snapshot stores position weights only; the lens sums them per theme and per sector group, normalized to the held weights (cash is not in the snapshot). Caps are drafts in `SHORTLIST_CONFIG`: a theme above 25% (`themeCapPercent`) and a sector group above 30% (`sectorGroupCapPercent`, the same value as the owner `SECTOR_CAP`). Other and Unknown are mixed buckets and never count as above a cap.
 
-For each shortlist name the lens says one of: the theme is not in the model portfolio, it is at or under the cap, it is above the cap, the name is in Other (a mixed group with no cap, shown with its weight), or the theme is unknown. A sector group above its cap is shown as an extra line and does not move the name; with Technology at 81% it would otherwise push down every technology name, including robotics. Only a theme above its cap moves a name. The summary line reads, for example, "Model portfolio: 38% Cloud and software and 27% AI and semiconductors. The names here widen it with Healthcare and biotech and Consumer."
+For each shortlist name the lens shows whether its theme is absent from the model portfolio, within the cap, above the cap, in Other (an uncapped group shown with its weight), or unknown. Sector groups above their cap get a separate note. Theme caps affect the rank within each collect-only status group. The summary line reads, for example, "Model portfolio: 38% Cloud and software and 27% AI and semiconductors. The names here widen it with Healthcare and biotech and Consumer."
 
 Customers see this as information about the public model portfolio: the newest published snapshot (the one the portfolio page shows), weights rounded to whole percent, no position sizes. The owner sees the newest stored snapshot with weights to one decimal. With no snapshot the block says so and the shortlist order stays. A stored sample snapshot is skipped, as on the portfolio page. If the snapshot or its classification cannot be read, the lens is off for that request, the order stays, and the failure is logged (`model_lens_read_failed`).
 

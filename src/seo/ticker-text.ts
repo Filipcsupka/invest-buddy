@@ -4,7 +4,7 @@ import { fill, formatDate, getMessages, plural, type Locale } from "@/i18n";
 import { stateKey } from "@/i18n/score-text";
 import { seoMessages } from "@/i18n/seo-messages";
 import type { TickerDecision } from "@/engine/ticker-decision";
-import { decisionSentence, pathLabel, verdictLabel } from "@/i18n/ticker-decision";
+import { decisionSentence, decisionSummary, pathLabel, verdictText } from "@/i18n/ticker-decision";
 import { flags } from "@/config/flags";
 
 export interface TickerSeoText {
@@ -18,13 +18,13 @@ export interface TickerSeoText {
  * Neutral per-ticker text from the numbers: core rules met, rule state, as-of date and data coverage.
  * Pure. Returns null when the ticker has no stored score, so the caller keeps its existing text.
  */
-export function tickerSeoText(locale: Locale, ticker: string, name: string, result: Pick<ScoreResult, "state" | "asOf" | "ruleHits"> | null, decision?: TickerDecision | string): TickerSeoText | null {
+export function tickerSeoText(locale: Locale, ticker: string, name: string, result: Pick<ScoreResult, "state" | "asOf" | "ruleHits"> | null, decision?: TickerDecision | string, noSignal = false): TickerSeoText | null {
   if (decision && typeof decision !== "string") {
     const label = name === ticker ? ticker : `${ticker}, ${name}`;
-    const verdict = verdictLabel(locale, decision.verdict, flags().ADVICE_OUTPUT);
+    const verdict = verdictText(locale, decision, noSignal, flags().ADVICE_OUTPUT);
     const title = `${label} · ${verdict}${decision.path ? ` · ${pathLabel(locale, decision.path)}` : ""}`;
-    const summary = decisionSentence(locale, decision.ticker ? decision : { ...decision, ticker });
-    return { title, description: summary, summary };
+    const named = decision.ticker ? decision : { ...decision, ticker };
+    return { title, description: decisionSentence(locale, named, noSignal), summary: decisionSummary(locale, named, noSignal) };
   }
   if (!result) return null;
   const t = seoMessages[locale];

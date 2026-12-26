@@ -6,14 +6,20 @@ import type { PresetId } from "./presets";
 export const CHANGE_PRESETS: readonly PresetId[] = ["newly-meeting", "rules-lost"];
 export const isChangePreset = (id: string): boolean => (CHANGE_PRESETS as readonly string[]).includes(id);
 
+const isOwnerSort = (sort: string | undefined) => sort === "f" || sort === "t" || sort === "m";
+export const canUseGuideFilters = (viewer: Viewer) => viewer.owner === true && !viewer.preview;
+
 /**
  * Free viewers keep search, state, sector, the floor toggle, the default sort and the rule presets.
- * Score range, F/T/M minimums, source, held, sort and the change presets are paid, so a free URL that carries them is reduced to the free filters.
+ * The Guide score range, F/T/M minimums and F/T/M sorts require owner access. Source, held, other sorts and change presets require paid access.
  */
 export function limitFiltersFor(viewer: Viewer, filters: ScannerFilters): ScannerFilters {
-  if (viewer.tier !== "free") return filters;
+  const allowed = canUseGuideFilters(viewer) ? filters : {
+    ...filters, min: null, max: null, f: null, t: null, m: null, sort: isOwnerSort(filters.sort) ? "score" as const : filters.sort,
+  };
+  if (viewer.tier !== "free") return allowed;
   return {
-    ...filters, min: null, max: null, f: null, t: null, m: null, held: false, source: "", sort: "score",
+    ...allowed, held: false, source: "", sort: "score", ascending: false,
     preset: filters.preset && isChangePreset(filters.preset) ? "" : filters.preset,
   };
 }

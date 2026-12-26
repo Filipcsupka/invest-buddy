@@ -5,6 +5,8 @@ const words = {
   en: {
     verdict: { buy: "Buy", watch: "Watch", hold: "Hold", "thesis-broken": "Thesis broken", insufficient: "Insufficient data" },
     conditions: "Conditions met",
+    noSignal: "No signal yet (collect-only list)",
+    showAllChecks: "Show all checks",
     path: { trend: "Trend setup", drawdown: "Drawdown entry" },
     check: { met: "Met", "not-met": "Not met", "no-data": "No data" },
     reason: { "invalid-score": "invalid score data", "missing-signal": "no current signal", "date-mismatch": "score and signal dates differ", rejection: "a rejection rule applies", "missing-confirmation": "confirmed fields are missing", "missing-benchmark": "the sector or SPY comparison is missing", "trend-break": "the long-term trend is broken", "fundamental-damage": "confirmed fundamental damage", "entry-check": "an entry check does not pass" },
@@ -15,6 +17,8 @@ const words = {
   sk: {
     verdict: { buy: "Kúpiť", watch: "Sledovať", hold: "Držať", "thesis-broken": "Téza neplatí", insufficient: "Nedostatok údajov" },
     conditions: "Podmienky splnené",
+    noSignal: "Zatiaľ bez signálu (iba zber údajov)",
+    showAllChecks: "Zobraziť všetky kontroly",
     path: { trend: "Vstup v trende", drawdown: "Vstup po poklese" },
     check: { met: "Splnené", "not-met": "Nesplnené", "no-data": "Bez údajov" },
     reason: { "invalid-score": "neplatné údaje pre skóre", "missing-signal": "chýba aktuálny signál", "date-mismatch": "dátumy skóre a signálu sa nezhodujú", rejection: "platí vylučujúce pravidlo", "missing-confirmation": "chýbajú potvrdené údaje", "missing-benchmark": "chýba porovnanie so sektorom alebo SPY", "trend-break": "dlhodobý trend je prerušený", "fundamental-damage": "potvrdené zhoršenie fundamentov", "entry-check": "niektorá vstupná kontrola nie je splnená" },
@@ -26,13 +30,20 @@ const words = {
 
 export const decisionWords = (locale: Locale) => words[locale];
 export const verdictLabel = (locale: Locale, verdict: Verdict, adviceOutput: boolean) => verdict === "buy" && !adviceOutput ? words[locale].conditions : words[locale].verdict[verdict];
+export const verdictText = (locale: Locale, decision: Pick<TickerDecision, "verdict">, noSignal: boolean, adviceOutput: boolean) => noSignal ? words[locale].noSignal : verdictLabel(locale, decision.verdict, adviceOutput);
 export const pathLabel = (locale: Locale, path: EntryPath) => words[locale].path[path];
 export const checkLabel = (locale: Locale, state: CheckState) => words[locale].check[state];
 export const reasonLabel = (locale: Locale, reason: DecisionReason) => words[locale].reason[reason];
 
-export function decisionSentence(locale: Locale, decision: TickerDecision): string {
+export function decisionSummary(locale: Locale, decision: TickerDecision, noSignal = false): string {
+  if (noSignal || decision.path !== "drawdown") return decisionSentence(locale, decision, noSignal);
+  return locale === "sk" ? `${decision.ticker} spĺňa podmienky vstupu po poklese.` : `${decision.ticker} meets the drawdown entry.`;
+}
+
+export function decisionSentence(locale: Locale, decision: TickerDecision, noSignal = false): string {
   const ticker = decision.ticker;
   const w = words[locale];
+  if (noSignal) return `${ticker}: ${verdictText(locale, decision, noSignal, false)}.`;
   if (decision.verdict === "insufficient") return locale === "sk" ? `${ticker} nemá dosť platných údajov na aktuálne vyhodnotenie: ${w.reason[decision.reason]}.` : `${ticker} lacks valid evidence for a current verdict: ${w.reason[decision.reason]}.`;
   if (decision.verdict === "thesis-broken") return locale === "sk" ? `${ticker} je v referenčnom portfóliu. Investičná téza neplatí, dôvod: ${w.damage[decision.damage as keyof typeof w.damage] ?? w.reason[decision.reason]}. Bodové skóre na tom nič nemení.` : `${ticker} is in the benchmark portfolio; ${w.damage[decision.damage as keyof typeof w.damage] ?? w.reason[decision.reason]} breaks the thesis. Its point score does not override this result.`;
   if (decision.verdict === "hold") return decision.reason === "trend-break" ? locale === "sk" ? `${ticker} je v referenčnom portfóliu. Trend je prerušený, zhoršenie fundamentov nie je potvrdené a podmienky nového vstupu nie sú splnené.` : `${ticker} is in the benchmark portfolio; its trend is broken, confirmed fundamental damage is absent, and no new entry path passes.` : locale === "sk" ? `${ticker} je v referenčnom portfóliu. Podmienky nového vstupu nie sú splnené a zhoršenie fundamentov nie je potvrdené.` : `${ticker} is in the benchmark portfolio; no new entry path passes and confirmed fundamental damage is absent.`;

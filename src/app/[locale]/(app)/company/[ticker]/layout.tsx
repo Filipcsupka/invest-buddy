@@ -4,6 +4,7 @@ import { fill, getMessages, isLocale } from "@/i18n";
 import { companyJsonLd } from "@/i18n/metadata";
 import { tickerSeoText } from "@/seo/ticker-text";
 import { tickerDecision } from "@/engine/ticker-decision";
+import { isCollectOnlyWithoutSignal } from "@/components/view-model";
 import { heldSignal } from "./held-signal";
 import { requireCompanyDataAccess } from "../../owner/data/access";
 
@@ -22,7 +23,8 @@ export default async function CompanyLayout({ children, params }: { children: Re
         const asOf = result?.asOf ?? score.lastUpdated;
         const m = getMessages(locale);
         const { held, signal } = await heldSignal(instrument.ticker, result?.asOf ?? null);
-        const seo = tickerSeoText(locale, symbol, instrument.name, result ?? null, tickerDecision(result ?? null, signal, held));
+        const decision = tickerDecision(result ?? null, signal, held);
+        const seo = tickerSeoText(locale, symbol, instrument.name, result ?? null, decision, isCollectOnlyWithoutSignal(instrument.list, decision));
         data = companyJsonLd(locale, symbol, instrument.name, asOf, seo?.description ?? fill(score.sample ? m.meta.companyDescription : m.meta.companyDescriptionLive, { ticker: symbol }));
       }
     } catch {

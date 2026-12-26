@@ -67,7 +67,7 @@ export function shortlistInputs(rows: readonly StoreRow[], asOf: string, facts: 
     const display = displayScore(stateKey(result.state), result.ruleHits ?? []);
     const report = earnings.get(instrument.ticker);
     return {
-      ticker: instrument.ticker, displayState: display.state, percent: display.percent, evidencedPoints: evidencedPoints(result),
+      ticker: instrument.ticker, collectOnly: instrument.list === "extended", displayState: display.state, percent: display.percent, evidencedPoints: evidencedPoints(result),
       bars: result.inputs?.bars ?? [], currency: quoteCurrency(instrument.ticker, facts.get(instrument.ticker)),
       reportDate: report?.reportDate ?? null, reportStale: report?.stale ?? false,
       sector: sectors.get(instrument.ticker)?.group ?? "Unknown",

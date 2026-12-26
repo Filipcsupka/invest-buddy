@@ -58,6 +58,11 @@ describe("company layout JSON-LD", () => {
     expect(blocks(html)[0].description).toContain("ZZZZ lacks valid evidence for a current verdict: no current signal.");
     expect(html).not.toMatch(/ratingValue|aggregateRating|reviewRating|offers/);
   });
+  it("describes a collect-only name without a signal by its list", async () => {
+    universe.mockResolvedValue([{ ticker: "ZZZZ", name: "Zed Corp", sector: "x", tier: null, source: "guide", list: "extended" }]);
+    scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: "2026-10-09", stale: false });
+    expect(blocks(await render("ZZZZ"))[0].description).toContain("No signal yet (collect-only list).");
+  });
   it("emits nothing for an unknown ticker or a failed read", async () => {
     universe.mockResolvedValue([]);
     scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: null, stale: false });

@@ -1,4 +1,3 @@
-import { DualScores } from "./dual-scores";
 import Link from "next/link";
 import type { ShortlistData } from "@/data/shortlist";
 import { InstrumentIdentityLine } from "./instrument-identity";
@@ -6,9 +5,11 @@ import { decidingTieBreak, type ShortlistRow, type TieBreak } from "@/engine/sho
 import { orderedRows, type LensedRow } from "@/engine/model-lens";
 import { SHORTLIST_CONFIG } from "@/engine/shortlist-config";
 import { fill, formatNumber, formatScorePercent, getMessages, intlTag, type Locale } from "@/i18n";
+import { decisionWords } from "@/i18n/ticker-decision";
 import { getTierMessages } from "@/i18n/tier-messages";
 import { getShortlistTopMessages, themeLabel } from "@/i18n/shortlist-top-messages";
 import { isSectorGroup } from "@/universe/sector-groups";
+import { ScorePair } from "./kit/score-pair";
 import { TierLock } from "./tier-lock";
 import styles from "./shortlist-view.module.css";
 
@@ -43,6 +44,12 @@ export function groupOrder(rows: readonly (ShortlistRow | LensedRow)[]): { row: 
     const lens = lensStatus(row) === "over" && lensStatus(rows[index - 1]) !== "over";
     return { row, key: lens ? null : decidingTieBreak(rows[index - 1], row), first: null, lens };
   });
+}
+
+const tieBreakLabel = (locale: Locale, key: TieBreak): string => key === "collectOnly" ? getMessages(locale).common.extended : getMessages(locale).shortlist.tieBreaks[key];
+
+export function CollectOnlyLabel({ locale, row }: { locale: Locale; row: ShortlistRow }) {
+  return row.collectOnly ? <span className={styles.noSignal}>{decisionWords(locale).noSignal}</span> : null;
 }
 
 /** Flags and not-assessed markers of one row, as plain text. */
@@ -88,10 +95,10 @@ function RowTable({ locale, rows, names, identities, scores, label }: { locale: 
       const value = tieBreakValue(locale, row, key);
       return <tr key={row.ticker} data-ticker={row.ticker}>
         <td className="num">{row.rank}</td>
-        <th scope="row"><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link> <span className="company-name">{names[row.ticker] ?? ""}</span> <span className="muted small">{themeLabel(locale, row.theme)}</span><InstrumentIdentityLine identity={identities?.[row.ticker]} locale={locale} compact /></th>
-        <td className="num">{scores?.[row.ticker] ? <DualScores locale={locale} scores={scores[row.ticker]} compact /> : null}</td>
+        <th scope="row"><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link> <span className="company-name">{names[row.ticker] ?? ""}</span> <span className="muted small">{themeLabel(locale, row.theme)}</span><CollectOnlyLabel locale={locale} row={row} /><InstrumentIdentityLine identity={identities?.[row.ticker]} locale={locale} compact /></th>
+        <td className={styles.scoreCell}>{scores?.[row.ticker] ? <ScorePair locale={locale} scores={scores[row.ticker]} coverage="text" /> : null}</td>
         <td><span className={styles.markers}>{markers.length ? markers.map((text) => <span key={text} className="tag">{text}</span>) : "–"}</span></td>
-        <td>{lens ? fill(t.placedByLens, { cap: SHORTLIST_CONFIG.themeCapPercent }) : first === "overall" ? m.firstRow : first === "group" ? m.firstInGroup : key ? m.tieBreaks[key] : m.tieBreaks.ticker}{value ? <span className="muted small"> · {value}</span> : null}</td>
+        <td>{lens ? fill(t.placedByLens, { cap: SHORTLIST_CONFIG.themeCapPercent }) : first === "overall" ? m.firstRow : first === "group" ? m.firstInGroup : tieBreakLabel(locale, key ?? "ticker")}{value ? <span className="muted small"> · {value}</span> : null}</td>
       </tr>;
     })}</tbody>
   </table></div>;
@@ -117,9 +124,10 @@ export function ShortlistView({ locale, data, compact = false, limit = 5, nested
       {kept.length ? <ol className={styles.compact}>{kept.slice(0, limit).map((row) => <li key={row.ticker}>
         <span className={styles.rank}>{row.rank}.</span>
         <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link>
+        <CollectOnlyLabel locale={locale} row={row} />
         <InstrumentIdentityLine identity={data.identities?.[row.ticker]} locale={locale} compact />
         <span className="muted">{sectorGroupLabel(locale, row.sector)}</span>
-        {data.scores?.[row.ticker] ? <DualScores locale={locale} scores={data.scores[row.ticker]} compact /> : null}
+        {data.scores?.[row.ticker] ? <ScorePair locale={locale} scores={data.scores[row.ticker]} /> : null}
         {rowMarkers(locale, row).map((text) => <span key={text} className="tag">{text}</span>)}
       </li>)}</ol> : <p className={styles.note}>{fill(m.empty, { state })}</p>}
       <Lens locale={locale} data={data} />
@@ -143,6 +151,7 @@ export function ShortlistView({ locale, data, compact = false, limit = 5, nested
       <p className={styles.note}>{fill(m.droppedNote, { state })}</p>
       <ul>{shortlist.dropped.map((row) => <li key={row.ticker} data-ticker={row.ticker}>
         <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link> {row.dropReasons.map((reason) => m.reasons[reason]).join(" ")}
+        <CollectOnlyLabel locale={locale} row={row} />
         <InstrumentIdentityLine identity={data.identities?.[row.ticker]} locale={locale} compact />
         {rowMarkers(locale, row).map((text) => <span key={text} className="tag">{text}</span>)}
       </li>)}</ul>

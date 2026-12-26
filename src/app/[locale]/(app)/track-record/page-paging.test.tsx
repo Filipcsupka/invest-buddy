@@ -25,7 +25,7 @@ const signalRows = (html: string) => { const table = html.slice(html.indexOf('id
 describe("live signal list", () => {
   const win = { date: "2026-02-02", stock: 0.06, spy: 0.02, excess: 0.04 };
   const loss = { date: "2026-02-02", stock: -0.05, spy: 0.01, excess: -0.06 };
-  const signals = Array.from({ length: 120 }, (_, index) => ({ id: 120 - index, ticker: `S${String(120 - index).padStart(3, "0")}`, asOf: "2026-01-05", tier: "SETUP", state: "Setup met (>=18)", score: 19,
+  const signals = Array.from({ length: 120 }, (_, index) => ({ id: 120 - index, ticker: `S${String(120 - index).padStart(3, "0")}`, asOf: "2026-01-05", source: "score", tier: "SETUP", state: "Setup met (>=18)", score: 19,
     windows: { 1: null, 5: null, 20: index === 119 ? loss : index % 2 ? win : null, 60: null } }));
   const record = { snapshotCount: 40, firstDate: "2026-01-02", lastDate: "2026-03-02", buySignalCount: 120, worst: [{ id: 1, ticker: "S001", asOf: "2026-01-05", window: 20, stock: -0.05, excess: -0.06 }], hit20: { hits: 59, n: 60, rate: 59 / 60 }, signals };
 

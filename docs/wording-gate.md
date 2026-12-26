@@ -1,10 +1,10 @@
 # Public wording gate
 
-`ADVICE_OUTPUT` defaults to `off`. Turning it on requires the lawyer's review of action labels, position tiers, plans and the sizing guide. Rule states remain visible while it is off. They describe published screening rules and do not name a trade.
+Under the owner's decision in vault ADR-006, public Buy cards and the ideas page are on in production (`ADVICE_OUTPUT=on`, `IDEAS_PAGE=on`). `ADVICE_OUTPUT` defaults to `off` when unset. The lawyer's review of action labels, position tiers, plans and the sizing guide remains open before paid launch. Rule states describe the published screening rules and remain visible with the flag off.
 
 ## Current verdict wording
 
-The current decision is Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names Trend setup or Drawdown entry when `ADVICE_OUTPUT` is on. With the flag off, Conditions met / Podmienky splnené replaces the Buy action word while the path and checks remain visible. Thesis broken applies only to benchmark holdings. Every action surface carries the informational screening disclaimer. Stored ideas are labelled as dated events beneath the current verdict. Ranked scanner and dashboard views remain a legal wording review item before the flag is enabled.
+The current decision is Buy, Watch, Hold, Thesis broken or Insufficient data. Buy names Trend setup or Drawdown entry when `ADVICE_OUTPUT` is on. With the flag off, Conditions met / Podmienky splnené replaces the Buy action word while the path and checks remain visible. Thesis broken applies only to benchmark holdings. Every action surface carries the informational screening disclaimer. Stored ideas are labelled as dated events beneath the current verdict. The lawyer's wording review includes ranked scanner and dashboard views.
 
 ## Action wording held by `ADVICE_OUTPUT`
 
@@ -15,7 +15,7 @@ The current decision is Buy, Watch, Hold, Thesis broken or Insufficient data. Bu
 | Card plan, `ideas.trigger` and stored plan text | “Add or upgrade trigger”, plus stored trigger, invalidation and opportunity cost | Translated plan text, with English fallback | The plan, verdict, ratings and model text are absent. |
 | Ideas list | The same card strings | The same card strings | `/ideas` returns 404, including when `IDEAS_PAGE` is on or fixture data is selected. |
 | Sizing metadata and page, `meta.sizingDescription` and `sizing.*` | “add rules”, “Add rows”, “Add one third of full”, “Add one half of full”, “Before an add”, “At most one add per month”, “a Buy signal is shown for a stock already held”, “Never add past the cap”, “REDUCE signal” | “pravidlami navyšovania”, “Riadky s navýšením”, “Navýšenie o tretinu plnej pozície”, “Navýšenie o polovicu plnej pozície”, “Pred navýšením pozície”, “Najviac jedno navýšenie za mesiac”, “pri akcii, ktorú už držíte, zobrazuje signál „Kúpiť“”, “Nikdy nenavyšujte pozíciu nad limit”, “Signál „Znížiť“” | `/sizing` returns 404. Navigation and sitemap omit it. |
-| Track record tiers, `trackRecord.signalTiers` | “Buy · 1/3”, “Buy · 1/2” | “Kúpiť · 1/3”, “Kúpiť · 1/2” | Score rows show the rule state. Judge rows say “Recorded rule event” or “Zaznamenaná udalosť podľa pravidiel”. |
+| Track record assessment | “Buy”, “Thesis broken” | “Kúpiť”, “Téza neplatí” | Score rows stored as “Setup met (>=18)” show “Conditions met” / “Podmienky splnené”. Score rows stored as “Criteria broken” show “Thesis broken” / “Téza neplatí”, whether or not the name was held. Judge rows use “Recorded rule event” or “Zaznamenaná udalosť podľa pravidiel”, which also serve as the fallback for unmapped states. |
 
 Public cards never show the stored EUR amount, even when `ADVICE_OUTPUT` is on. The amount belongs to the owner's private workflow under ADR-001.
 
@@ -30,7 +30,7 @@ Public cards never show the stored EUR amount, even when `ADVICE_OUTPUT` is on. 
 - The daily digest and Telegram post use localized rule states only. Future email templates must follow the same rule while `ADVICE_OUTPUT` is off.
 - A qualifying drawdown-entry Buy shows “Buy on drawdown” / “Nákup po poklese” as its state. Its percentage remains the rule score; “Conditions met” / “Podmienky splnené” names the score-threshold Setup state.
 
-Before enabling the flag, check the English and Slovak company card, ideas list, sizing page, track record and alert templates with the lawyer. Rule state labels are still visible with the flag off; a legal objection to those labels requires a separate product decision.
+Before paid launch, review the English and Slovak company card, ideas list, sizing page, track record and alert templates with the lawyer. A legal objection to rule state labels requires a separate product decision.
 
 ## Exact EN/SK string inventory
 
@@ -43,9 +43,6 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | `en.home.leavesOutBody` | Visible | Every visitor sees the same result. There are no position sizes, price targets or personal trade instructions. A score says which published conditions a stock meets today, and it knows nothing about your money or your goals. |
 | `en.trackRecord.hitRate` | Visible | 20-trading-day SPY beat rate: {rate} across {n} measured buy signals. |
 | `en.trackRecord.smallSample` | Visible | {n} buy signals, too few to conclude. |
-| `en.trackRecord.signalTiers.STARTER` | Hidden | Starter |
-| `en.trackRecord.signalTiers.ADD_THIRD` | Hidden | Buy · 1/3 |
-| `en.trackRecord.signalTiers.ADD_HALF` | Hidden | Buy · 1/2 |
 | `en.portfolio.liveChartNote` | Visible | Both lines start at zero on the first date. The portfolio line chains daily returns net of deposits (time-weighted return). SPY uses the last close on or before each date. |
 | `en.portfolio.twrSince` | Visible | Time-weighted return since start |
 | `en.portfolio.kpiCurrent` | Visible | Return since start |
@@ -94,8 +91,6 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | `sk.company.inputs.insiderOrInstitutionalAccumulation` | Visible | Nákupy insiderov alebo inštitúcií |
 | `sk.trackRecord.hitRate` | Visible | Podiel nákupných signálov, ktoré za 20 obchodných dní prekonali SPY: {rate} z {n} vyhodnotených. |
 | `sk.trackRecord.smallSample` | Visible | Počet nákupných signálov: {n}. Na spoľahlivý záver je to príliš málo. |
-| `sk.trackRecord.signalTiers.ADD_THIRD` | Hidden | Kúpiť · 1/3 |
-| `sk.trackRecord.signalTiers.ADD_HALF` | Hidden | Kúpiť · 1/2 |
 | `sk.portfolio.heldNoSignal` | Visible | V portfóliu, bez signálu na ďalší nákup |
 | `sk.methodology.scoreBody` | Visible | Deväť základných pravidiel používa údaje, ktoré sa obnovujú aspoň raz za štvrťrok. Percento je podiel získaných bodov na hodnotených bodoch týchto pravidiel. Základné pravidlo bez údajov sa vynechá a stránka uvádza, pre koľko základných pravidiel máme údaje. Jednorazové zistenia o katalyzátoroch sa zobrazujú samostatne ako bonus a nikdy nemenia percento ani zobrazený stupeň. |
 | `sk.methodology.rejectionBody` | Visible | Klesajúce tržby, EPS pod odhadom spolu so zníženým výhľadom a firma bez tržieb alebo s podozrením na umelé nafúknutie ceny akcie majú prednosť pred súčtom bodov. Záverečná cena pod MA200 alebo MA50 pod MA200 akciu vylúči len vtedy, keď sa zároveň zhoršia fundamenty, vrátane zmeny investičného príbehu firmy. |

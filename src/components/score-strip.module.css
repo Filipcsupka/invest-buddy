@@ -11,8 +11,12 @@
 .percent { grid-area: percent; margin-block-start: var(--s1); font-family: var(--display); font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums lining-nums; }
 .mark { grid-area: mark; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-start: var(--s1); color: var(--ink-3); font-size: var(--t-xs); }
 .note { margin: 0; color: var(--ink-3); font-size: var(--t-sm); }
+.tile.card { display: block; padding: var(--s3); }
+.phoneOnly { display: none; }
 @media (max-width: 639px) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tile { padding: var(--s3); }
   .percent { font-size: 1.25rem; }
+  .cards > li:nth-child(n + 9), .wideOnly { display: none; }
+  .phoneOnly { display: inline; }
 }

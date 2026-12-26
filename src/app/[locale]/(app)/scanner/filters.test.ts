@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import type { StoreRow } from "@/data/store";
 import { ruleGroups } from "@/i18n/rules";
 import { displayedState } from "@/components/view-model";
-import { filterScores, hasFilters, parseFilters } from "./filters";
+import { filtersHref, filterScores, hasFilters, parseFilters } from "./filters";
+import { limitFiltersFor } from "./access";
 
 /** Rule hits with data on every rule; the listed ids are met. */
 const hits = (...met: string[]) => ruleGroups.flatMap((group) => group.rules).map((rule) => ({ id: rule.id, points: rule.points, matched: met.includes(rule.id) }));
@@ -34,6 +35,23 @@ it("round trips URL query values and ignores invalid ranges", () => {
   expect(parseFilters({ min: "-1", f: "11", m: "6", state: "bad", source: "other" })).toMatchObject({ min: null, f: null, m: null, state: "", source: "" });
   expect(hasFilters(parseFilters({}))).toBe(false);
   expect(hasFilters(original)).toBe(true);
+});
+
+it.each(["f", "t", "m"])("strips owner-only URL filters and sort=%s for Plus and visitors", (sort) => {
+  const filters = parseFilters({ min: "4", max: "20", f: "5", t: "4", m: "3", q: "NVDA", sort, floor: "off" });
+  for (const viewer of [{ tier: "free", preview: false }, { tier: "paid", preview: false }, { tier: "free", preview: true, owner: true }] as const) {
+    const limited = limitFiltersFor(viewer, filters);
+    expect(filtersHref("en", limited, limited.floor)).toBe("/en/stocks?q=NVDA&floor=off");
+  }
+  expect(limitFiltersFor({ tier: "admin", preview: false, owner: true }, filters)).toEqual(filters);
+});
+
+it("keeps sortable table URL options for paid viewers", () => {
+  const filters = parseFilters({ sort: "coverage", dir: "asc" });
+  const paid = limitFiltersFor({ tier: "paid", preview: false }, filters);
+  const free = limitFiltersFor({ tier: "free", preview: false }, filters);
+  expect(filtersHref("en", paid, true)).toBe("/en/stocks?sort=coverage&dir=asc");
+  expect(filtersHref("en", free, true)).toBe("/en/stocks");
 });
 
 it("filters on the displayed state, so a stored Setup shown as Watch sits in the Watch group", () => {

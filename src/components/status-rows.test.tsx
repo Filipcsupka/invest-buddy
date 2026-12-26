@@ -22,8 +22,9 @@ describe("screen rows", () => {
   it.each(["en", "sk"] as const)("shows both scores and separate coverage in %s", async (locale) => {
     const without = table(locale, await row(locale, false));
     const withBonus = table(locale, await row(locale, true));
-    expect(without).toContain(locale === "en" ? "100%" : "100 %");
-    expect(withBonus).toContain(locale === "en" ? "100%" : "100 %");
+    expect(without).toContain(locale === "en" ? "Company</span>" : "Firma</span>");
+    expect(without).toContain(locale === "en" ? "Technical</span>" : "Technika</span>");
+    expect(without).toContain(locale === "en" ? 'aria-label="Data coverage: 10/10"' : 'aria-label="Dostupnosť údajov o firme: 10/10"');
     expect(without).toContain(locale === "en" ? "Company data" : "Údaje o firme");
     expect(without).toContain(locale === "en" ? "Technical score" : "Technické skóre");
     expect(without).toContain("8/10");
@@ -32,12 +33,15 @@ describe("screen rows", () => {
     expect(without).not.toContain('class="col-data"');
   });
 
-  it("uses the derived band and names missing core data", async () => {
+  it("uses the derived band and shows missing core data as coverage without a sentence", async () => {
     const item = await row("en", false, ["revenue-acceleration", "earnings"]);
     expect(item.state).toBe("watch");
     expect(item.pointsKnown).toBe(7);
     expect(item.percent).toBe(10);
-    expect(table("en", item)).toContain("Evidence is incomplete");
+    const html = table("en", item);
+    expect(html).toContain('aria-label="Data coverage: 3/10"');
+    expect(html).toContain('class="kit-chip" data-state="watch"');
+    expect(html).not.toContain("Evidence is incomplete");
   });
 });
 
