@@ -44,7 +44,7 @@ For the paywall segments below, Passive counts as `free`: they are stock depth.
 | Segment id | Page | What it shows | Tier | Legal gate |
 | --- | --- | --- | --- | --- |
 | `scanner-rows-full` | Scanner | Result rows, every ticker | free | None |
-| `scanner-filters-advanced` | Scanner | Score range, minimum F, T and M, source and held filters, sort by F, T or M | paid, lock | None |
+| `scanner-filters-advanced` | Stocks | Source and held filters, sorting by company data, technical score, evidence coverage, verdict, ticker or sector | paid, lock | None |
 | `scanner-streak` | Scanner | Rules-met streak in days, gained and lost counts, change presets | paid, lock | None |
 | `insiders-history` | Insiders | Events older than the free window (180 days) | paid, depth-limited | `INSIDERS_PAGE` |
 | `score-history` | Company | Total score by scan day, parts and state | paid, depth-limited (90 days free) | None |
@@ -70,6 +70,7 @@ Landing, methodology, legal pages and the dashboard's path cards need no marker.
 ## Pages and routes
 
 - `/scanner` redirects to `/stocks`. The stock route needs Active or owner access. Filtered URLs and `?view=` previews are not in the sitemap.
+- On Stocks, the owner can filter by Guide score out of 25, filter or sort by F, T and M, and see the Core rules column.
 - `/pricing` shows the three plans side by side (Free market overview, Passive, Plus as the Active plan) with prices and the VAT note, a table of what each plan opens, and the stock features by plan built from `src/config/tiers.ts` (Free and Passive: not included; Plus: included or its limit). Paid plans show "Opens soon" and a waitlist form; nothing can be bought.
 - Locked text is not in the HTML for a free viewer, so crawlers see the free version.
 

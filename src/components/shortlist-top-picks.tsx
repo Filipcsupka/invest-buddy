@@ -1,12 +1,12 @@
-import { DualScores } from "./dual-scores";
 import Link from "next/link";
 import type { ShortlistData } from "@/data/shortlist";
 import { orderedRows, widenedThemes, type LensedRow, type ModelLens } from "@/engine/model-lens";
 import type { ShortlistRow } from "@/engine/shortlist";
 import { SHORTLIST_CONFIG } from "@/engine/shortlist-config";
-import { fill, formatDate, formatScorePercent, getMessages, intlTag, type Locale } from "@/i18n";
+import { fill, formatDate, getMessages, intlTag, type Locale } from "@/i18n";
 import { getShortlistTopMessages, themeLabel } from "@/i18n/shortlist-top-messages";
-import { rowMarkers, sectorGroupLabel, ShortlistView } from "./shortlist-view";
+import { ScorePair } from "./kit/score-pair";
+import { CollectOnlyLabel, rowMarkers, sectorGroupLabel, ShortlistView } from "./shortlist-view";
 import styles from "./shortlist-view.module.css";
 import { InstrumentIdentityLine } from "./instrument-identity";
 
@@ -18,12 +18,9 @@ export function weightText(locale: Locale, value: number, exact: boolean): strin
 
 const isLensed = (row: ShortlistRow | LensedRow): row is LensedRow => "lens" in row;
 
-function exceptionTags(locale: Locale, row: ShortlistRow | LensedRow, data: ShortlistData): string[] {
+function exceptionTags(locale: Locale, row: ShortlistRow | LensedRow): string[] {
   const t = getShortlistTopMessages(locale);
-  const scores = data.scores?.[row.ticker];
   const tags: string[] = [];
-  if (scores?.data && scores.data.evidenced < scores.data.maximum) tags.push(fill(t.dataCoverage, { n: scores.data.evidenced }));
-  if (scores?.technical && scores.technical.evidenced < scores.technical.maximum) tags.push(fill(t.technicalCoverage, { n: scores.technical.evidenced }));
   if (isLensed(row) && row.placedByLens) tags.push(fill(t.themeOverCap, { cap: SHORTLIST_CONFIG.themeCapPercent }));
   if (isLensed(row) && row.lens?.sectorOverCap) tags.push(fill(t.sectorOverCap, { sector: sectorGroupLabel(locale, row.sector), cap: SHORTLIST_CONFIG.sectorGroupCapPercent }));
   tags.push(...rowMarkers(locale, { ...row, notAssessed: row.notAssessed.filter((id) => id !== "report") }));
@@ -61,18 +58,17 @@ export function ShortlistTopPicks({ locale, data, limit, variant }: { locale: Lo
     </div>
     <p className={styles.note}>{fill(t.intro, { n: top.length, kept: rows.length, cap: SHORTLIST_CONFIG.themeCapPercent })}</p>
     {top.length ? <div className="table-scroll" role="region" tabIndex={0} aria-label={t.title}><table className={`screen ${styles.topTable}`}>
-      <colgroup><col className={styles.rankCol} /><col className={styles.nameCol} /><col className={styles.scoreCol} /><col className={styles.scoreCol} /><col className={styles.themeCol} /><col className={styles.notesCol} /></colgroup>
-      <thead><tr><th scope="col" className="num"><span className={styles.desktopScoreLabel}>{t.columns.rank}</span><span className={styles.mobileScoreLabel}>#</span></th><th scope="col">{t.columns.ticker}</th><th scope="col" className="num"><span className={styles.desktopScoreLabel}>{t.columns.company}</span><span className={styles.mobileScoreLabel}>{t.columns.companyShort}</span></th><th scope="col" className="num"><span className={styles.desktopScoreLabel}>{t.columns.technical}</span><span className={styles.mobileScoreLabel}>{t.columns.technicalShort}</span></th><th scope="col" className={styles.themeCell}>{t.columns.theme}</th><th scope="col" className={styles.notesCell}>{t.columns.notes}</th></tr></thead>
+      <colgroup><col className={styles.rankCol} /><col className={styles.nameCol} /><col className={styles.scoreCol} /><col className={styles.themeCol} /><col className={styles.notesCol} /></colgroup>
+      <thead><tr><th scope="col" className="num"><span className={styles.desktopScoreLabel}>{t.columns.rank}</span><span className={styles.mobileScoreLabel}>#</span></th><th scope="col">{t.columns.ticker}</th><th scope="col"><span className={styles.desktopScoreLabel}>{t.columns.company} · {t.columns.technical}</span><span className={styles.mobileScoreLabel}>{t.columns.companyShort} · {t.columns.technicalShort}</span></th><th scope="col" className={styles.themeCell}>{t.columns.theme}</th><th scope="col" className={styles.notesCell}>{t.columns.notes}</th></tr></thead>
       <tbody>{top.map((row) => {
         const theme = themeLabel(locale, row.theme);
         const sector = sectorGroupLabel(locale, row.sector);
         const scores = data.scores?.[row.ticker];
-        const tags = exceptionTags(locale, row, data);
+        const tags = exceptionTags(locale, row);
         return <tr key={row.ticker} data-ticker={row.ticker} data-lens={isLensed(row) ? row.lens?.status : undefined}>
           <td className="num">{row.rank}</td>
-          <th scope="row"><span className={styles.topName}><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link><span className="company-name" title={data.names[row.ticker] ?? ""}>{data.names[row.ticker] ?? ""}</span></span>{tags.length ? <span className={`${styles.markers} ${styles.mobileNotes}`}>{tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}</span> : null}</th>
-          <td className="num">{scores ? formatScorePercent(locale, scores.data.percent) : null}</td>
-          <td className="num">{scores ? formatScorePercent(locale, scores.technical.percent) : null}</td>
+          <th scope="row"><span className={styles.topName}><Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link><span className="company-name" title={data.names[row.ticker] ?? ""}>{data.names[row.ticker] ?? ""}</span></span><CollectOnlyLabel locale={locale} row={row} />{tags.length ? <span className={`${styles.markers} ${styles.mobileNotes}`}>{tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}</span> : null}</th>
+          <td>{scores ? <ScorePair locale={locale} scores={scores} coverage="text" /> : null}</td>
           <td className={styles.themeCell}>{theme}{sector !== theme ? <span className={styles.sector}> · {sector}</span> : null}</td>
           <td className={styles.notesCell}>{tags.length ? <span className={styles.markers}>{tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}</span> : null}</td>
         </tr>;
@@ -92,9 +88,10 @@ export function ShortlistTopPicks({ locale, data, limit, variant }: { locale: Lo
         : <ol className={styles.compact}>{rows.map((row) => <li key={row.ticker}>
           <span className={styles.rank}>{row.rank}.</span>
           <Link className="ticker" href={`/${locale}/company/${row.ticker}`}>{row.ticker}</Link>
+          <CollectOnlyLabel locale={locale} row={row} />
           <InstrumentIdentityLine identity={data.identities?.[row.ticker]} locale={locale} compact />
           <span className="muted">{themeLabel(locale, row.theme)}</span>
-          {data.scores?.[row.ticker] ? <DualScores locale={locale} scores={data.scores[row.ticker]} compact /> : null}
+          {data.scores?.[row.ticker] ? <ScorePair locale={locale} scores={data.scores[row.ticker]} /> : null}
         </li>)}</ol>}
     </details> : null}
     {candidates.length ? <details className={styles.dropped} data-collapsed="setup">

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { score, type ScoreResult } from "@/engine";
 import { scoredUniverse } from "@/data/scored";
-import { inputSources, ruleSourceNotes, ruleSources, sourceSummary, toRow } from "./view-model";
+import { inputSources, isCollectOnlyWithoutSignal, ruleSourceNotes, ruleSources, sourceSummary, toRow } from "./view-model";
 import { SourceList, SourceNotes } from "./source-list";
 
 const XBRL = "https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json";
@@ -12,6 +12,21 @@ const base = async (): Promise<ScoreResult> => {
   return { ...r, inputs: { ...r.inputs, fundamentals: { ...r.inputs.fundamentals, revenueAccelerating: true, revenueDeclining: false, epsBeat: true, guidanceRaised: true, productCatalyst: true, insiderOrInstitutionalAccumulation: true, revenueGrowthCurrent: 30, revenueGrowthPrior: 20 }, macro: { growthSectorRotation: true, dataTailwind: true } } };
 };
 const withSources = (r: ScoreResult, agreement: Record<string, string>, sources: ScoreResult["sources"]): ScoreResult => ({ ...r, agreement, sources });
+
+it.each([
+  ["en", "No signal yet (collect-only list)", "Insufficient data"],
+  ["sk", "Zatiaľ bez signálu (iba zber údajov)", "Nedostatok údajov"],
+] as const)("uses a collect-only verdict and accessible label for an unscored extended name in %s", async (locale, label, insufficient) => {
+  const { instrument, result } = (await scoredUniverse())[0];
+  const missing = { ...result, state: "Insufficient/invalid data" as const };
+  const extended = toRow(locale, { instrument: { ...instrument, list: "extended" }, result: missing }, null, false);
+  const core = toRow(locale, { instrument: { ...instrument, list: "core" }, result: missing }, null, false);
+  expect(extended).toMatchObject({ noSignal: true, stateLabel: label, statusAria: label });
+  expect(extended.decision?.verdict).toBe("insufficient");
+  expect(extended.decisionSentence).toBe(`${result.ticker}: ${label}.`);
+  expect(core).toMatchObject({ noSignal: false, stateLabel: insufficient });
+  expect(isCollectOnlyWithoutSignal("extended", { reason: "date-mismatch" })).toBe(false);
+});
 
 describe("rule sources by agreement type", () => {
   it("xbrl_override: SEC XBRL link with https href", async () => {

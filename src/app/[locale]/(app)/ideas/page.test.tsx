@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
+import { scoredUniverse } from "@/data/scored";
+import type { StoreRow } from "@/data/store";
 const enabled = vi.fn();
 const ideas = vi.fn();
 const portfolio = vi.fn();
+const scores = vi.fn<() => Promise<{ rows: StoreRow[]; lastUpdated: string | null }>>(async () => ({ rows: [], lastUpdated: null }));
 // Admin is the owner only (a session user id in OWNER_USER_IDS); AUTH off no longer makes every visitor admin.
 const owner = vi.hoisted(() => ({ on: false }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -11,7 +14,7 @@ vi.mock("@/viewer/get-viewer", async (importOriginal) => {
   return { ...real, getViewer: async () => real.resolveViewer(undefined, null, owner.on) };
 });
 vi.mock("@/data/ideas-store", () => ({ ideasEnabled: () => enabled(), latestIdeas: () => ideas() }));
-vi.mock("@/data/store", () => ({ latestPortfolio: () => portfolio(), latestScores: async () => ({ rows: [], lastUpdated: null }), brokerSymbolsForOwner: async () => ({}) }));
+vi.mock("@/data/store", () => ({ latestPortfolio: () => portfolio(), latestScores: () => scores(), brokerSymbolsForOwner: async () => ({}) }));
 vi.mock("@/data/held-signals", () => ({ currentSignals: async () => [] }));
 import Ideas from "./page";
 import { sampleIdeas } from "@/ideas/fixtures";
@@ -39,6 +42,22 @@ it.each(["en", "sk"])("marks a held stock next to its public Buy signal (%s)", a
   const html = renderToStaticMarkup(await Ideas({ params: Promise.resolve({ locale }) }));
   expect(html).toContain(locale === "en" ? "NVDA - Buy - 1/3" : "NVDA - Kúpiť - 1/3");
   expect(html).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
+});
+
+it.each([
+  ["en", "No signal yet (collect-only list)", "Insufficient data"],
+  ["sk", "Zatiaľ bez signálu (iba zber údajov)", "Nedostatok údajov"],
+] as const)("labels an extended name's current decision beside its dated idea (%s)", async (locale, label, insufficient) => {
+  process.env.ADVICE_OUTPUT = "on";
+  enabled.mockReturnValue(true);
+  const idea = sampleIdeas[0];
+  ideas.mockResolvedValue({ rows: [idea], sample: false });
+  const { instrument, result } = (await scoredUniverse()).find((row) => row.instrument.ticker === idea.symbol)!;
+  scores.mockResolvedValueOnce({ rows: [{ instrument: { ...instrument, list: "extended" }, result }], lastUpdated: result.asOf });
+  const html = renderToStaticMarkup(await Ideas({ params: Promise.resolve({ locale }) }));
+  expect(html).toContain(label);
+  expect(html).not.toContain(insufficient);
+  expect(html).toContain(locale === "en" ? "Recorded event" : "Zaznamenaná udalosť");
 });
 
 it.each(["en", "sk"])("hides %s ideas while ADVICE_OUTPUT is off", async (locale) => {

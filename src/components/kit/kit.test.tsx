@@ -2,27 +2,14 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { checkContrast, contrastTable } from "../../../scripts/check-contrast";
+import { dualScore } from "@/engine/dual-score";
 import { getKitMessages } from "@/i18n/kit-messages";
-import { CountUp, DataTable, LockCard, RuleRow, RuleScan, RuleTable, ScoreBar, ScoreDial, SectionHead, StateChip, StateStrip, TierBadge, TierBanner, kitState, kitStates, splitUnit } from "./index";
+import { verdictText } from "@/i18n/ticker-decision";
+import { CompanyHeader, CountUp, CoverageMeter, DataTable, LockCard, RuleRow, RuleTable, ScoreBar, ScoreDial, ScorePair, SectionHead, StateChip, StateStrip, TierBadge, TierBanner, VerdictChip, kitState, kitStates, splitUnit } from "./index";
 
 const globals = readFileSync("src/app/globals.css", "utf8");
 const kitCss = readFileSync("src/components/kit/kit.css", "utf8");
 const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-
-describe("RuleScan", () => {
-  it("keeps existing callers' point labels, no-data fallback and drawdown checks", () => {
-    const html = renderToStaticMarkup(<RuleScan rows={[
-      { id: "known", name: "Known", max: 3, result: "pass", word: "Met" },
-      { id: "failed", name: "Failed", max: 2, result: "fail", word: "Not met" },
-      { id: "missing", name: "Missing", max: 1, result: "none", word: "No data" },
-    ]} drawdownRows={[{ id: "check", name: "Entry check", value: "Unknown", result: "none", word: "No data" }]} drawdownTitle="Entry" percent={null} locale="en" stateLabel="Unknown" caption="Core rule score" title="Rule scan" noDataLabel="No data" />);
-    for (const label of ["+3", "0 / 2", "No data"]) expect(html).toContain(`<span class="kit-scan-pts num">${label}</span>`);
-    expect(html).toContain('href="#rule-missing"');
-    expect(html).toContain('class="kit-scan-none">No data</span>');
-    expect(text(html)).toContain("Entry check Unknown");
-    expect(html).not.toContain("Partial evidence");
-  });
-});
 
 describe("kit palette", () => {
   it("passes WCAG AA for every pair, light and dark, including the state, signal and tier tokens", () => {
@@ -64,6 +51,73 @@ describe("StateChip", () => {
   it("folds the pullback qualifier into its own state", () => {
     expect(kitState("watch", true)).toBe("pullback");
     expect(kitState("wait", true)).toBe("wait");
+  });
+});
+
+const scores = dualScore([
+  { id: "revenue-acceleration", matched: true }, { id: "earnings", matched: true }, { id: "accumulation", matched: false },
+  { id: "above-ma", matched: true }, { id: "uptrend", matched: false },
+]);
+
+describe("ScorePair and CoverageMeter", () => {
+  it.each([["en", "Company 7/10 Technical 3/10", "Company data", "Technical score"], ["sk", "Firma 7/10 Technika 3/10", "Údaje o firme", "Technické skóre"]] as const)("labels both bars out of ten in %s", (locale, visible, company, technical) => {
+    const html = renderToStaticMarkup(<ScorePair locale={locale} scores={scores} />);
+    expect(text(html)).toBe(visible);
+    expect(html).toContain(`role="meter" aria-label="${company}" aria-valuemin="0" aria-valuemax="10" aria-valuenow="7" aria-valuetext="7/10"`);
+    expect(html).toContain(`role="meter" aria-label="${technical}" aria-valuemin="0" aria-valuemax="10" aria-valuenow="3" aria-valuetext="3/10"`);
+    expect(html).not.toContain("kit-scorebar-tick");
+  });
+  it.each([["en", "Data coverage: 8/10", "Technical coverage: 6/10"], ["sk", "Dostupnosť údajov o firme: 8/10", "Dostupnosť technických údajov: 6/10"]] as const)("gives the coverage pips accessible text in %s", (locale, company, technical) => {
+    const html = renderToStaticMarkup(<ScorePair locale={locale} scores={scores} />);
+    expect(html).toContain(`role="img" aria-label="${company}" style="--value:80"`);
+    expect(html).toContain(`role="img" aria-label="${technical}" style="--value:60"`);
+    expect(renderToStaticMarkup(<ScorePair locale={locale} scores={scores} coverage="none" />)).not.toContain("kit-coverage");
+  });
+  it("ties the description to each meter", () => {
+    const html = renderToStaticMarkup(<ScorePair locale="en" scores={scores} describedBy="note" />);
+    expect(html.match(/<span[^>]*role="meter"[^>]*aria-describedby="note"/g)).toHaveLength(2);
+    expect(html.split('aria-describedby="note"')).toHaveLength(3);
+  });
+  it("prints the coverage only when asked", () => {
+    expect(text(renderToStaticMarkup(<CoverageMeter locale="en" scores={scores} area="data" />))).toBe("");
+    expect(text(renderToStaticMarkup(<CoverageMeter locale="en" scores={scores} area="data" showText />))).toBe("Evidence coverage: 8/10");
+  });
+});
+
+describe("VerdictChip", () => {
+  it.each([["buy", "setup"], ["watch", "watch"], ["hold", "wait"], ["thesis-broken", "broken"], ["insufficient", "insufficient"]] as const)("draws %s with an icon and the verdict text", (verdict, state) => {
+    const label = verdictText("en", { verdict }, false, true);
+    const html = renderToStaticMarkup(<VerdictChip verdict={verdict} label={label} />);
+    expect(html).toContain(`class="kit-chip" data-state="${state}"`);
+    expect(html).toContain("<svg");
+    expect(text(html)).toBe(label);
+  });
+  it("shows the collect-only label and a stored state", () => {
+    expect(text(renderToStaticMarkup(<VerdictChip verdict="insufficient" label={verdictText("en", { verdict: "insufficient" }, true, true)} />))).toBe("No signal yet (collect-only list)");
+    expect(renderToStaticMarkup(<VerdictChip verdict="pullback" label="Pullback" />)).toContain('data-state="pullback"');
+  });
+});
+
+describe("CompanyHeader", () => {
+  const company = { locale: "en", ticker: "NVDA", name: "NVIDIA Corporation", verdict: "buy", verdictLabel: "Buy", scores } as const;
+  it("keeps the card to ticker, name, chip, score pair and one flag, and valid inside a link", () => {
+    const html = renderToStaticMarkup(<CompanyHeader {...company} variant="card" flag="In portfolio" />);
+    expect(text(html)).toBe("NVDA NVIDIA Corporation In portfolio Buy Company 7/10 Technical 3/10");
+    expect(html.match(/class="kit-flag"/g)).toHaveLength(1);
+    expect(html).not.toMatch(/<(?:div|p|h1|header|button)\b/);
+    expect(renderToStaticMarkup(<CompanyHeader {...company} variant="card" />)).not.toContain("kit-flag");
+  });
+  it("does not repeat a name that equals the ticker", () => {
+    expect(text(renderToStaticMarkup(<CompanyHeader {...company} name="NVDA" variant="card" />))).toMatch(/^NVDA Buy/);
+  });
+  it("renders the page heading with the assessment under the scores", () => {
+    const html = renderToStaticMarkup(<CompanyHeader {...company} flag="In portfolio" className="hero" action={<button type="button">Watch</button>} assessment={<p>Assessment</p>}><p>Sector</p></CompanyHeader>);
+    expect(html).toMatch(/^<header class="kit-company hero" data-variant="page">/);
+    expect(html).toContain('<h1 class="title"><span class="title-ticker">NVDA</span><span class="title-name">NVIDIA Corporation</span></h1>');
+    expect(html.indexOf("Technical coverage: 6/10")).toBeLessThan(html.indexOf("<p>Assessment</p>"));
+    expect(html.match(/class="kit-flag"/g)).toHaveLength(1);
+    expect(html).toContain('<span class="kit-flag-label">In portfolio</span>');
+    expect(html).toContain("<p>Sector</p>");
   });
 });
 
@@ -181,9 +235,13 @@ describe("tiers, heads and tables", () => {
     expect(html.indexOf("<h2")).toBeLessThan(html.indexOf("One line."));
     expect(html).toMatch(/<div class="kit-section-main"><h2/);
   });
-  it("gives the table scroll box a role, a label and a tab stop", () => {
-    const html = renderToStaticMarkup(<DataTable label="Sample"><tbody><tr><td>1</td></tr></tbody></DataTable>);
-    expect(html).toMatch(/role="region" aria-label="Sample" tabindex="0"/i);
+  it("labels the table region and makes scroll regions focusable", () => {
+    const body = <tbody><tr><td>1</td></tr></tbody>;
+    const scrollRegion = renderToStaticMarkup(<DataTable label="Sample">{body}</DataTable>);
+    const pageScroll = renderToStaticMarkup(<DataTable label="Sample" bounded={false} scrollable={false}>{body}</DataTable>);
+    expect(scrollRegion).toMatch(/role="region" aria-label="Sample" tabindex="0"/i);
+    expect(pageScroll).toContain('role="region" aria-label="Sample"');
+    expect(pageScroll).not.toContain("tabindex=");
   });
 });
 

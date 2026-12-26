@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IdeaCard } from "./idea-card";
 import { ideasEnabled } from "../data/ideas-store";
 import { sampleIdeas } from "../ideas/fixtures";
+import { tickerDecision } from "../engine/ticker-decision";
+import { decisionSentence } from "../i18n/ticker-decision";
 
 const [add, watch] = sampleIdeas;
 const originalAdvice = process.env.ADVICE_OUTPUT;
@@ -14,6 +16,29 @@ it("shows the broker search identity on an idea", () => {
   const identity = { ticker: "NVDA", eodhdCode: "NVDA", name: "NVIDIA Corporation", country: "USA", exchange: "US", currency: "USD", isin: "US67066G1040" };
   const output = renderToStaticMarkup(<IdeaCard idea={add} locale="en" identity={identity} />);
   expect(output).toContain("NVDA · NVIDIA Corporation · US · USD · ISIN US67066G1040");
+});
+
+it.each([
+  ["en", "No signal yet (collect-only list)", "Insufficient data"],
+  ["sk", "Zatiaľ bez signálu (iba zber údajov)", "Nedostatok údajov"],
+] as const)("uses the collect-only verdict regardless of the advice flag in %s", (locale, label, insufficient) => {
+  const decision = tickerDecision(null, null, false);
+  for (const advice of ["off", "on"]) {
+    process.env.ADVICE_OUTPUT = advice;
+    const output = renderToStaticMarkup(<IdeaCard idea={add} locale={locale} decision={decision} noSignal />);
+    expect(output.split(label)).toHaveLength(2);
+    expect(output).not.toContain(insufficient);
+  }
+});
+
+it.each(["on", "off"])("prints the verdict without the summary sentence inside the company page with advice %s", (advice) => {
+  process.env.ADVICE_OUTPUT = advice;
+  const decision = { ...tickerDecision(null, null, false), ticker: "NVDA" };
+  const sentence = decisionSentence("en", decision);
+  expect(renderToStaticMarkup(<IdeaCard idea={add} locale="en" decision={decision} />)).toContain(`<p>Insufficient data · ${sentence}</p>`);
+  const nested = renderToStaticMarkup(<IdeaCard idea={add} locale="en" decision={decision} nested />);
+  expect(nested).toContain("<p>Insufficient data</p>");
+  expect(nested).not.toContain(sentence);
 });
 
 it.each(["en", "sk"] as const)("hides actions, size tiers, plans and amounts when ADVICE_OUTPUT is off (%s)", (locale) => {

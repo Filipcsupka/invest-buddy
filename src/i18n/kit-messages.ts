@@ -34,10 +34,6 @@ const en = {
     valueText: "{percent} of the points with data, {state}",
     ofData: "of the points with data",
   },
-  scan: {
-    title: "Rule scan",
-    caption: "of the points with data",
-  },
   strip: {
     label: "State changes, {date}",
     pause: "Pause",
@@ -149,10 +145,6 @@ const sk: typeof en = {
     noScore: "Bez skóre",
     valueText: "{percent} z hodnotených bodov, {state}",
     ofData: "z hodnotených bodov",
-  },
-  scan: {
-    title: "Kontrola pravidiel",
-    caption: "z hodnotených bodov",
   },
   strip: {
     label: "Zmeny stavov, {date}",

@@ -4,7 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { SCORE_STRIP_LIMIT, ScoreStrip } from "./score-strip";
 import { heldWithoutBuy, withCurrentSignal, type ScreenRow } from "./view-model";
+import type { DualScore } from "@/engine/dual-score";
 import type { Signal } from "@/engine/signals";
+import { dualAssessment } from "@/i18n/dual-score";
 
 const row = (n: number, percent: number | null): ScreenRow => ({ ticker: `T${n}`, state: percent === null ? "insufficient" : "watch", stateLabel: "Watch", percent, percentLabel: percent === null ? null : `${percent}%` }) as ScreenRow;
 
@@ -22,11 +24,24 @@ it("renders nothing when no name has a score", () => {
   expect(renderToStaticMarkup(<ScoreStrip locale="en" rows={[row(1, null)]} />)).toBe("");
 });
 
-it.each(["en", "sk"] as const)("uses distinct coverage labels in a %s score tile", (locale) => {
-  const scored = { ...row(1, 80), scores: { data: { earned: 7, evidenced: 8, percent: 70 }, technical: { earned: 6, evidenced: 9, percent: 60 } } } as ScreenRow;
-  const html = renderToStaticMarkup(<ScoreStrip locale={locale} rows={[scored]} />);
-  const labels = locale === "sk" ? ["Dostupnosť údajov o firme", "Dostupnosť technických údajov"] : ["Data coverage", "Technical coverage"];
-  for (const label of labels) expect(html.split(label)).toHaveLength(2);
+it.each(["en", "sk"] as const)("shows the card anatomy without a sentence or an unlabelled percent in a %s tile", (locale) => {
+  const scores = { data: { earned: 7, evidenced: 8, percent: 70 }, technical: { earned: 6, evidenced: 9, percent: 60 } } as DualScore;
+  const html = renderToStaticMarkup(<ScoreStrip locale={locale} rows={[{ ...row(1, 80), name: "Test Co", scores }]} held={new Set(["T1"])} />);
+  const tile = html.match(/<a [\s\S]*?<\/a>/)?.[0] ?? "";
+  const visible = tile.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  expect(visible).toBe(locale === "sk" ? "T1 Test Co V portfóliu Watch Firma 7/10 Technika 6/10" : "T1 Test Co In portfolio Watch Company 7/10 Technical 6/10");
+  for (const label of locale === "sk" ? ["Dostupnosť údajov o firme: 8/10", "Dostupnosť technických údajov: 9/10"] : ["Data coverage: 8/10", "Technical coverage: 9/10"]) expect(tile).toContain(`aria-label="${label}"`);
+  for (const drawdown of [false, true]) expect(html).not.toContain(dualAssessment(locale, scores, drawdown));
+  expect(tile.match(/class="kit-flag"/g)).toHaveLength(1);
+});
+
+it("shows eight cards on a phone and says so in the note", () => {
+  const html = renderToStaticMarkup(<ScoreStrip locale="en" rows={Array.from({ length: 20 }, (_, i) => row(i, 90 - i))} />);
+  expect(html).toContain("The 12 highest-scoring of 20 names");
+  expect(html).toContain("The 8 highest-scoring of 20 names");
+  const css = readFileSync(join(process.cwd(), "src/components/score-strip.module.css"), "utf8");
+  expect(css.slice(css.indexOf("@media (max-width: 639px)"))).toContain(".cards > li:nth-child(n + 9)");
+  expect(renderToStaticMarkup(<ScoreStrip locale="en" rows={[row(1, 80)]} />).match(/highest-scoring/g)).toHaveLength(1);
 });
 
 it("keeps the identity readable inside a linked score tile", () => {
@@ -45,11 +60,12 @@ it.each(["en", "sk"] as const)("marks held tickers beside dashboard stock signal
 it("keeps long exchange tickers whole on their own row", () => {
   const rows = ["DB1.XETRA", "MOWI.OL", "EXPN.LSE"].map((ticker, i) => ({ ...row(i, 80 - i), ticker }));
   const html = renderToStaticMarkup(<ScoreStrip locale="en" rows={rows} />);
-  for (const ticker of ["DB1.XETRA", "MOWI.OL", "EXPN.LSE"]) expect(html).toMatch(new RegExp(`<span class="[^"]*ticker[^"]*">${ticker.replace(".", "\\.")}</span>`));
-  const css = readFileSync(join(process.cwd(), "src/components/score-strip.module.css"), "utf8");
-  expect(css).not.toContain("overflow-wrap");
-  expect(css).not.toContain("word-break");
-  expect(css).toMatch(/\.ticker \{[^}]*white-space: nowrap/);
+  for (const ticker of ["DB1.XETRA", "MOWI.OL", "EXPN.LSE"]) expect(html).toContain(`<span class="kit-company-ticker">${ticker}</span>`);
+  const css = readFileSync(join(process.cwd(), "src/components/kit/kit.css"), "utf8");
+  const rule = css.match(/\.kit-company-ticker \{[^}]*\}/)?.[0] ?? "";
+  expect(rule).toContain("white-space: nowrap");
+  expect(rule).not.toContain("overflow-wrap");
+  expect(rule).not.toContain("word-break");
 });
 
 it.each(["ADD", "START_POSITION", "HIGH_CONVICTION_ADD"] as const)("shows a drawdown state for held Buy %s despite an Ignore score", (action) => {
@@ -60,7 +76,7 @@ it.each(["ADD", "START_POSITION", "HIGH_CONVICTION_ADD"] as const)("shows a draw
   expect(current.state).toBe("setup");
   expect(html).toContain("Buy on drawdown");
   expect(html).not.toContain("Conditions met");
-  expect(html).toContain('class="tag">In portfolio</span>');
+  expect(html).toContain('class="kit-flag" title="In portfolio"');
   expect(html).not.toContain("no signal for another purchase");
   expect(heldWithoutBuy("ignore", signal)).toBe(false);
 });

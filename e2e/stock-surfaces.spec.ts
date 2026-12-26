@@ -1,5 +1,57 @@
 import { expect, test } from "@playwright/test";
 
+test("Stocks renders as a table at 1440 with the full sidebar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 844 });
+  await page.goto("/en/stocks");
+  await expect(page.getByRole("button", { name: "Collapse sidebar" })).toHaveAttribute("aria-expanded", "true");
+  const table = page.locator("#scanner-results").getByRole("table");
+  await expect(table).toHaveCount(1);
+  await expect(table.locator("tr[data-ticker]").first()).toHaveCSS("display", "table-row");
+  await expect(table.locator("..")).toHaveCSS("overflow-y", "visible");
+  await expect(table.locator("..")).not.toHaveAttribute("tabindex", "0");
+  const heading = table.getByRole("columnheader", { name: "Technical score" });
+  await page.evaluate(() => {
+    const table = document.querySelector("#scanner-results table")!;
+    window.scrollBy(0, table.getBoundingClientRect().top + 80);
+  });
+  await expect(heading).toBeInViewport();
+});
+
+test("Stocks sorts and expands the decision checks at 390", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/stocks");
+  const results = page.locator("#scanner-results");
+  const sort = results.getByRole("link", { name: "Technical score" });
+  await sort.click();
+  await expect(page).toHaveURL(/\/en\/stocks\?sort=technical#scanner-results$/);
+  await expect(results.locator("#scanner-sort-technical")).toHaveAttribute("aria-sort", "descending");
+  await sort.click();
+  await expect(page).toHaveURL(/\/en\/stocks\?sort=technical&dir=asc#scanner-results$/);
+  await expect(results.locator("#scanner-sort-technical")).toHaveAttribute("aria-sort", "ascending");
+  const row = results.locator("tr[data-ticker]").first();
+  await expect(row.locator(".kit-company-id")).toBeVisible();
+  await expect(row.locator(".kit-company-name")).toBeVisible();
+  await expect(row.locator(".kit-chip-label")).toBeVisible();
+  await expect(row.locator(".kit-scorepair")).toHaveCount(1);
+  await expect(row.locator(".kit-scorepair-label")).toHaveText(["Company", "Technical"]);
+  const coverage = row.locator(".kit-coverage-text");
+  await expect(coverage).toHaveCount(2);
+  for (const meter of await coverage.all()) {
+    await expect(meter).toBeVisible();
+    await expect(meter).toHaveText(/Evidence coverage: \d+\/10/);
+  }
+  await expect(row.locator(".col-sector")).toBeHidden();
+  await expect(row.locator(".instrument-identity")).toBeHidden();
+  const disclosure = row.locator("details");
+  await expect(row.locator("th details")).toHaveCount(0);
+  const check = disclosure.getByText("Company data at least 6/10", { exact: false });
+  await expect(check).toBeHidden();
+  await disclosure.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(check).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 for (const width of [1440, 390]) {
   test(`company section tabs move by keyboard and mark the open section at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });

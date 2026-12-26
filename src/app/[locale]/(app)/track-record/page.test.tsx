@@ -18,7 +18,7 @@ import TrackRecord from "./page";
 
 const props = { params: Promise.resolve({ locale: "en" }) };
 const originalMode = process.env.DATA_MODE;
-afterEach(() => { process.env.DATA_MODE = originalMode; history.mockReset(); benchmark.mockReset(); legacyHistory.mockReset(); });
+afterEach(() => { vi.unstubAllEnvs(); process.env.DATA_MODE = originalMode; history.mockReset(); benchmark.mockReset(); legacyHistory.mockReset(); });
 
 it("shows an honest empty live record without fixture data", async () => {
   process.env.DATA_MODE = "db";
@@ -37,9 +37,9 @@ it("shows measured returns and pending windows from stored signals", async () =>
   process.env.DATA_MODE = "db";
   benchmark.mockResolvedValue([]);
   history.mockResolvedValue({ snapshotCount: 1, firstDate: "2026-01-02", lastDate: "2026-01-02", buySignalCount: 1, worst: [{ id: 2, ticker: "AMD", asOf: "2026-01-02", window: 1, stock: -0.1, excess: -0.15 }], hit20: { hits: 1, n: 1, rate: 1 },
-    signals: [{ id: 1, ticker: "NVDA", asOf: "2026-01-02", tier: "SETUP", state: "Setup met (>=18)", score: 20,
+    signals: [{ id: 1, ticker: "NVDA", asOf: "2026-01-02", source: "score", tier: "SETUP", state: "Setup met (>=18)", score: 20,
       windows: { 1: { date: "2026-01-05", stock: 0.1, spy: 0.05, excess: 0.05 }, 5: null, 20: null, 60: null } },
-    { id: 2, ticker: "AMD", asOf: "2026-01-02", tier: "SETUP", state: "Setup met (>=18)", score: 19,
+    { id: 2, ticker: "AMD", asOf: "2026-01-02", source: "score", tier: "SETUP", state: "Setup met (>=18)", score: 19,
       windows: { 1: { date: "2026-01-05", stock: -0.1, spy: 0.05, excess: -0.15 }, 5: null, 20: null, 60: null } }] });
   const html = renderToStaticMarkup(await TrackRecord(props));
   expect(html).toContain("1 snapshot.");
@@ -51,6 +51,31 @@ it("shows measured returns and pending windows from stored signals", async () =>
   expect(html).toContain("Pending");
   expect(html).not.toContain("synthetic");
   expect(html).toContain("Stale since");
+});
+
+it.each([
+  ["en", "on", "Thesis broken"],
+  ["en", "off", "Recorded rule event"],
+  ["sk", "on", "Téza neplatí"],
+  ["sk", "off", "Zaznamenaná udalosť podľa pravidiel"],
+] as const)("renders the %s assessment as one cell with the current verdict wording with advice %s", async (locale, advice, label) => {
+  vi.stubEnv("DATA_MODE", "db");
+  vi.stubEnv("ADVICE_OUTPUT", advice);
+  benchmark.mockResolvedValue([]);
+  history.mockResolvedValue({ snapshotCount: 1, firstDate: "2026-01-02", lastDate: "2026-01-02", buySignalCount: 0,
+    worst: [], hit20: { hits: 0, n: 0, rate: null },
+    signals: [{ id: 1, ticker: "AMD", asOf: "2026-01-02", source: "judge", tier: "NONE", state: "THESIS_BROKEN", score: null,
+      windows: { 1: { date: "2026-01-05", stock: -0.123, spy: 0.045, excess: -0.168 }, 5: null, 20: null, 60: null } }] });
+  const html = renderToStaticMarkup(await TrackRecord({ params: Promise.resolve({ locale }) }));
+  const table = html.match(/<table class="kit-table rp-signal-table"[\s\S]*?<\/table>/)?.[0];
+  expect(table).toBeDefined();
+  const assessment = table?.match(/<td class="rp-signal-assessment">(.*?)<\/td><td>/)?.[1];
+  if (advice === "on") {
+    expect(assessment).toContain('class="kit-chip" data-state="broken"');
+    expect(assessment).toContain(`<span class="kit-chip-label">${label}</span>`);
+  } else {
+    expect(assessment).toBe(label);
+  }
 });
 
 it("renders stored SPY history without reaching the fixture benchmark in db mode", async () => {
@@ -86,7 +111,7 @@ it("lists a losing month as a plain row, with method line and backtest note", as
   process.env.DATA_MODE = "db";
   const win = { stock: 0.06, spy: 0.02, excess: 0.04 };
   const loss = { stock: -0.05, spy: 0.01, excess: -0.06 };
-  const signal = (id: number, ticker: string, asOf: string, w20: typeof win) => ({ id, ticker, asOf, tier: "SETUP", state: "Setup met (>=18)", score: 19, windows: { 1: null, 5: null, 20: w20, 60: null } });
+  const signal = (id: number, ticker: string, asOf: string, w20: typeof win) => ({ id, ticker, asOf, source: "score", tier: "SETUP", state: "Setup met (>=18)", score: 19, windows: { 1: null, 5: null, 20: w20, 60: null } });
   history.mockResolvedValue({ snapshotCount: 3, firstDate: "2026-10-06", lastDate: "2026-11-10", buySignalCount: 3, worst: [], hit20: { hits: 1, n: 3, rate: 1 / 3 },
     signals: [signal(3, "AMD", "2026-11-04", loss), signal(2, "MSFT", "2026-10-20", loss), signal(1, "NVDA", "2026-10-07", win)] });
   benchmark.mockResolvedValue([
@@ -108,7 +133,7 @@ it("lists a losing month as a plain row, with method line and backtest note", as
 it("shows the same figures in Slovak", async () => {
   process.env.DATA_MODE = "db";
   history.mockResolvedValue({ snapshotCount: 1, firstDate: "2026-10-06", lastDate: "2026-10-20", buySignalCount: 1, worst: [], hit20: { hits: 0, n: 1, rate: 0 },
-    signals: [{ id: 1, ticker: "AMD", asOf: "2026-10-07", tier: "SETUP", state: "Setup met (>=18)", score: 19, windows: { 1: null, 5: null, 20: { stock: -0.05, spy: 0.01, excess: -0.06 }, 60: null } }] });
+    signals: [{ id: 1, ticker: "AMD", asOf: "2026-10-07", source: "score", tier: "SETUP", state: "Setup met (>=18)", score: 19, windows: { 1: null, 5: null, 20: { stock: -0.05, spy: 0.01, excess: -0.06 }, 60: null } }] });
   benchmark.mockResolvedValue([]);
   const html = renderToStaticMarkup(await TrackRecord({ params: Promise.resolve({ locale: "sk" }) }));
   expect(html).toContain("Podľa obdobia");
@@ -120,7 +145,7 @@ it("shows the same figures in Slovak", async () => {
 
 it("shows the pending count for a period with no measured window", async () => {
   process.env.DATA_MODE = "db";
-  const signal = (id: number, ticker: string, asOf: string) => ({ id, ticker, asOf, tier: "SETUP", state: "Setup met (>=18)", score: 19, windows: { 1: null, 5: null, 20: null, 60: null } });
+  const signal = (id: number, ticker: string, asOf: string) => ({ id, ticker, asOf, source: "score", tier: "SETUP", state: "Setup met (>=18)", score: 19, windows: { 1: null, 5: null, 20: null, 60: null } });
   history.mockResolvedValue({ snapshotCount: 2, firstDate: "2026-10-06", lastDate: "2026-11-10", buySignalCount: 2, worst: [], hit20: { hits: 0, n: 0, rate: null },
     signals: [signal(2, "AMD", "2026-11-04"), signal(1, "NVDA", "2026-11-05")] });
   benchmark.mockResolvedValue([]);

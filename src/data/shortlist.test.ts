@@ -3,6 +3,7 @@ import { ruleGroups } from "@/i18n/rules";
 import type { StoreRow } from "./store";
 import type { Viewer } from "@/viewer/viewer";
 import { evidencedPoints, modelHoldings, readModelPortfolio, quoteCurrency, shortlistAccess, shortlistInputs, shortlistTopN, shortlistViewEnabled } from "./shortlist";
+import { buildShortlist } from "@/engine/shortlist";
 
 const hits = (...met: string[]) => ruleGroups.flatMap((group) => group.rules).map((rule) => ({ id: rule.id, label: rule.id, detail: "", points: rule.points, matched: met.includes(rule.id), unknown: rule.id === "catalyst" }));
 const setupHits = hits("revenue-acceleration", "earnings", "above-ma", "uptrend", "green-volume", "dip");
@@ -62,6 +63,14 @@ describe("shortlist inputs", () => {
     label.instrument.sector = "Biotech";
     const inputs = shortlistInputs([row("CHIP"), label, row("NONE")], "2026-11-10", facts, new Map());
     expect(inputs.map((input) => [input.ticker, input.theme])).toEqual([["CHIP", "ai-semis"], ["BIO", "healthcare"], ["NONE", "unknown"]]);
+  });
+
+  it("passes the list membership through to the shortlist ranking", () => {
+    const extended = row("AEXT");
+    extended.instrument.list = "extended";
+    const inputs = shortlistInputs([extended, row("ZCORE")], "2026-11-10", new Map(), new Map());
+    expect(inputs.map((input) => input.collectOnly)).toEqual([true, false]);
+    expect(buildShortlist("2026-11-10", inputs).kept.map((entry) => entry.ticker)).toEqual(["ZCORE", "AEXT"]);
   });
 });
 
