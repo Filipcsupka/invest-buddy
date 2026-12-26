@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const areas = [["etf", "Sample ETF ratings", "Ukážka hodnotenia ETF"], ["ideas", "Sample recorded events", "Ukážka zaznamenaných udalostí"], ["insiders", "Sample insider filings", "Ukážka hlásení insiderov"]] as const;
+const areas = [["ideas", "Sample recorded events", "Ukážka zaznamenaných udalostí"], ["insiders", "Sample insider filings", "Ukážka hlásení insiderov"]] as const;
 
 for (const [area, en, sk] of areas) {
   for (const locale of ["en", "sk"] as const) {

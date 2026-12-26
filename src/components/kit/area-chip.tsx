@@ -1,6 +1,5 @@
 import type { Locale } from "@/i18n";
 
-/** The three investor-path areas. Stocks is the Active path, ETF the Passive path, Indices the Market overview. */
 export type Area = "stocks" | "etf" | "indices";
 
 const labels: Record<Locale, Record<Area, string>> = {

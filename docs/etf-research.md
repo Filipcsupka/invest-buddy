@@ -22,7 +22,7 @@ The catalog keeps 50 rows per page and the earlier filters. It adds filters for 
 
 AUM is shown in EUR only when its currency is known: the stored stats state EUR or USD, or the listing is a USD listing on a US venue, whose catalog figure is in USD. USD converts at the latest stored EURUSD close from the last seven days. Without one, a USD figure shows a gap with the note "No current EUR exchange rate". Any other stored figure shows a gap with the note "Currency not stated". TER comes from the latest stats (ongoing charge, then net expense ratio) and falls back to the catalog value.
 
-Fund statistics (returns, volatility, yield, holdings, top-10 weight, category) and the category filter and return sorts need the ETF market view (`etfOwnerView`: owner, Plus, trial or Passive, with `MARKETS_VIEWS=on`). The rating needs `etfScoreView` (`canOpenFunds`). Without the market view, the page shows the catalog TER and the AUM it can convert.
+Fund statistics (returns, volatility, yield, holdings, top-10 weight, category), the category filter and return sorts use the ETF market view (`etfOwnerView`). With `MARKETS_VIEWS=on`, every viewer can use it, including the owner's free preview. The rating needs `etfScoreView` (`canOpenFunds`). Without the market view, the page shows the catalog TER and the AUM it can convert.
 
 ## Model research notes (owner only)
 
