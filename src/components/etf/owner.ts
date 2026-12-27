@@ -9,17 +9,16 @@ export async function etfOwnerView(): Promise<boolean> {
   try { return marketsViewable(await getViewer(), process.env, "etf"); } catch { return false; }
 }
 
-/** Weekly pick records are private to the owner, including on a fund page open to subscribers. The one owner check for ETF research. */
+/** Weekly pick records are private to the owner. The one owner check for ETF research. */
 export async function etfPickOwnerView(): Promise<boolean> {
   try { const viewer = await getViewer(); return isOwner(viewer) && !viewer.preview; } catch { return false; }
 }
 
-/** ETF scores and the catalog: the owner, Active customers (Plus or trial) and Passive customers. Never a stock permission. */
+/** ETF scores and the catalog. Never a stock permission. */
 export async function etfScoreView(): Promise<boolean> {
   try { return canOpenFunds(await getViewer()); } catch { return false; }
 }
 
-/** ETF screening and records are available to the owner, Active (Plus and trial) and Passive sessions. */
 export const requireEtfScreeningAccess = cache(async (): Promise<void> => {
   if (!await etfScoreView()) notFound();
 });

@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { IntentLink } from "@/components/kit/intent-link";
+import { StockScoreLock } from "@/components/paywall/lock-card";
+import { getViewer } from "@/viewer/get-viewer";
+import { canSeeStockData } from "@/viewer/viewer";
 import { withPageLog } from "@/app/page-log";
 import { ETF_ASSET_CLASSES, etfList, type EtfAssetClass, type EtfCall } from "@/db/etf";
 import { AUM_RANGES, RATING_BANDS, TER_RANGES, etfCatalogList, etfRatingSummary, etfTopRated, normalizeCatalogFilters, type AumGap, type CatalogFilters } from "@/db/etf-catalog";
@@ -42,7 +45,7 @@ async function EtfPage({ params, searchParams }: Props) {
   const locale = await resolveLocale(params);
   const m = getEtfMessages(locale);
   const query = await searchParams ?? {};
-  const [owner, vendor, scoreAccess] = await Promise.all([etfPickOwnerView(), etfOwnerView(), etfScoreView()]);
+  const [owner, vendor, scoreAccess, viewer] = await Promise.all([etfPickOwnerView(), etfOwnerView(), etfScoreView(), getViewer()]);
   // The model research table (call, conviction) is the owner's private workflow (etfPickOwnerView, no free preview).
   // The call parameter is an owner filter on model output. For anyone else it is dropped before any read.
   const catalogQuery: CatalogFilters = { ...query };
@@ -159,6 +162,7 @@ async function EtfPage({ params, searchParams }: Props) {
       </>}
     </section>
     {owner && research ? <OwnerResearch locale={locale} m={m} research={research} assetClass={assetClass} call={call} disclaimer={disclaimer} /> : null}
+    {!canSeeStockData(viewer) && <StockScoreLock locale={locale} />}
   </div>;
 }
 

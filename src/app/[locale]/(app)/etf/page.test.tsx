@@ -11,7 +11,7 @@ vi.mock("@/db/etf-catalog", async (original) => {
 vi.mock("@/components/etf/owner", async (original) => ({ ...await original<typeof import("@/components/etf/owner")>(),
   requireEtfScreeningAccess: async () => undefined, etfOwnerView: async () => access.vendor, etfScoreView: async () => access.scores }));
 vi.mock("@/viewer/get-viewer", async (original) => ({ ...await original<typeof import("@/viewer/get-viewer")>(),
-  getViewer: async () => access.owner ? { tier: "admin", preview: false, userId: "owner", owner: true } : { tier: "free", preview: false, userId: "passive", plan: "passive" } }));
+  getViewer: async () => access.owner ? { tier: "admin", preview: false, userId: "owner", owner: true } : { tier: "free", preview: false, userId: "free", plan: "free" } }));
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import Page from "./page";

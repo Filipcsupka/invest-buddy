@@ -171,7 +171,6 @@ describe("scanner route", () => {
   it.each([
     ["anonymous", { tier: "free", preview: false }],
     ["free", { tier: "free", preview: false, userId: "6", plan: "free" }],
-    ["passive", { tier: "free", preview: false, userId: "5", plan: "passive" }],
   ] as const)("db mode: %s never renders stored stock scores, whatever the licence and private-use flags", async (_name, who) => {
     const saved = { mode: process.env.DATA_MODE, privateUse: process.env.EODHD_PRIVATE_USE, licence: process.env.VENDOR_DISPLAY_LICENSE };
     owner.as = who;

@@ -116,8 +116,10 @@ export function violations(results, fixture = false) {
   for (const [path, result] of Object.entries(results)) {
     const route = path.replace(/^\/(en|sk)/, "") || "/";
     const statuses = [result.cold.status, ...Object.entries(result.warm.status).flatMap(([status, count]) => Array(count).fill(Number(status)))];
-    const gated = route.startsWith("/etf") || route.startsWith("/owner/");
-    const allowed = gated ? [401, 404] : !fixture && (route === "/stocks" || route.startsWith("/company/") || route === "/track-record") ? [200, 401, 404] : [200];
+    const ownerOnly = route.startsWith("/owner/") || route === "/etf/track-record";
+    const fundPage = route.startsWith("/etf/fund/");
+    const gated = ownerOnly || fundPage;
+    const allowed = ownerOnly ? [401, 404] : fundPage ? [200, 404] : !fixture && (route === "/stocks" || route.startsWith("/company/") || route === "/track-record") ? [200, 401, 404] : [200];
     if (statuses.some((status) => !allowed.includes(status))) failures.push(`${path}: unexpected status ${statuses.join(",")}`);
     const served = statuses.includes(200);
     if (!fixture && served && result.warm.n && result.warm.status[200] === result.warm.n) {

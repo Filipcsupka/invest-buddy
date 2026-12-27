@@ -13,8 +13,6 @@ const en = {
   asked: {
     label: "The page you asked for",
     plus: "This page is part of the Plus plan. Sign in to open it if your account has Plus.",
-    passive: "This page is part of the Passive and Plus plans. Sign in to open it if your account has one of them.",
-    free: "This page opens with a free account. Sign in, or create one below.",
     owner: "This page is private to the site owner. No plan opens it.",
     plans: "See the plans",
   },
@@ -114,8 +112,6 @@ const sk: AuthMessages = {
   asked: {
     label: "Stránka, ktorú ste chceli otvoriť",
     plus: "Táto stránka je súčasťou plánu Plus. Prihláste sa a otvoríte ju, ak váš účet má Plus.",
-    passive: "Táto stránka je súčasťou plánov Pasívny a Plus. Prihláste sa a otvoríte ju, ak váš účet má jeden z nich.",
-    free: "Táto stránka sa otvára s bezplatným účtom. Prihláste sa alebo si ho nižšie vytvorte.",
     owner: "Táto stránka je len pre vlastníka. Neotvára ju žiadny plán.",
     plans: "Pozrieť plány",
   },

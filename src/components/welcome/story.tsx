@@ -8,7 +8,7 @@ import { getPathMessages } from "@/i18n/path-messages";
 import { getPricingMessages } from "@/i18n/pricing-messages";
 import { getWelcomeMessages } from "@/i18n/welcome-messages";
 import { getWelcomeStoryMessages } from "@/i18n/welcome-messages-story";
-import { PASSIVE_PRICE, PLUS_PRICE, formatEur } from "@/app/[locale]/pricing/plans";
+import { PLUS_PRICE, formatEur } from "@/app/[locale]/pricing/plans";
 import { G } from "./glyphs";
 import { ScoreStory } from "./sections";
 import { SecFacts } from "./sec-facts";
@@ -68,7 +68,7 @@ function OnRecord({ locale }: { locale: Locale }) {
 
 /* ---------- 6. Plans ---------- */
 
-const PLAN_PRICES_BY_PATH = { overview: null, passive: PASSIVE_PRICE, active: PLUS_PRICE } as const;
+const PLAN_PRICES_BY_PATH = { overview: null, active: PLUS_PRICE } as const;
 
 function Plans({ locale }: { locale: Locale }) {
   const t = getWelcomeStoryMessages(locale).plans;
@@ -79,7 +79,7 @@ function Plans({ locale }: { locale: Locale }) {
     <section className={`frame ${w.section}`} aria-labelledby="plans-title" id="plans">
       <Head id="plans-title" title={t.title} lede={t.lede} aside={<IntentLink className="arrow-link" href={`/${locale}/pricing`}>{t.compare}<G g="arrow" /></IntentLink>} />
       <ul className={s.planLines}>
-        {(["overview", "passive", "active"] as const).map((id) => {
+        {(["overview", "active"] as const).map((id) => {
           const path = paths[id];
           const price = PLAN_PRICES_BY_PATH[id];
           return (

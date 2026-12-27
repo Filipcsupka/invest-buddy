@@ -19,7 +19,7 @@ vi.mock("@/db/pool", () => ({
 }));
 vi.mock("@/viewer/get-viewer", async (original) => ({
   ...await original<typeof import("@/viewer/get-viewer")>(),
-  getViewer: async (): Promise<Viewer> => ({ tier: "free", preview: false, userId: "passive", plan: "passive" }),
+  getViewer: async (): Promise<Viewer> => ({ tier: "free", preview: false, userId: "free", plan: "free" }),
 }));
 import { etfPageExists } from "./availability";
 import TabPage from "./[key]/[tab]/page";

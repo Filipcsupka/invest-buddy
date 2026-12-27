@@ -3,7 +3,7 @@ import { capture, locales, navRoutes, preparePage, themes, widths } from "./visu
 
 test.describe.configure({ retries: 0 });
 
-const routes = ["dashboard", "heatmap", "insiders", "methodology", "plus-preview?page=etf", "plus-preview?page=ideas", "pricing", "stocks", "track-record"];
+const routes = ["dashboard", "etf", "heatmap", "insiders", "methodology", "plus-preview?page=ideas", "pricing", "stocks", "track-record"];
 
 for (const locale of locales) {
   for (const width of widths) {

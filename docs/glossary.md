@@ -137,7 +137,6 @@ State names stay undeclined in quotes inside a sentence: v stave „Sledované�
 | ETF ratings | Hodnotenie ETF | The `/etf` page. |
 | Funds | Fondy | Sidebar group that holds ETF ratings. |
 | Free | Zadarmo | Plan of the Market overview path. |
-| Passive | Pasívny | Plan of the Passive investor path. |
 | Plus | Plus | Plan of the Active investor path. |
 
 ## Numbers and units

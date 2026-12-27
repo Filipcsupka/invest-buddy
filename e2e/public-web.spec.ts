@@ -37,7 +37,13 @@ for (const locale of ["en", "sk"] as const) {
 
 const browserDocument = { accept: "text/html", "sec-fetch-dest": "document" };
 
-for (const path of ["/en/etf/track-record", "/sk/etf/track-record", "/en/etf", "/en/account", "/sk/account"]) {
+test("/en/etf answers a visitor with HTTP 200", async ({ request }) => {
+  const response = await request.get("/en/etf", { maxRedirects: 0, headers: browserDocument });
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toContain('<html lang="en"');
+});
+
+for (const path of ["/en/etf/track-record", "/sk/etf/track-record", "/en/account", "/sk/account"]) {
   test(`${path} answers a visitor with HTTP 404`, async ({ request }) => {
     const response = await request.get(path, { maxRedirects: 0, headers: browserDocument });
     expect(response.status()).toBe(404);

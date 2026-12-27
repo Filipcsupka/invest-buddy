@@ -42,12 +42,18 @@ const html = async (node: Promise<unknown>) => renderToStaticMarkup((await node)
 
 beforeEach(() => { vi.stubEnv("MARKETS_VIEWS", "on"); auth.header = owner; auth.viewer = null; });
 afterEach(() => { vi.unstubAllEnvs(); auth.viewer = null; data.summaries = []; data.detail = null; data.model = null; data.listModel = null; data.listCalls = []; data.singleCalls = 0; data.runs = []; data.results = { asOf: null, rows: [] }; });
-const passive = () => { auth.viewer = { tier: "free", preview: false, userId: "5", plan: "passive" }; vi.stubEnv("EODHD_PRIVATE_USE", "on"); };
+const free = () => { auth.viewer = { tier: "free", preview: false, userId: "5", plan: "free" }; vi.stubEnv("EODHD_PRIVATE_USE", "on"); };
 
-describe("owner gate", () => {
-  it.each([["no credentials", () => { auth.header = null; }], ["flag off", () => { vi.stubEnv("MARKETS_VIEWS", "off"); }]])("returns 404 with %s", async (_label, setup) => {
-    setup();
+describe("market gate", () => {
+  it("opens indices without credentials and denies the stock screener", async () => {
+    auth.header = null;
     data.summaries = [summary({})];
+    await expect(Indices(params())).resolves.toBeDefined();
+    await expect(Screener({ ...params(), searchParams: Promise.resolve({}) })).rejects.toMatchObject({ digest: expect.stringContaining("404") });
+  });
+
+  it("returns 404 with the market flag off, including for the owner", async () => {
+    vi.stubEnv("MARKETS_VIEWS", "off");
     await expect(Indices(params())).rejects.toMatchObject({ digest: expect.stringContaining("404") });
     await expect(Screener({ ...params(), searchParams: Promise.resolve({}) })).rejects.toMatchObject({ digest: expect.stringContaining("404") });
   });
@@ -127,7 +133,7 @@ describe("indices", () => {
     expect(out).toContain("Šírka trhu");
     expect(out).not.toContain("Price-based only");
   });
-  it("hides stock states and the stock-score distribution details from a Passive viewer, keeping the composite", async () => {
+  it("hides stock states and the stock-score distribution details from a free viewer, keeping the composite", async () => {
     const members = [{ ...member("AIZ", "Criteria broken"), name: "Assurant, Inc." }, member("ABC", "Setup met (>=18)"), member("DEF", "Criteria broken"), member("GHI", "Watch")];
     data.detail = detail({}); data.model = model("GSPC.INDX", members);
     const owner = await html(IndexDetail(params({ symbol: "GSPC" })));
@@ -135,7 +141,7 @@ describe("indices", () => {
     expect(ownerCard.slice(0, 400)).toMatch(/\d+(\.\d+)? \/ 10/);
     const score = owner.match(/<strong class="num">(\d+)<\/strong> \/ 100/)?.[1];
     expect(score).toBeDefined();
-    passive();
+    free();
     const out = await html(IndexDetail(params({ symbol: "GSPC" })));
     expect(out).toContain("Assurant, Inc.");
     expect(out).not.toContain(">Our stock state<");
@@ -150,7 +156,7 @@ describe("indices", () => {
     const members = Array.from({ length: 601 }, (_, i) => member(`C${String(i).padStart(3, "0")}`, "Watch", (601 - i) / 1e5));
     data.detail = detail({}); data.model = model("GSPC.INDX", members);
     const owner = await html(IndexDetail(params({ symbol: "GSPC" })));
-    passive();
+    free();
     const out = await html(IndexDetail(params({ symbol: "GSPC" })));
     for (const page of [owner, out]) {
       expect(page).toContain("600 of 601 constituents shown");

@@ -81,10 +81,9 @@ const sk: typeof en = {
 export type EtfMessages = typeof en;
 export const getEtfMessages = (locale: Locale): EtfMessages => locale === "sk" ? sk : en;
 
-// Owner-only ETF detail from market data. Facts only: no calls, scores or states for these fields.
 const detailEn = {
   tabsLabel: "Fund data sections", overview: "Overview", holdings: "Holdings", exposure: "Exposure", performance: "Performance", dividends: "Dividends",
-  ownerOnly: "Stored fund data for subscribed viewers.", vendorData: "Vendor fund data", vendorLede: "Stored market fund data for this listing.",
+  vendorData: "Vendor fund data", vendorLede: "Stored market fund data for this listing.",
   openVendorData: "Open vendor data", noData: "No data", noStats: "No vendor fund data has been stored for this listing yet.",
   priceChart: "Price history", noBars: "No stored price bars for this listing.", vendorSymbol: "Vendor symbol", asOf: "Data as of", origin: "Collected by",
   originJob: "weekly ETF job", originEnrich: "catalog enrichment",
@@ -102,7 +101,7 @@ const detailEn = {
 };
 const detailSk: typeof detailEn = {
   tabsLabel: "Sekcie údajov o fonde", overview: "Prehľad", holdings: "Zloženie fondu", exposure: "Rozloženie investícií", performance: "Výkonnosť", dividends: "Dividendy",
-  ownerOnly: "Údaje o fonde pre predplatiteľov.", vendorData: "Údaje poskytovateľa o fonde", vendorLede: "Trhové údaje pre túto kotáciu fondu.",
+  vendorData: "Údaje poskytovateľa o fonde", vendorLede: "Trhové údaje pre túto kotáciu fondu.",
   openVendorData: "Zobraziť údaje poskytovateľa", noData: "Bez údajov", noStats: "Pre túto kotáciu fondu zatiaľ nemáme údaje poskytovateľa.",
   priceChart: "Vývoj ceny", noBars: "Pre túto kotáciu fondu nemáme cenové údaje.", vendorSymbol: "Symbol u poskytovateľa", asOf: "Údaje k", origin: "Pôvod údajov",
   originJob: "týždenná aktualizácia ETF", originEnrich: "doplnenie katalógu",

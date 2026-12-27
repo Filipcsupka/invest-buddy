@@ -1,7 +1,6 @@
 import type pg from "pg";
 import type { UserId } from "./users";
 
-/** Stored entitlement tier. `plus` is the Active investor plan; `passive` needs migration 139. */
 export type Tier = "free" | "passive" | "plus";
 export type EntitlementStatus = "active" | "canceled" | "expired";
 export interface Entitlement {
