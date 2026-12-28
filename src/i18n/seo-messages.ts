@@ -21,10 +21,10 @@ export const seoMessages: Record<"en" | "sk", SeoMessages> = {
     titleNoScore: "{label}: not enough data to score",
     description: "{ticker} meets {met} of {rules} as of {date}. State: {state}. Data for {known} of {rules}. Informational screening, not advice.",
     descriptionNoDate: "{ticker} meets {met} of {rules}. State: {state}. Data for {known} of {rules}. Informational screening, not advice.",
-    descriptionNoScore: "{ticker} has not enough data to score as of {date}. Informational screening, not advice.",
+    descriptionNoScore: "{ticker} does not have enough data to score as of {date}. Informational screening, not advice.",
     summary: "As of {date}, {ticker} meets {met} of {rules} in the published screening method. State: {state}. Data covers {known} of {rules}.",
     summaryNoDate: "{ticker} meets {met} of {rules} in the published screening method. State: {state}. Data covers {known} of {rules}.",
-    summaryNoScore: "As of {date}, {ticker} has not enough data to be scored.",
+    summaryNoScore: "As of {date}, {ticker} does not have enough data to be scored.",
   },
   sk: {
     rulesTotal: { one: "{n} pravidla", few: "{n} pravidiel", many: "{n} pravidla", other: "{n} pravidiel" },

@@ -8,8 +8,8 @@ import type { Locale } from "./index";
 type PathCopy = { name: string; plan: string; body: string; action: string; items: string[] };
 
 const en = {
-  title: "Choose your path",
-  lede: "Two ways to use InvestBuddy, depending on how you invest. Both use the same published rules, and neither is personal advice.",
+  title: "Choose a plan",
+  lede: "You can use InvestBuddy in two ways, depending on how you invest. Both use the same published rules, and neither is personal advice.",
   yourPlan: "Your plan",
   included: "Included in your plan",
   lockedNote: "Not in your plan",
@@ -23,7 +23,7 @@ const en = {
     active: {
       name: "Active investor",
       plan: "Plus",
-      body: "For investors who choose individual stocks. Everything that is free, plus the stock screen.",
+      body: "For investors who choose individual stocks. It includes everything in Free, plus the stock screen.",
       action: "Open stocks",
       items: ["Stock scores with every rule", "Stock screen and shortlist", "Company pages"],
     },
@@ -40,7 +40,7 @@ const en = {
 export type PathMessages = typeof en;
 
 const sk: PathMessages = {
-  title: "Vyberte si plán podľa toho, ako investujete",
+  title: "Vyberte si plán",
   lede: "InvestBuddy môžete používať dvoma spôsobmi podľa toho, ako investujete. Oba vychádzajú z rovnakých zverejnených pravidiel a ani jeden neposkytuje osobné poradenstvo.",
   yourPlan: "Váš plán",
   included: "Súčasť vášho plánu",
@@ -55,7 +55,7 @@ const sk: PathMessages = {
     active: {
       name: "Aktívny investor",
       plan: "Plus",
-      body: "Pre investorov, ktorí si vyberajú jednotlivé akcie. Všetko, čo je zadarmo, a navyše Prehľad akcií.",
+      body: "Pre investorov, ktorí si vyberajú jednotlivé akcie. Obsahuje všetko z plánu Zadarmo a navyše Prehľad akcií.",
       action: "Otvoriť akcie",
       items: ["Skóre akcií so všetkými pravidlami", "Prehľad akcií a užší výber", "Stránky firiem"],
     },

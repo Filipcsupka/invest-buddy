@@ -67,7 +67,7 @@ describe("choose your path", () => {
   it.each(["anonymous", "free"] as const)("%s: renders the plans and reads no stock or portfolio data", async (name) => {
     viewer.mockResolvedValue(viewers[name]);
     const html = renderToStaticMarkup(await Dashboard(props("en")));
-    expect(html.includes("Choose your path")).toBe(name !== "anonymous");
+    expect(html.includes("Choose a plan")).toBe(name !== "anonymous");
     expect(html.includes("data-plan-row")).toBe(name === "anonymous");
     expect(scores).not.toHaveBeenCalled();
     expect(portfolio).not.toHaveBeenCalled();
@@ -97,8 +97,8 @@ describe("choose your path", () => {
   });
 
   it.each([
-    ["en", "The stock screen, part of Plus", "Sample data", "Real filings, plain numbers", "Plans", "Compare the plans", ["Free", "Plus", "€9.90 a month"], "A sample scoreboard with invented companies"],
-    ["sk", "Prehľad akcií, súčasť plánu Plus", "Ukážkové údaje", "Skutočné hlásenia, jasné čísla", "Plány", "Porovnať plány", ["Zadarmo", "Plus", "9,90 € mesačne"], "Ukážkový prehľad skóre s vymyslenými firmami"],
+    ["en", "The stock screen, part of Plus", "Sample data", "Revenue from real filings", "Plans", "Compare the plans", ["Free", "Plus", "€9.90 a month"], "A sample scoreboard with invented companies"],
+    ["sk", "Prehľad akcií, súčasť plánu Plus", "Ukážkové údaje", "Tržby zo skutočných hlásení", "Plány", "Porovnať plány", ["Zadarmo", "Plus", "9,90 € mesačne"], "Ukážkový prehľad skóre s vymyslenými firmami"],
   ] as const)("shows a visitor the sample scoreboard, macro calendar and SEC rows first, then one plan row linking to pricing (%s)", async (locale, board, stamp, facts, plans, action, parts, lede) => {
     viewer.mockResolvedValue(viewers.anonymous);
     macro.mockResolvedValue([{ date: new Date().toISOString().slice(0, 10), kind: "CPI", label: "CPI" }]);

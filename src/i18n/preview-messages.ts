@@ -3,11 +3,11 @@ import type { Locale } from "./index";
 const en = {
   stamp: "Sample",
   notes: {
-    filings: "The sample below uses an invented company, invented people and invented filings. It shows the layout, not live data.",
-    headlines: "The sample below uses invented companies and headlines. It shows the layout, not live data.",
-    trades: "The sample below uses invented members, companies and trades. It shows the layout, not live data.",
-    events: "The sample below uses invented companies and events. It shows the layout, not live data.",
-    companies: "The sample below uses invented companies and figures. It shows the layout, not live data.",
+    filings: "The sample below shows the layout with an invented company, invented people and invented filings. It contains no live data.",
+    headlines: "The sample below shows the layout with invented companies and headlines. It contains no live data.",
+    trades: "The sample below shows the layout with invented members, companies and trades. It contains no live data.",
+    events: "The sample below shows the layout with invented companies and events. It contains no live data.",
+    companies: "The sample below shows the layout with invented companies and figures. It contains no live data.",
   },
   insiders: { title: "Sample insider filings", people: ["Sample officer A", "Sample director B", "Sample officer C", "Sample director D"] },
   news: {
@@ -37,11 +37,11 @@ const en = {
 const sk: typeof en = {
   stamp: "Ukážka",
   notes: {
-    filings: "Ukážka nižšie používa vymyslenú firmu, vymyslené osoby a vymyslené hlásenia. Ukazuje rozloženie, nie skutočné údaje.",
-    headlines: "Ukážka nižšie používa vymyslené firmy a titulky. Ukazuje rozloženie, nie skutočné údaje.",
-    trades: "Ukážka nižšie používa vymyslených členov, firmy a obchody. Ukazuje rozloženie, nie skutočné údaje.",
-    events: "Ukážka nižšie používa vymyslené firmy a udalosti. Ukazuje rozloženie, nie skutočné údaje.",
-    companies: "Ukážka nižšie používa vymyslené firmy a čísla. Ukazuje rozloženie, nie skutočné údaje.",
+    filings: "Na ukážke nižšie vidíte rozloženie stránky s vymyslenou firmou, osobami a hláseniami. Neobsahuje skutočné údaje.",
+    headlines: "Na ukážke nižšie vidíte rozloženie stránky s vymyslenými firmami a titulkami. Neobsahuje skutočné údaje.",
+    trades: "Na ukážke nižšie vidíte rozloženie stránky s vymyslenými členmi Kongresu, firmami a obchodmi. Neobsahuje skutočné údaje.",
+    events: "Na ukážke nižšie vidíte rozloženie stránky s vymyslenými firmami a udalosťami. Neobsahuje skutočné údaje.",
+    companies: "Na ukážke nižšie vidíte rozloženie stránky s vymyslenými firmami a číslami. Neobsahuje skutočné údaje.",
   },
   insiders: { title: "Ukážka hlásení insiderov", people: ["Ukážkový člen vedenia A", "Ukážkový člen správnej rady B", "Ukážkový člen vedenia C", "Ukážkový člen správnej rady D"] },
   news: {
@@ -58,8 +58,8 @@ const sk: typeof en = {
     title: "Ukážka zaznamenaných udalostí",
     event: "Zaznamenaná udalosť",
     items: [
-      { happened: ["Štvrťročné tržby rástli rýchlejšie ako v predchádzajúcom štvrťroku.", "Výsledková správa zvýšila celoročný výhľad."], evidence: ["Ukážkové hlásenie 10-Q", "Ukážková výsledková správa"] },
-      { happened: ["Štvrťročné tržby medziročne klesli.", "Výsledková správa znížila celoročný výhľad."], evidence: ["Ukážkové hlásenie 10-Q", "Ukážkové hlásenie 8-K"] },
+      { happened: ["Štvrťročné tržby rástli rýchlejšie ako v predchádzajúcom štvrťroku.", "Firma pri zverejnení výsledkov zvýšila celoročný výhľad."], evidence: ["Ukážkové hlásenie 10-Q", "Ukážkové zverejnenie výsledkov"] },
+      { happened: ["Štvrťročné tržby medziročne klesli.", "Firma pri zverejnení výsledkov znížila celoročný výhľad."], evidence: ["Ukážkové hlásenie 10-Q", "Ukážkové hlásenie 8-K"] },
     ],
   },
   screener: {

@@ -30,7 +30,7 @@ const copy = {
     etfStripEmpty: "Pri poslednom hodnotení sa pásmo nezmenilo pri žiadnom z 50 najvyššie hodnotených fondov.",
     etfStripHistory: "Na porovnanie zatiaľ chýbajú staršie hodnotenia. Zmeny pásiem sa zobrazia po druhom hodnotení.",
     etfTopTitle: "Najvyššie hodnotené ETF",
-    etfTopNote: "Fondy s najvyšším skóre pri poslednom hodnotení, spolu {n}. Hodnotenie je podiel získaných bodov z hodnotených bodov, nie predpoveď.",
+    etfTopNote: "Fondy s najvyšším skóre pri poslednom hodnotení, spolu {n}. Hodnotenie je podiel získaných bodov na hodnotených bodoch, nie predpoveď.",
     etfTile: "{name}, {band}, {score}",
   },
 } as const;

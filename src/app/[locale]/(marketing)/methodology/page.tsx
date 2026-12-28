@@ -189,14 +189,14 @@ async function Methodology({ params }: LocaleParams) {
           </ul>
         </RecordCard>
 
-        <RecordCard id="worked" title={m.methodology.workedTitle} lede={locale === "sk" ? "Ilustračné príklady nezávislých skóre. Nejde o aktuálne hodnotenie konkrétnych firiem." : "Illustrative independent scores. These are not current company assessments."}>
+        <RecordCard id="worked" title={m.methodology.workedTitle} lede={locale === "sk" ? "Ilustračné príklady nezávislých skóre. Nejde o aktuálne hodnotenie konkrétnych firiem." : "Illustrative examples of the two independent scores. They are not current assessments of any company."}>
           <div className="rp-worked">
             <figure aria-label={fill(rp.exampleAria, { n: 1 })}>
-              <figcaption>{locale === "sk" ? "Potvrdené tržby a zisk, slabé technické skóre" : "Confirmed revenue and earnings, weak Technicals"}</figcaption>
+              <figcaption>{locale === "sk" ? "Potvrdené tržby a zisk, slabé technické skóre" : "Confirmed revenue and earnings, weak Technical score"}</figcaption>
               <DualScores locale={locale} scores={example(["revenue-acceleration", "earnings"])} />
             </figure>
             <figure aria-label={fill(rp.exampleAria, { n: 2 })}>
-              <figcaption>{locale === "sk" ? "Vysoké technické skóre, údaje o firme pod prahovou hodnotou" : "Strong technical rally, company data below threshold"}</figcaption>
+              <figcaption>{locale === "sk" ? "Vysoké technické skóre, údaje o firme pod prahovou hodnotou" : "High Technical score, company data below the threshold"}</figcaption>
               <DualScores locale={locale} scores={example(["revenue-acceleration", "above-ma", "uptrend", "green-volume", "dip"])} />
             </figure>
           </div>
@@ -238,7 +238,7 @@ async function Methodology({ params }: LocaleParams) {
               "Náklady (20): výška TER (12) a TER v porovnaní s podobnými fondmi (8).",
               "Veľkosť a vek (12): majetok fondu v EUR (8) a vek fondu (4).",
               "Likvidita (12): medián denného obratu za 20 dní (8) a denné cenové rozpätie (4).",
-              "Štruktúra (10): úplná replikácia získa 4 body, replikácia výberom časti indexu (sampling) alebo fond fondov 3 body a syntetická replikácia 1 bod. Za údaj o UCITS v katalógu fond získa 3 body, a ak údaj chýba, za vhodný domicil 2 body. Za samotný domicil získa najviac 2 body a za uvedený sledovaný index najviac 1 bod. Ak americké akcie tvoria viac ako 50 % fondu, 2 body za domicil získa len fond so sídlom v Írsku. Údaj o replikácii nie je potvrdený emitentom.",
+              "Štruktúra (10): úplná replikácia získa 4 body, replikácia výberom časti indexu (sampling) alebo fond fondov 3 body a syntetická replikácia 1 bod. Ak katalóg označuje fond ako UCITS, fond získa 3 body, pri zápornom údaji 0 bodov. Ak údaj chýba, za vhodný domicil získa 2 body. Za samotný domicil získa najviac 2 body a za uvedený sledovaný index najviac 1 bod. Ak americké akcie tvoria viac ako 50 % fondu, 2 body za domicil získa len fond so sídlom v Írsku. Údaj o replikácii nie je potvrdený emitentom.",
               "Diverzifikácia (14): počet pozícií (4), podiel desiatich najväčších pozícií (4), najväčší sektor (3) a krajina alebo región (3).",
               "Trend (12): cena oproti 200-dňovému kĺzavému priemeru (3), 50-dňový kĺzavý priemer oproti 200-dňovému (2), výnos za 12 mesiacov bez posledného mesiaca (3) a pri akciových fondoch šesťmesačný výnos oproti výnosu porovnávacieho indexu alebo ETF, ak je k dispozícii (4). Svetové fondy sa porovnávajú s cenami ETF v rovnakej mene: ACWI.US alebo URTH.US pre USD, IUSQ.XETRA alebo EUNL.XETRA pre EUR. Pri iných menách porovnanie chýba.",
               "Riziko (12): ročná volatilita (4), Sharpe ratio za tri roky (4) a maximálny pokles za tri roky (4).",
@@ -252,9 +252,9 @@ async function Methodology({ params }: LocaleParams) {
               "Cost (20): absolute TER (12) and TER among comparable funds (8).",
               "Size and age (12): assets in EUR (8) and fund age (4).",
               "Liquidity (12): median 20-day traded value (8) and daily price range (4).",
-              "Structure (10): full replication earns 4 points, sampling or fund of funds 3, and synthetic 1. A UCITS hint earns 3 or eligible domicile fallback 2; domicile and a named index earn up to 2 and 1. For US equity exposure above 50%, only Irish domicile earns the 2 points. Replication text is not issuer-confirmed.",
+              "Structure (10): full replication earns 4 points, sampling or fund of funds 3, and synthetic 1. A catalogue entry that marks the fund as UCITS earns 3 points and a negative entry earns 0. With no entry, an eligible domicile earns 2. Domicile alone earns up to 2 points and a named index up to 1. For US equity exposure above 50%, only Irish domicile earns the 2 points. The replication data is not confirmed by the issuer.",
               "Diversification (14): holdings count (4), top-ten weight (4), largest sector (3) and country or region (3).",
-              "Trend (12): price against the 200-day average (3), 50-day against 200-day average (2), 12-to-1-month return (3) and six-month return against an available benchmark proxy for equity funds (4). World funds use currency-matched ETF price series: ACWI.US or URTH.US for USD, IUSQ.XETRA or EUNL.XETRA for EUR. Other currencies keep a missing benchmark proxy.",
+              "Trend (12): price against the 200-day average (3), 50-day against 200-day average (2), 12-to-1-month return (3) and six-month return against an available benchmark proxy for equity funds (4). World funds use currency-matched ETF price series: ACWI.US or URTH.US for USD, IUSQ.XETRA or EUNL.XETRA for EUR. For other currencies the benchmark proxy is missing.",
               "Risk (12): one-year volatility (4), three-year Sharpe ratio (4) and three-year maximum drawdown (4).",
               "Income (8, distributing funds only): yield (4) and at least four payments in a year or a stated monthly or quarterly frequency (4).",
               "Cost thresholds: TER at or below 0.10 / 0.20 / 0.30 / 0.50 / 0.75% earns 12 / 10 / 8 / 5 / 2 points. TER rank among at least five peers at or below the 25th / 50th / 75th percentile earns 8 / 5 / 2.",

@@ -40,7 +40,7 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | --- | --- | --- |
 | `en.meta.sizingDescription` | Hidden | Illustrative position percentages by account and cash range, with per-name limits and add rules. |
 | `en.home.buildBody` | Visible | Nine core rules make the public percentage. Each checks collected data you can inspect on the company page. Ad hoc catalyst evidence is shown separately. A rejection rule overrides the percentage. |
-| `en.home.leavesOutBody` | Visible | Every visitor sees the same result. There are no position sizes, price targets or personal trade instructions. A score says which published conditions a stock meets today, and it knows nothing about your money or your goals. |
+| `en.home.leavesOutBody` | Visible | Every visitor sees the same result. There are no position sizes, price targets or personal trade instructions. A score shows which published conditions a stock meets today. It does not take your money or goals into account. |
 | `en.trackRecord.hitRate` | Visible | 20-trading-day SPY beat rate: {rate} across {n} measured buy signals. |
 | `en.trackRecord.smallSample` | Visible | {n} buy signals, too few to conclude. |
 | `en.trackRecord.signalTiers.STARTER` | Hidden | Starter |
@@ -51,7 +51,7 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | `en.portfolio.kpiCurrent` | Visible | Return since start |
 | `en.portfolio.chartAria` | Visible | Portfolio and SPY, change in percent since the first date, zero is the starting value |
 | `en.portfolio.benchmarkSince` | Visible | SPY since start |
-| `en.methodology.scoreBody` | Visible | Nine core rules use data collected at least quarterly. The percentage divides points met by points with data among those rules. A core rule without data is omitted and the page shows how many core rules have data. Ad hoc catalyst findings appear separately as a bonus and never change the percentage or displayed band. |
+| `en.methodology.scoreBody` | Visible | Nine core rules use data collected at least quarterly. The percentage is the points met divided by the points with data across those rules. A core rule without data is left out, and the page shows how many core rules have data. Ad hoc catalyst findings appear separately as a bonus and never change the percentage or displayed band. |
 | `en.errors.notFoundBody` | Visible | The address may be mistyped, or the ticker is not in the sample universe. |
 | `en.errors.notFoundBodyLive` | Visible | The address may be mistyped, or the ticker is not in the screening universe. |
 | `en.ideas.tiers.STARTER` | Hidden | Starter, about 1/3 of a full position |
@@ -75,7 +75,7 @@ Each row quotes one current dictionary string containing buy, add, start, reduce
 | `en.sizing.example` | Hidden | For an illustrative EUR 20,000 portfolio with 20% cash, a STARTER tier is 2% of the total portfolio, or EUR 400. The per-name cap is 8%, or EUR 1,600. An ADD_THIRD tier is another 2 percentage points before checking the current holding against that cap. |
 | `en.ownerAllocation.reserve` | Owner | Held for adds |
 | `en.ownerAllocation.monthlyMissing` | Owner | The monthly contribution is missing, so the add reserve and cash-drag note cannot be calculated. |
-| `en.ownerAllocation.historyNote` | Owner | The Flex baseline does not record executed add dates. Adds wait until this month's trade history is confirmed. |
+| `en.ownerAllocation.historyNote` | Owner | Adds wait when the available Flex trade history cannot confirm this month's executions. |
 | `en.ownerAllocation.tiers.STARTER` | Owner | Starter |
 | `en.ownerAllocation.tiers.ADD_THIRD` | Owner | Add |
 | `en.ownerAllocation.tiers.ADD_HALF` | Owner | High-conviction add |

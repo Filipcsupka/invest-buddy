@@ -101,7 +101,7 @@ it("lists a losing month as a plain row, with method line and backtest note", as
   expect(html).toContain("-6.0%");
   expect(html).toContain("SPY, 6 Oct 2026 to 10 Nov 2026");
   expect(html).toContain("Universe: 36 tickers. Log start: 6 Oct 2026. Signals: 3. No costs or slippage are included.");
-  expect(html).toContain("Backtest: not shown");
+  expect(html).toContain("No backtest is shown");
   expect(html).not.toMatch(/loss|losing period|warning/i);
 });
 

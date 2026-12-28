@@ -6,7 +6,7 @@ const en = {
   metaTitle: "Sector map",
   metaDescription: "Tracked tickers grouped by sector, coloured by 1-month or 3-month price change or by the share of published rules met. Informational screening only.",
   title: "Sector map",
-  lede: "The tracked tickers grouped by sector. Each tile shows its value as text and as a colour. Informational screening only.",
+  lede: "Tracked tickers grouped by sector. Each tile shows its value as text and as a colour. Informational screening only.",
   metricLabel: "Colour by",
   metrics: { "1m": "1-month price change", "3m": "3-month price change", rules: "Share of rules met" },
   average: "Sector average",
@@ -29,7 +29,7 @@ const en = {
   treemapRevenue: {
     mapLabel: "Sector map by annual revenue. {n} tickers in {sectors} sectors.",
     legend: "Colour shows the rule state. Area shows the latest annual revenue in USD, as reported in SEC filings.",
-    missing: "Without a reported annual revenue, drawn at the median size: {n}.",
+    missing: "Tickers with no reported annual revenue, drawn at the median size: {n}.",
     tile: "{ticker}, {name}: {state}, annual revenue {revenue} USD",
     tileMissing: "{ticker}, {name}: {state}, no annual revenue reported",
     tableLabel: "Tickers by sector, rule state and annual revenue",
@@ -64,8 +64,8 @@ const sk: typeof en = {
   scale: { down: "Pokles", up: "Rast", flat: "Takmer bez zmeny", none: "Bez údajov", low: "Menej splnených pravidiel", high: "Viac splnených pravidiel" },
   treemapRevenue: {
     mapLabel: "Heatmapa sektorov podľa ročných tržieb. Počet akcií: {n}, počet sektorov: {sectors}.",
-    legend: "Farba ukazuje stav pravidiel. Plocha ukazuje posledné ročné tržby v USD podľa hlásení pre SEC.",
-    missing: "Bez vykázaných ročných tržieb, zobrazené v mediánovej veľkosti: {n}.",
+    legend: "Farba ukazuje stav podľa pravidiel, veľkosť dlaždice posledné ročné tržby v USD podľa hlásení pre SEC.",
+    missing: "Akcie bez vykázaných ročných tržieb, zobrazené vo veľkosti mediánu: {n}.",
     tile: "{ticker}, {name}: {state}, ročné tržby {revenue} USD",
     tileMissing: "{ticker}, {name}: {state}, ročné tržby nie sú vykázané",
     tableLabel: "Akcie podľa sektora, stavu pravidiel a ročných tržieb",

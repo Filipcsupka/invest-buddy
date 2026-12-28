@@ -10,7 +10,7 @@ const en = {
   },
   pricing: {
     title: "Pricing",
-    waitlistTitle: "Get one email when things change",
+    waitlistTitle: "Get one email when InvestBuddy opens",
   },
 };
 
@@ -22,7 +22,7 @@ const sk: LaunchMessages = {
   },
   pricing: {
     title: "Cenník",
-    waitlistTitle: "Jeden e-mail, keď sa niečo zmení",
+    waitlistTitle: "Jeden e-mail, keď InvestBuddy spustíme",
   },
 };
 

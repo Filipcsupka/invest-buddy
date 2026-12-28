@@ -5,7 +5,7 @@ export const profileCopy = {
     tags: { event_driven: "Short-term profile", mixed: "Mixed profile", note: "Event-driven profile: bigger price swings tied to company news. A positive rule status here describes a shorter horizon, not a long-term hold. Informational only." },
     shortNote: "Event-driven profile: a positive rule status on this name describes a shorter horizon, not a long-term hold. Mixed profiles can show both. Informational only, not advice.",
     growers: "Sustained growers", events: "Higher volatility, event-driven",
-    description: "These lists group stored company profiles. The event-driven profile can show bigger price swings and results tied to company news. Status uses the same rules in both lists.",
+    description: "The lists group companies by profile. Companies with the event-driven profile can have bigger price swings and results tied to company news. Status uses the same rules in both lists.",
     empty: "No names in this profile today.", ticker: "Company", status: "Status", profile: "Profile", risk: "Risk facts",
     revenue: "Revenue growth", cap: "Market cap", atr: "ATR", drawdown: "Drawdown", move: "5-day move", volume: "Volume ratio", billions: "bn USD",
     methodTitle: "Company profiles", methodBody: "Profiles describe stored revenue growth, size and price movement. Sustained growth requires four quarters of revenue growth, a large market cap, liquid trading and lower ATR. Higher volatility, event-driven covers smaller companies, larger swings or unusual recent movement. Mixed and No data appear when neither profile applies or inputs are missing. A profile does not change a ticker's status or score.",

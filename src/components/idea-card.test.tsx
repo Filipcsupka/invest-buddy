@@ -133,7 +133,7 @@ describe("idea card without amounts (ADR-001)", () => {
     const out = renderToStaticMarkup(<IdeaCard idea={add} locale="en" showAmounts={false} />);
     expect(out).toContain("NVDA - Buy - 1/3<");
     expect(out).toContain("About 1/3 of a full position");
-    expect(out).toContain("Not an amount and not tailored to you.");
+    expect(out).toContain("It is not an amount and is not tailored to you.");
     expect(out).not.toMatch(/EUR|€|Amount now/);
     const watchOut = renderToStaticMarkup(<IdeaCard idea={watch} locale="en" showAmounts={false} />);
     expect(watchOut).toContain("AMD - Watch<");
