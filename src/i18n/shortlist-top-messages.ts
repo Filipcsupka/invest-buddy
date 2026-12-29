@@ -4,7 +4,7 @@ import type { Theme } from "@/universe/themes";
 const copy = {
   en: {
     title: "Highest ranked by the rules",
-    intro: "The first {n} of {kept} names follow the published screening rules; themes above the {cap}% model portfolio cap come after other names.",
+    intro: "The first {n} of {kept} names follow the published screening rules. Names in themes above the {cap}% model portfolio cap come after the others.",
     columns: { rank: "Rank", ticker: "Ticker", company: "Company score", companyShort: "Company", technical: "Technical score", technicalShort: "Technical", theme: "Theme", notes: "Notes" },
     dataCoverage: "Data {n}/10",
     technicalCoverage: "Technical data {n}/10",
@@ -15,10 +15,10 @@ const copy = {
     lensLine: "Model portfolio: {themes}.",
     lensOtherWeights: "Other shown themes in the model portfolio: {themes}.",
     lensOverSectors: "Sectors above the model portfolio cap: {sectors}.",
-    lensWiden: "The names here widen it with {themes}.",
+    lensWiden: "The names here would broaden the model portfolio with {themes}.",
     lensNoOver: "No named theme in the model portfolio is above {cap}%.",
     lensMissing: "No model portfolio snapshot is stored, so the shortlist order is shown unchanged.",
-    lensSourcePublic: "From the public model portfolio of {date}. Weights are rounded to whole percent; no position sizes. Not personal investment advice.",
+    lensSourcePublic: "From the public model portfolio of {date}. Weights are rounded to whole percent and position sizes are not shown. Not personal investment advice.",
     lensSourceOwner: "From the stored IBKR snapshot of {date}, exact weights.",
     fullShortlist: "Full shortlist ({count})",
     allSetup: "All {state} names ({count})",

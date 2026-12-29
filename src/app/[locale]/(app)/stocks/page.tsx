@@ -70,7 +70,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 }
 
 const copy = {
-  en: { sector: "Sector", score: "Guide score /25", sort: "Sort by", minimum: "From", maximum: "To", all: "Any", f: "Min F", t: "Min T", m: "Min M", held: "Held only", source: "Source", guide: "Guide", discovery: "Discovery", extension: "Extension", apply: "Apply filters", clear: "Clear filters", result: "{count} of {total} tickers", empty: "No tickers match these filters.", sourceNote: "Discovery candidates appear after they have a stored score." },
+  en: { sector: "Sector", score: "Guide score /25", sort: "Sort by", minimum: "From", maximum: "To", all: "Any", f: "Min F", t: "Min T", m: "Min M", held: "Held only", source: "Source", guide: "Guide", discovery: "Discovery", extension: "Extension", apply: "Apply filters", clear: "Clear filters", result: "{count} of {total} tickers", empty: "No tickers match these filters.", sourceNote: "Discovery candidates appear once they have a score." },
   sk: { sector: "Sektor", score: "Celkové skóre /25", sort: "Zoradiť podľa", minimum: "Od", maximum: "Do", all: "Všetky", f: "Min. F", t: "Min. T", m: "Min. M", held: "Iba v portfóliu", source: "Zdroj", guide: "Príručka", discovery: "Nové akcie zo skenera", extension: "Rozšírený výber", apply: "Použiť filtre", clear: "Zrušiť filtre", result: "Zobrazené: {count} z {total}", empty: "Filtrom nezodpovedá žiadna akcia.", sourceNote: "Nové akcie zo skenera sa zobrazia po výpočte skóre." },
 } as const;
 

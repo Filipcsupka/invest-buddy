@@ -9,8 +9,8 @@ Hero with the sample scoreboard (unchanged), then:
 1. The problem in two sentences, the method in numbers, what InvestBuddy is, the AI judge, and where the sample universe stands.
 2. How a score is built (the pinned scroll sequence), followed by the full rule checklist of one sample company.
 3. What you get, area by area, with the signed-in panel preview and a sample scanner.
-4. Real filings, plain numbers (SEC EDGAR).
-5. Everything is on the record: the track record format, the four commitments with their status, data sources, and the comparison table.
+4. Revenue from real filings (SEC EDGAR).
+5. Track record and data sources: the track record format, the four commitments with their status, data sources, and the comparison table.
 6. Plans.
 7. Questions.
 8. Sign-up and sign-in.
@@ -21,7 +21,7 @@ The order follows the pattern most of the stronger landing pages share: state th
 
 | Pattern | Seen at | How it appears here |
 | --- | --- | --- |
-| Pass and fail rows with threshold and value | Simply Wall St, Stock Rover, synthesis item 1 | "One company, every rule": rule, what it needs, stored value, result, points, for one invented company |
+| Pass and fail rows with threshold and value | Simply Wall St, Stock Rover, synthesis item 1 | "The rule checklist for one company": rule, what it needs, stored value, result, points, for one invented company |
 | Neutral state names with the rule count | Synthesis item 2 | Six rule states, each with icon and label; the judge and checklist say "met" and "missed" |
 | Disclaimer next to the score, not only in the footer | Synthesis item 3, Finex FAQ tone | ADR-001 line under the hero board, the score meter and the sign-up block |
 | Method text beside any record chart | Danelfin, Stockopedia, Finax (synthesis) | The track record chart says what it is, that it is invented, and that the real record starts with live data |

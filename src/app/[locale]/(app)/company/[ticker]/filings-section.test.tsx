@@ -46,5 +46,5 @@ it.each(["en", "sk"] as const)("lists the filings with SEC links and says so whe
   expect(html).toContain('id="filings"');
   expect(html).toContain("Jane Doe");
   expect(html).toContain(`href="${event.secUrl}"`);
-  expect(renderToStaticMarkup(<FilingsSection locale={locale} ticker="NVDA" events={[]} viewer={plus} />)).toContain(locale === "en" ? "No displayable Form 4 transactions" : "Zatiaľ nemáme z hlásení Form 4");
+  expect(renderToStaticMarkup(<FilingsSection locale={locale} ticker="NVDA" events={[]} viewer={plus} />)).toContain(locale === "en" ? "There are no Form 4 transactions to show yet" : "Zatiaľ tu nie sú žiadne transakcie z hlásení Form 4");
 });

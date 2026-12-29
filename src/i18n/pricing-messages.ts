@@ -13,7 +13,7 @@ type Row = { label: string; detail: string; free?: string; paid?: string };
 
 const en = {
   compareTitle: "Stock features by plan",
-  compareLede: "The stock area is part of Plus. The Free plan does not include it. Rows marked as not built yet are planned.",
+  compareLede: "The stock area is part of Plus and is not in the Free plan. Rows marked as not built yet are planned.",
   tableCaption: "Stock features in Free and Plus",
   colFeature: "Feature",
   colFree: "Free",
@@ -23,7 +23,7 @@ const en = {
   unlimited: "No limit",
   statusLive: "In the beta today",
   statusPlanned: "Not built yet",
-  paidLede: "More history, finer filters and personal tools. Nothing here changes the rules or the scores.",
+  paidLede: "Plus adds more history, finer filters and personal tools. The rules and the scores stay the same.",
   rows: {
     "score-history": { label: "Score history", detail: "How the score and its parts moved over time for each ticker.", free: "Last {days}", paid: "Full history" },
     "scanner-filters-advanced": { label: "Advanced stock screen filters", detail: "Score range, minimum F, T and M, source and held names, sorting by F, T or M." },
@@ -41,9 +41,9 @@ const en = {
   } as Partial<Record<TierId, Row>>,
   plans: {
     title: "Plans and prices",
-    lede: "Two plans. Free covers ETF ratings, fund pages, indices, the economy page, the calendar and the method. Plus adds stock scores, the stock screen, shortlist and company pages. Plus opens once billing is ready.",
+    lede: "Free covers ETF ratings, fund pages, indices, the economy page, the calendar and the method. Plus adds stock scores, the stock screen, shortlist and company pages. Plus opens once billing is ready.",
     freeName: "Free",
-    freeNote: "No card needed to sign up. Free stays free.",
+    freeNote: "You do not need a card to sign up. The Free plan will stay free of charge.",
     freeAction: "Create free account",
     plusName: "Plus",
     fullScoreHistory: "Full score history",
@@ -72,8 +72,8 @@ const en = {
     },
   },
   locks: {
-    title: "How locks look",
-    lede: "A lock names the plan behind it. These examples use sample data from the stock area.",
+    title: "What a locked section looks like",
+    lede: "Each lock names the plan that opens the section. These examples use sample data from the stock area.",
     badge: "Plus",
     sample: "Sample",
     partOf: "Part of Plus",
@@ -86,11 +86,11 @@ const en = {
     historyTitle: "Score history",
     historyNote: "The full history of each score is part of Plus.",
     teaserTitle: "Rules-met streak",
-    teaserNote: "One sample row shows the column. The streak is part of Plus.",
+    teaserNote: "The sample row shows what the column looks like. The streak is part of Plus.",
     teaserCol: "Days rules met",
   },
   noPriceTitle: "Nothing is for sale yet",
-  noPriceBody: "Paid plans are not open. When they open you see the price and the terms before you pay, and there is no card on file until then.",
+  noPriceBody: "Paid plans are not open yet. When they open, you will see the price and the terms before you pay. Until then we do not ask for a card and keep none on file.",
   adrNote: "Every plan uses the same published rules, and no plan changes a score. This is informational screening and not personal investment advice.",
   days: { one: "{n} day", few: "{n} days", many: "{n} days", other: "{n} days" } as Plural,
 };
@@ -99,7 +99,7 @@ export type PricingMessages = typeof en;
 
 const sk: PricingMessages = {
   compareTitle: "Nástroje na analýzu akcií podľa plánu",
-  compareLede: "Časť Akcie patrí do plánu Plus. Plán Zadarmo ju neobsahuje. Funkcie označené „Pripravujeme“ sú v pláne do budúcna.",
+  compareLede: "Časť Akcie patrí do plánu Plus, plán Zadarmo ju neobsahuje. Funkcie označené „Pripravujeme“ sú plánované.",
   tableCaption: "Nástroje na analýzu akcií v plánoch Zadarmo a Plus",
   colFeature: "Funkcia",
   colFree: "Zadarmo",
@@ -109,12 +109,12 @@ const sk: PricingMessages = {
   unlimited: "Bez obmedzenia",
   statusLive: "V bete už dnes",
   statusPlanned: "Pripravujeme",
-  paidLede: "Dlhšia história, podrobnejšie filtre a osobné nástroje. Pravidlá ani skóre sa tým nemenia.",
+  paidLede: "Plus pridáva dlhšiu históriu, podrobnejšie filtre a osobné nástroje. Pravidlá ani skóre sa tým nemenia.",
   rows: {
     "score-history": { label: "História skóre", detail: "Ako sa pri jednotlivých akciách menilo skóre a jeho zložky.", free: "Posledných {days}", paid: "Celá história" },
     "scanner-filters-advanced": { label: "Rozšírené filtre prehľadu akcií", detail: "Rozsah skóre, minimálne skóre fundamentov, technickej analýzy a makra, zdroj, akcie v portfóliu a zoradenie podľa týchto skóre." },
     "scanner-streak": { label: "Séria dní so splnenými pravidlami a rýchle filtre zmien", detail: "Koľko dní akcia spĺňa pravidlá a pri ktorých akciách splnené pravidlá pribudli alebo ubudli." },
-    "insiders-history": { label: "Staršie obchody insiderov", detail: "Obchody z hlásení Form 4 spred dlhšieho času.", free: "Posledných {days}", paid: "Celá história" },
+    "insiders-history": { label: "Staršie obchody insiderov", detail: "Obchody z hlásení Form 4 aj zo staršieho obdobia.", free: "Posledných {days}", paid: "Celá história" },
     "ideas-list": { label: "Zoznam nápadov", detail: "Podklady k jednotlivým akciám v jednom zozname." },
     "idea-card": { label: "Karta nápadu", detail: "Podrobná karta akcie s podkladmi a zdrojmi." },
     "saved-screens": { label: "Uložené filtre", detail: "Filtre prehľadu akcií si uložíte na ďalšie použitie.", free: "Uložené filtre: {n}", paid: "Uložené filtre: {n}" },
@@ -127,9 +127,9 @@ const sk: PricingMessages = {
   },
   plans: {
     title: "Plány a ceny",
-    lede: "Dva plány. Zadarmo zahŕňa hodnotenie ETF, stránky fondov, indexy, stránku Ekonomika, kalendár a metodiku. Plus pridáva skóre akcií, Prehľad akcií, užší výber a stránky firiem. Plán Plus spustíme, keď budú pripravené platby.",
+    lede: "Plán Zadarmo zahŕňa hodnotenie ETF, stránky fondov, indexy, stránku Ekonomika, kalendár a metodiku. Plus pridáva skóre akcií, Prehľad akcií, užší výber a stránky firiem. Plán Plus spustíme, keď budú pripravené platby.",
     freeName: "Zadarmo",
-    freeNote: "Na registráciu nepotrebujete platobnú kartu. Bezplatný plán zostane bezplatný.",
+    freeNote: "Na registráciu nepotrebujete platobnú kartu. Plán Zadarmo zostane bez poplatkov.",
     freeAction: "Vytvoriť bezplatný účet",
     plusName: "Plus",
     fullScoreHistory: "Celá história skóre",

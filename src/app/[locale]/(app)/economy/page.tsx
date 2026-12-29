@@ -165,7 +165,7 @@ async function Economy({ params, searchParams }: LocaleParams & { searchParams?:
       <RecordCard id="recent" title={e.recentTitle} lede={e.recentLede} meta={<span className="rp-pill">{formatNumber(locale, recent.length)}</span>} flush={recent.length > 0}>
         <EventTable locale={locale} m={m} label={e.recentTitle} events={recent} />
       </RecordCard>
-      <p className={styles.note}>{fill(m.common.source, { source: "Market data economic events" })}</p>
+      <p className={styles.note}>{fill(m.common.source, { source: "Economic events from market data" })}</p>
     </>;
   } else {
     const values = await latestIndicators();
@@ -186,7 +186,7 @@ async function Economy({ params, searchParams }: LocaleParams & { searchParams?:
           })}
         </tr>)}</tbody>
       </DataTable>}
-      <p className={styles.note}>{fill(m.common.source, { source: "Market data macro indicators (World Bank)" })}</p>
+      <p className={styles.note}>{fill(m.common.source, { source: "Macro indicators from market data (World Bank)" })}</p>
     </RecordCard>;
   }
 

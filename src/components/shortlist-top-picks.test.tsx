@@ -66,7 +66,7 @@ describe("top picks block", () => {
       const html = renderToStaticMarkup(<ShortlistTopPicks locale={locale} data={data} limit={2} variant="scanner" />);
       const bot = text(topRow(html, "BOT"));
       expect(bot).toContain(locale === "en" ? "Data 8/10" : "Údaje 8/10");
-      expect(bot).toContain(locale === "en" ? "Earnings report within 5 sessions." : "Blíži sa zverejnenie výsledkov (okno v obchodných dňoch: 5).");
+      expect(bot).toContain(locale === "en" ? "Earnings report within 5 sessions." : "Zverejnenie výsledkov do 5 obchodných dní.");
       expect(bot).toContain(locale === "en" ? "Traded value: Not assessed" : "Denný obrat: Nevyhodnotené");
       expect(bot).not.toContain(locale === "en" ? "Earnings report: Not assessed" : "Zverejnenie výsledkov: Nevyhodnotené");
       expect(topRow(html, "BOT")).toContain("class=\"tag\"");
@@ -91,7 +91,7 @@ describe("top picks block", () => {
     expect(plain).toContain("Model portfolio: 45% AI and semiconductors and 34% Cybersecurity.");
     expect(plain).toContain("Other shown themes in the model portfolio: 20% Cloud and software.");
     expect(plain).toContain("Sectors above the model portfolio cap: 100% Technology.");
-    expect(plain).toContain("The names here widen it with");
+    expect(plain).toContain("The names here would broaden the model portfolio with");
     expect(topRow(html, "CHIP")).toContain("Over 25% model portfolio cap");
     expect(topRow(html, "CHIP")).toContain("Technology over 30% sector cap");
     expect(topRow(html, "SAAS")).toContain("Technology over 30% sector cap");

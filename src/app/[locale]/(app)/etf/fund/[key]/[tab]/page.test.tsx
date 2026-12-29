@@ -61,8 +61,8 @@ it("renders each tab with its empty state", async () => {
   process.env.DATA_MODE = "fixture";
   viewable.mockReturnValue(true);
   detail.mockResolvedValue(fundView({ ...empty, stats: { ...stats, holdingsListed: 10 }, holdings: [{ position: 1, symbol: "NVDA", exchange: "US", name: "NVIDIA Corporation", weightPct: 5.67, sector: "Technology", country: "United States" }] }));
-  expect(renderToStaticMarkup(await Page(props("holdings")))).toContain("Stored holdings");
-  expect(renderToStaticMarkup(await Page(props("exposure")))).toContain("No stored data for this block.");
+  expect(renderToStaticMarkup(await Page(props("holdings")))).toContain("Fund holdings");
+  expect(renderToStaticMarkup(await Page(props("exposure")))).toContain("No data for this section.");
   expect(renderToStaticMarkup(await Page(props("performance")))).toContain("12.20 %");
   expect(renderToStaticMarkup(await Page(props("dividends")))).toContain("Accumulating funds pay none.");
 });

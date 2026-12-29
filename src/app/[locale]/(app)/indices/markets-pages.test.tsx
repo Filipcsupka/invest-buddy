@@ -111,7 +111,7 @@ describe("indices", () => {
     expect(out).toContain("<td>Criteria broken</td>");
     expect(out).toContain("Assurant, Inc.");
     expect(out).toContain("1 constituent");
-    expect(out).not.toContain("Details for Active plan");
+    expect(out).not.toContain("Details are in the Plus plan");
     expect(out).not.toMatch(/eodhd/i);
     expect(data.singleCalls).toBe(1);
   });
@@ -148,7 +148,7 @@ describe("indices", () => {
     expect(out).not.toContain("<td>Criteria broken</td>");
     expect(out).not.toContain("Conditions met");
     const card = out.slice(out.indexOf("Stock-score distribution"));
-    expect(card.slice(0, 400)).toContain("Details for Active plan.");
+    expect(card.slice(0, 400)).toContain("Details are in the Plus plan.");
     expect(card.slice(0, 400)).not.toMatch(/\/ 10</);
     expect(out).toContain(`<strong class="num">${score}</strong> / 100`);
   });
@@ -193,6 +193,6 @@ describe("screener", () => {
   it("falls back to the first preset and says when nothing is stored", async () => {
     const out = await html(Screener({ ...params(), searchParams: Promise.resolve({ preset: "bogus" }) }));
     expect(out).toContain("US, market cap over 200 bn");
-    expect(out).toContain("has not been stored yet");
+    expect(out).toContain("has not run yet");
   });
 });

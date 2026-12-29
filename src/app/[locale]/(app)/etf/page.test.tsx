@@ -84,7 +84,7 @@ it("shows the model research table and its call filter to the owner only", async
 it("shows honest empty states without a database", async () => {
   process.env.DATA_MODE = "db";
   let html = await render("en");
-  expect(html).toContain("No current rating run is stored yet.");
+  expect(html).toContain("No current rating is available yet.");
   expect(html).toContain("No fund has a current rating yet.");
   expect(html).toContain("The ETF catalog has not been loaded yet");
   expect(html).not.toContain("SAMPLE DATA");

@@ -16,7 +16,7 @@ const en = {
   },
   lock: {
     title: "Part of the Paid tier",
-    behind: "Behind this card",
+    behind: "In this section",
     statusKept: "The status stays visible on every tier.",
     plans: "See the planned tiers",
   },
@@ -46,7 +46,7 @@ const en = {
     empty: "No state changed in the last session.",
   },
   shell: {
-    builtFor: "Built for investors in Slovakia and the Czech Republic. In Slovak and English.",
+    builtFor: "For investors in Slovakia and the Czech Republic, in Slovak and English.",
     openMenu: "Open menu",
     closeMenu: "Close menu",
     collapseSide: "Collapse sidebar",
@@ -162,7 +162,7 @@ const sk: typeof en = {
     empty: "Počas posledného obchodného dňa sa nezmenil žiadny stav.",
   },
   shell: {
-    builtFor: "Pre investorov na Slovensku a v Česku. V slovenčine a angličtine.",
+    builtFor: "Pre investorov na Slovensku a v Česku, v slovenčine a angličtine.",
     openMenu: "Otvoriť menu",
     closeMenu: "Zavrieť menu",
     collapseSide: "Zbaliť bočný panel",

@@ -38,8 +38,8 @@ it("names the ETF track record separately from ETF ratings", async () => {
 it.each([
   ["en", "etf/track-record", "Owner only", "No plan opens this page", "Sign in"],
   ["en", "sizing", "Owner only", "No plan opens this page", "Sign in"],
-  ["sk", "etf/track-record", "Len pre vlastníka", "Túto stránku neotvára žiadny plán", "Prihlásiť sa"],
-  ["sk", "sizing", "Len pre vlastníka", "Túto stránku neotvára žiadny plán", "Prihlásiť sa"],
+  ["sk", "etf/track-record", "Len pre vlastníka", "Táto stránka nie je súčasťou žiadneho plánu", "Prihlásiť sa"],
+  ["sk", "sizing", "Len pre vlastníka", "Táto stránka nie je súčasťou žiadneho plánu", "Prihlásiť sa"],
 ] as const)("shows an owner-only page as owner only, with no plan, price or account offer (%s %s)", async (locale, page, label, note, signIn) => {
   process.env.EODHD_PRIVATE_USE = "on";
   const html = await render(locale, page);
@@ -55,7 +55,7 @@ it.each([
 it.each([
   ["stocks", "stocks", "The stock screen, part of Plus", "Stock screen"],
   ["scanner", "scanner", "The stock screen, part of Plus", "Stock screen"],
-  ["company", "company", "One company, every rule", "Stock screen"],
+  ["company", "company", "The rule checklist for one company", "Stock screen"],
   ["heatmap", "heatmap", "Where the sample universe stands", "Sector map"],
   ["track-record", "track-record", "How the track record will look", "Track record"],
   ["dashboard", "stocks", "The stock screen, part of Plus", "Dashboard"],
