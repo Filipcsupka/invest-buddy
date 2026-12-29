@@ -13,7 +13,7 @@ for (const locale of locales) {
         await preparePage(page, width, theme);
         await page.goto(`/${locale}/dashboard`);
         await expect.poll(() => navRoutes(page, locale)).toEqual(routes.map((route) => `/${locale}/${route}`).sort());
-        for (const route of ["", ...routes]) await capture(page, locale, `/${locale}${route ? `/${route}` : ""}`, theme, width, false);
+        for (const route of ["", ...routes]) await capture(page, locale, `/${locale}${route ? `/${route}` : ""}`, theme, false);
       });
     }
   }

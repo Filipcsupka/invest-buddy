@@ -16,7 +16,7 @@ for (const locale of locales) {
         await page.goto(`/${locale}/dashboard`);
         await expect(page.locator('nav[data-audience="owner"]').first()).toBeAttached();
         await expect.poll(() => navRoutes(page, locale)).toEqual(routes.map((route) => `/${locale}/${route}`).sort());
-        for (const route of ["", ...routes, ...ownerPages]) await capture(page, locale, `/${locale}${route ? `/${route}` : ""}`, theme, width, true);
+        for (const route of ["", ...routes, ...ownerPages]) await capture(page, locale, `/${locale}${route ? `/${route}` : ""}`, theme, true);
       });
       test(`markets visitor navigation ${locale} ${width} ${theme}`, async ({ browser }) => {
         test.setTimeout(240_000);
@@ -26,7 +26,7 @@ for (const locale of locales) {
           await preparePage(page, width, theme);
           await page.goto(`/${locale}/dashboard`);
           await expect.poll(() => navRoutes(page, locale)).toEqual(visitorRoutes.map((route) => `/${locale}/${route}`).sort());
-          for (const route of ["", ...visitorRoutes]) await capture(page, locale, `/${locale}${route ? `/${route}` : ""}`, theme, width, false);
+          for (const route of ["", ...visitorRoutes]) await capture(page, locale, `/${locale}${route ? `/${route}` : ""}`, theme, false);
         } finally {
           await context.close();
         }
