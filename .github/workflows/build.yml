@@ -163,7 +163,6 @@ jobs:
             test-results/
             /tmp/perf-probe.json
             /tmp/perf-probe-server.log
-            e2e/*-snapshots/
           retention-days: 7
 
   secret-scan:
