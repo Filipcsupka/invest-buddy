@@ -389,7 +389,6 @@ function mockWeb({ skipDay = false, skipHash = false, inputOverride = null, dail
       const send = (o, status = 200) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
       if (req.method === "POST" && req.url === "/api/ingest/job-runs") { seen.jobRuns.push(JSON.parse(body)); return send({ recorded: true }); }
       if (req.method === "POST" && req.url === "/api/ingest/ideas") { seen.posts.push(JSON.parse(body)); return send({ recorded: true, stored: 1 }); }
-      if (req.method === "GET" && req.url === "/api/ingest/ai-budget") return send({ tokensPerDayUtcByKind: {} });
       if (req.method === "GET" && req.url === "/api/ingest/ai-budget?report=daily") return send({ tokens: dailyTokens });
       if (req.method === "POST" && req.url === "/api/ingest/ai-budget") { seen.budgets.push(JSON.parse(body)); return send({ allowed: true }); }
       if (req.url.startsWith("/api/ingest/judge-input")) { seen.gets.push(req.url); return send(inputOverride ?? input()); }
@@ -643,7 +642,7 @@ test("dry run with an input file works offline without a model call", async () =
   const file = join(mkdtempSync(join(tmpdir(), "judge-in-")), "input.json"); writeFileSync(file, JSON.stringify(input()));
   const r = await runJudge(["--as-of", "2026-10-05", "--dry-run", "--input-file", file], { s, env: { INGEST_TOKEN: "", HOME: "/nonexistent" } });
   assert.equal(r.code, 0, r.err);
-  assert.match(r.err, /offline dry run: 2 signals; expected .*0 model calls/);
+  assert.match(r.err, /offline dry run: 2 signals; 0 model calls/);
   assert.equal(s.calls().length, 0);
 });
 
@@ -653,7 +652,7 @@ test("dry run with live input makes no model call or ingest write", async () => 
   try {
     const r = await runJudge(["--as-of", "2026-10-05", "--dry-run", "--base-url", web.base], { s });
     assert.equal(r.code, 0, r.err);
-    assert.match(r.err, /dry run: 2 signals; expected .*0 model calls/);
+    assert.match(r.err, /dry run: 2 signals; 0 model calls/);
     assert.equal(s.calls().length, 0);
     assert.ok(web.seen.gets.some((url) => url.startsWith("/api/ingest/judge-input")));
     assert.equal(web.seen.posts.length, 0);
@@ -749,7 +748,6 @@ for (const mode of ["partial", "all-fail", "omitted", "partial-omitted", "hard-e
         const page = url.searchParams.get("symbols").split(",");
         return send(input({ symbols: page.map((symbol) => ctx(symbol, [U1, U2])), signals: page.map((symbol) => sig(symbol)) }));
       }
-      if (url.pathname === "/api/ingest/ai-budget" && req.method === "GET") return send({ tokensPerDayUtcByKind: {} });
       if (url.pathname === "/api/ingest/ai-budget") return send({ recorded: true });
       if (url.pathname === "/api/ingest/ideas") { posts.push(JSON.parse(body)); return send({ recorded: true, stored: posts.at(-1).ideas.length }); }
       send({ error: "not found" });
@@ -786,7 +784,6 @@ for (const invalid of [false, true]) test(`a failed ideas POST (${invalid ? "all
     if (url.pathname === "/api/ingest/gate" && req.method === "POST") consumed = true;
     if (url.pathname === "/api/ingest/universe") return res.end(JSON.stringify({ instruments: [], endedMembers: [] }));
     if (url.pathname === "/api/ingest/judge-input") return res.end(JSON.stringify(input({ symbols: [ctx("NVDA", [U1, U2])], signals: [sig("NVDA")] })));
-    if (url.pathname === "/api/ingest/ai-budget" && req.method === "GET") return res.end(JSON.stringify({ tokensPerDayUtcByKind: {} }));
     if (url.pathname === "/api/ingest/ideas") { res.statusCode = 500; return res.end(JSON.stringify({ error: "unavailable" })); }
     res.end(JSON.stringify({ recorded: true }));
   });
@@ -848,7 +845,6 @@ for (const mode of ["preceding-score", "ten-day-score", "old-score", "future-sco
     if (url.pathname === "/api/ingest/gate") { consumed = true; return send({ recorded: true }); }
     if (url.pathname === "/api/ingest/universe") return send({ instruments: [], endedMembers: [] });
     if (url.pathname === "/api/ingest/judge-input") return send(input({ symbols: [context], signals: [sig("NVDA")] }));
-    if (url.pathname === "/api/ingest/ai-budget" && req.method === "GET") return send({ tokensPerDayUtcByKind: {} });
     if (url.pathname === "/api/ingest/ideas") posts.push(JSON.parse(text));
     return send({ recorded: true });
   });
@@ -879,7 +875,7 @@ test("the judge honors the configured daily token ceiling before a model call", 
   } finally { await web.close(); }
 });
 
-test("a 69-symbol gate advances one page at a time and stops at the monthly cap", async () => {
+test("a 69-symbol gate resumes paging after a daily ceiling stop", async () => {
   const symbols = Array.from({ length: 69 }, (_, i) => `S${String(i).padStart(2, "0")}`);
   const remaining = [...symbols];
   const completed = [];
@@ -906,7 +902,7 @@ test("a 69-symbol gate advances one page at a time and stops at the monthly cap"
         requested.push(page);
         return send(input({ symbols: page.map((symbol) => ctx(symbol, [U1, U2])), signals: page.map((symbol) => sig(symbol)), previousIdeas: unchanged ? page.map((symbol) => ({ symbol, signature: sig(symbol).signature })) : [] }));
       }
-      if (url.pathname === "/api/ingest/ai-budget" && req.method === "GET") return send({ tokensPerDayUtcByKind: { judge: { [new Date().toISOString().slice(0, 10)]: completed.length ? 49000 : 0 } } });
+      if (url.pathname === "/api/ingest/ai-budget" && req.method === "GET" && url.searchParams.get("report") === "daily") return send({ tokens: completed.length ? 110 : 0 });
       if (url.pathname === "/api/ingest/ai-budget") return send({ recorded: true });
       if (url.pathname === "/api/ingest/ideas") return send({ recorded: true });
       send({ error: "not found" });
@@ -915,17 +911,17 @@ test("a 69-symbol gate advances one page at a time and stops at the monthly cap"
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
     const base = `http://127.0.0.1:${server.address().port}`;
-    const result = await runJudge(["--gate-from-db", "--base-url", base], { s, env: { AI_JUDGE_MONTHLY_TOKEN_CAP: "50000", CLAUDE_CODE_OAUTH_TOKEN: "" } });
+    const env = { AI_DAILY_TOKEN_CEILING: "110", CLAUDE_CODE_OAUTH_TOKEN: "" };
+    const result = await runJudge(["--gate-from-db", "--base-url", base], { s, env });
     assert.equal(result.code, 5, result.err);
     assert.deepEqual(requested.map((page) => page.length), [12, 12]);
     assert.equal(universeCalls, 1);
     assert.deepEqual(completed, [symbols.slice(0, 12)]);
     assert.deepEqual(remaining, symbols.slice(12));
     assert.equal(s.calls().length, 1);
-    assert.match(result.err, /monthly token cap/);
-    assert.match(result.err, /expected .* for attempt 1/);
+    assert.match(result.err, /daily token ceiling reached/);
     unchanged = true;
-    const resumed = await runJudge(["--gate-from-db", "--base-url", base], { s, env: { AI_JUDGE_MONTHLY_TOKEN_CAP: "50000", CLAUDE_CODE_OAUTH_TOKEN: "" } });
+    const resumed = await runJudge(["--gate-from-db", "--base-url", base], { s, env });
     assert.equal(resumed.code, 0, resumed.err);
     assert.equal(universeCalls, 2);
     assert.deepEqual(completed.map((page) => page.length), [12, 12, 12, 12, 12, 9]);
