@@ -38,7 +38,7 @@ ETF pick pages and the ETF track record contain the owner's research. `etfPickOw
 | Segment id | Page | What it shows | Tier | Legal gate |
 | --- | --- | --- | --- | --- |
 | `scanner-rows-full` | Scanner | Result rows, every ticker | free | None |
-| `scanner-filters-advanced` | Scanner | Score range, minimum F, T and M, source and held filters, sort by F, T or M | paid, lock | None |
+| `scanner-filters-advanced` | Stocks | Source and held filters, sorting by company data, technical score, evidence coverage, verdict, ticker or sector | paid, lock | None |
 | `scanner-streak` | Scanner | Rules-met streak in days, gained and lost counts, change presets | paid, lock | None |
 | `insiders-history` | Insiders | Events older than the free window (180 days) | paid, depth-limited | `INSIDERS_PAGE` |
 | `score-history` | Company | Total score by scan day, parts and state | paid, depth-limited (90 days free) | None |
@@ -64,6 +64,7 @@ The ETF catalog and indices page show a Plus card for stock scores to viewers wi
 ## Pages and routes
 
 - `/scanner` redirects to `/stocks`. The stock route needs Active or owner access. Filtered URLs and `?view=` previews are not in the sitemap.
+- On Stocks, the owner can filter by Guide score out of 25, filter or sort by F, T and M, and see the Core rules column.
 - `/pricing` shows Free and Plus with prices, a VAT note and tables for area access and stock features. The stock comparison reads from `src/config/tiers.ts`. Plus shows "Opens soon" and links to the waitlist.
 - Locked text is not in the HTML for a free viewer, so crawlers see the free version.
 

@@ -9,17 +9,19 @@
 .group { display: grid; gap: var(--s2); min-width: 0; }
 .groupTitle { margin: 0; font-family: var(--display); font-size: var(--t-base); font-weight: 800; }
 .markers { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.noSignal { display: block; color: var(--ink-2); font-size: var(--t-xs); overflow-wrap: anywhere; }
 .compact { display: grid; gap: var(--s1); margin: 0; padding: 0; list-style: none; font-size: var(--t-sm); }
 .compact > li { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: baseline; min-width: 0; }
+.compact > li > :global(.kit-scorepair) { flex: 0 1 14rem; }
+.scoreCell { min-width: 12rem; }
 .rank { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .dropped > summary { cursor: pointer; font-weight: 600; }
 .topTable { table-layout: fixed; min-width: 49rem; }
 .rankCol { width: 5%; }
 .nameCol { width: 16%; }
-.scoreCol { width: 12%; }
+.scoreCol { width: 24%; }
 .themeCol { width: 28%; }
 .notesCol { width: 27%; }
-.topTable thead th:nth-child(3), .topTable thead th:nth-child(4), .topTable tbody td:nth-child(3), .topTable tbody td:nth-child(4) { text-align: right; font-variant-numeric: tabular-nums; }
 .topName { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; white-space: nowrap; }
 .topName :global(.company-name) { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .themeCell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -33,7 +35,7 @@
   .topTable thead th, .topTable tbody th, .topTable tbody td { padding-inline: var(--s1); }
   .rankCol { width: 8%; }
   .nameCol { width: 44%; }
-  .scoreCol { width: 24%; }
+  .scoreCol { width: 48%; }
   .mobileScoreLabel { display: inline; }
   .topTable .mobileNotes { display: flex; margin-top: var(--s1); }
   .mobileNotes :global(.tag) { max-width: 100%; white-space: normal; }

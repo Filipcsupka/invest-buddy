@@ -14,14 +14,15 @@ import { DataStatus } from "@/components/data-status";
 import { PaywallSegment } from "@/components/paywall-segment";
 import Link from "next/link";
 import { IntentLink } from "@/components/kit/intent-link";
-import { CountUp, DataTable } from "@/components/kit";
+import { CountUp, DataTable, VerdictChip } from "@/components/kit";
 import { JumpTabs, KpiCard, KpiRow, RecordCard, RecordHead } from "@/components/record-parts";
 import { getRecordPagesMessages } from "@/i18n/record-pages-messages";
 import "@/components/record-pages.css";
 import { fill, formatDate, formatNumber, formatPercent, getMessages, intlTag, plural, type Locale } from "@/i18n";
 import { pageMetadata } from "@/i18n/metadata";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
-import { recordSignalLabel } from "@/i18n/record-signal";
+import { recordSignalDisplay } from "@/i18n/record-signal";
+import { decisionWords } from "@/i18n/ticker-decision";
 import { flags } from "@/config/flags";
 import { WINDOWS } from "@/track-record/measure";
 import { periodTable } from "@/track-record/period-table";
@@ -57,6 +58,7 @@ async function TrackRecord({ params, searchParams }: Props) {
   const m = getMessages(locale);
   const query = (await searchParams) ?? {};
   if (process.env.DATA_MODE !== "fixture") {
+    const adviceOutput = flags().ADVICE_OUTPUT;
     const [record, instruments] = await Promise.all([recordHistory(), instrumentUniverse()]);
     const benchmark = await recordBenchmark(record.firstDate, record.lastDate);
     const universe = instruments.length;
@@ -144,12 +146,16 @@ async function TrackRecord({ params, searchParams }: Props) {
         </DataTable>
       </RecordCard></PaywallSegment>}
       <PaywallSegment id="track-record-signals"><RecordCard id="signals" title={m.trackRecord.signalsTitle} flush={record.signals.length > 0}>
-        {record.signals.length === 0 ? <p className="rp-empty">{record.snapshotCount === 0 ? m.trackRecord.empty : m.trackRecord.noSignals}</p> : <DataTable label={m.trackRecord.signalsTitle} density="compact">
-          <thead><tr><th scope="col">{m.trackRecord.date}</th><th scope="col">{m.trackRecord.ticker}</th><th scope="col">{flags().ADVICE_OUTPUT ? m.trackRecord.state : m.trackRecord.stateOnly}</th>{WINDOWS.map((days) => <th scope="col" key={days}>{m.trackRecord[`return${days}`]}</th>)}</tr></thead>
-          <tbody>{pageSignals.map((signal) => <tr key={signal.id}>
-            <td>{formatDate(locale, signal.asOf)}</td><th scope="row">{signal.ticker}</th><td>{recordSignalLabel(locale, signal)}</td>
-            {WINDOWS.map((days) => <td key={days}>{signal.windows[days] ? fill(m.trackRecord.returnCell, { stock: formatPercent(locale, signal.windows[days]!.stock), excess: formatPercent(locale, signal.windows[days]!.excess) }) : <span className="muted">{m.trackRecord.pending}</span>}</td>)}
-          </tr>)}</tbody>
+        {record.signals.length === 0 ? <p className="rp-empty">{record.snapshotCount === 0 ? m.trackRecord.empty : m.trackRecord.noSignals}</p> : <DataTable label={m.trackRecord.signalsTitle} className="rp-signal-table" density="compact">
+          <thead><tr><th scope="col">{m.trackRecord.date}</th><th scope="col">{m.trackRecord.ticker}</th><th scope="col" className="rp-signal-assessment">{decisionWords(locale).decision}</th>{WINDOWS.map((days) => <th scope="col" key={days}>{m.trackRecord[`return${days}`]}</th>)}</tr></thead>
+          <tbody>{pageSignals.map((signal) => {
+            const { verdict, label } = recordSignalDisplay(locale, signal, adviceOutput);
+            return <tr key={signal.id}>
+              <td>{formatDate(locale, signal.asOf)}</td><th scope="row">{signal.ticker}</th>
+              <td className="rp-signal-assessment">{verdict ? <VerdictChip verdict={verdict} label={label} size="sm" /> : label}</td>
+              {WINDOWS.map((days) => <td key={days}>{signal.windows[days] ? fill(m.trackRecord.returnCell, { stock: formatPercent(locale, signal.windows[days]!.stock), excess: formatPercent(locale, signal.windows[days]!.excess) }) : <span className="muted">{m.trackRecord.pending}</span>}</td>)}
+            </tr>;
+          })}</tbody>
         </DataTable>}
         {signalPages > 1 && <nav aria-label={m.trackRecord.signalsTitle} className="rp-pages">
           {signalPage > 1 ? <Link className="button secondary" href={signalsHref(signalPage - 1)} prefetch={false}>{m.scanner.previousPage}</Link> : null}

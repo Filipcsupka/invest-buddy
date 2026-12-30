@@ -8,10 +8,10 @@ describe("ScannerBento", () => {
   const labels = { setup: "Conditions met", drawdown: "Buy on drawdown", watch: "Watching", wait: "Waiting", ignore: "Not now", broken: "Criteria broken", insufficient: "Not enough data" };
 
   it("renders one named anchor per state with the right count and share", () => {
-    const markup = renderToStaticMarkup(<ScannerBento locale="en" counts={counts} total={8} labels={labels} href={(state: ScannerState) => `/en/scanner?state=${state}#scanner-group-${state}`} />);
+    const markup = renderToStaticMarkup(<ScannerBento locale="en" counts={counts} total={8} labels={labels} href={(state: ScannerState) => `/en/stocks?state=${state}`} />);
     expect(markup).toContain('aria-label="Tickers by current verdict"');
     for (const state of ["setup", "drawdown", "watch", "wait", "broken", "insufficient"] as const) {
-      expect(markup).toContain(`href="/en/scanner?state=${state}#scanner-group-${state}"`);
+      expect(markup).toContain(`href="/en/stocks?state=${state}#scanner-results"`);
       expect(markup).toContain(`aria-label="Show ${counts[state]} ${counts[state] === 1 ? "ticker" : "tickers"} in ${labels[state]}"`);
     }
     expect(markup).toContain('style="width:37.5%"');
@@ -19,7 +19,7 @@ describe("ScannerBento", () => {
   });
 
   it("uses Slovak labels and range copy", () => {
-    const markup = renderToStaticMarkup(<ScannerBento locale="sk" counts={counts} total={8} labels={{ ...labels, setup: "Podmienky splnené", drawdown: "Nákup po poklese" }} href={(state: ScannerState) => `/sk/scanner?state=${state}#scanner-group-${state}`} />);
+    const markup = renderToStaticMarkup(<ScannerBento locale="sk" counts={counts} total={8} labels={{ ...labels, setup: "Podmienky splnené", drawdown: "Nákup po poklese" }} href={(state: ScannerState) => `/sk/stocks?state=${state}`} />);
     expect(markup).toContain('aria-label="Akcie podľa aktuálneho vyhodnotenia"');
     expect(markup).toContain('aria-label="Zobraziť 3 akcie v stave „Podmienky splnené“"');
     expect(markup).toContain('aria-label="Zobraziť 1 akciu v stave „Nákup po poklese“"');

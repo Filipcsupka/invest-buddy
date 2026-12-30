@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { buildShortlist, sectorConcentration, type ShortlistInput } from "@/engine/shortlist";
+import { dualScore } from "@/engine/dual-score";
 import type { ShortlistData } from "@/data/shortlist";
+import { dualAssessment } from "@/i18n/dual-score";
 import { groupOrder, methodText, rowMarkers, sectorGroupLabel, ShortlistLock, ShortlistView, tieBreakValue } from "./shortlist-view";
 
 const bars = (end: number) => Array.from({ length: 64 }, (_, i) => { const close = 50 + (end - 50) * i / 63; return { close, high: close * 1.01, low: close * 0.99, volume: 1_000_000 }; });
@@ -42,6 +44,35 @@ describe("shortlist view", () => {
     expect(html).toContain(methodText("en"));
     expect(methodText("en")).toContain("at least 23 of 25 points with data");
     expect(methodText("en")).toContain("top 20%");
+  });
+
+  it.each(["en", "sk"] as const)("shows the score pair with coverage and no assessment sentence (%s)", (locale) => {
+    const scores = { TOP: dualScore([{ id: "revenue-acceleration", matched: true }, { id: "above-ma", matched: true }]) };
+    for (const compact of [false, true]) {
+      const html = renderToStaticMarkup(<ShortlistView locale={locale} data={{ ...data([input("TOP")]), scores }} compact={compact} />);
+      const plain = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+      expect(plain).toContain(locale === "en" ? "Company 4/10" : "Firma 4/10");
+      expect(plain).toContain(locale === "en" ? "Technical 3/10" : "Technika 3/10");
+      expect(html).toContain(locale === "en" ? 'aria-label="Data coverage: 4/10"' : 'aria-label="Dostupnosť údajov o firme: 4/10"');
+      expect(html).not.toContain(dualAssessment(locale, scores.TOP));
+    }
+  });
+
+  it.each(["en", "sk"] as const)("labels each collect-only row alongside its rank explanation (%s)", (locale) => {
+    const view = data([
+      input("CORE", { percent: 80 }), input("EXT", { collectOnly: true, percent: 95 }),
+      input("NEXT", { collectOnly: true, percent: 94 }),
+      input("HEALTH", { collectOnly: true, percent: 85, sector: "Healthcare" }),
+    ]);
+    const html = renderToStaticMarkup(<ShortlistView locale={locale} data={view} />);
+    const rows = new Map([...html.matchAll(/<tr data-ticker="([A-Z]+)">(.*?)<\/tr>/g)].map(([, ticker, row]) => [ticker, row]));
+    expect([...rows.keys()]).toEqual(["CORE", "EXT", "NEXT", "HEALTH"]);
+    const label = locale === "en" ? "No signal yet (collect-only list)" : "Zatiaľ bez signálu (iba zber údajov)";
+    expect(rows.get("CORE")).not.toContain(label);
+    for (const ticker of ["EXT", "NEXT", "HEALTH"]) {
+      expect(rows.get(ticker)?.split(label)).toHaveLength(2);
+    }
+    expect(rows.get("HEALTH")).toContain(locale === "en" ? "First in this sector group" : "Prvá vo svojej sektorovej skupine");
   });
 
   it("formats each tie-breaker value", () => {

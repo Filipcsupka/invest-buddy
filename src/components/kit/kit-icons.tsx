@@ -32,6 +32,13 @@ export const IconPlay = (p: Props) => (
   </Icon>
 );
 
+export const IconHeld = (p: Props) => (
+  <Icon {...p}>
+    <rect x="2.5" y="5" width="11" height="8" />
+    <path d="M6 5V3h4v2M2.5 8.5h11" />
+  </Icon>
+);
+
 /** Rule result marks. Each path has pathLength 1 so the check-in motion can draw it. */
 export function ResultMark({ result }: { result: "pass" | "fail" | "none" }) {
   return (

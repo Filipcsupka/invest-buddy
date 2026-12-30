@@ -9,30 +9,17 @@
 }
 
 /* ── Hero ───────────────────────────────────────────────── */
-.company .company-head.co-hero {
+.co-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  grid-template-areas: "id dial" "foot foot";
-  gap: var(--s5) var(--s7);
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s5);
   padding: var(--s6);
   border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
   background: radial-gradient(ellipse 60% 120% at 100% 0%, var(--signal-tint), transparent 70%), var(--sheet);
   box-shadow: var(--shadow-1), var(--edge-light);
 }
-.company-id {
-  grid-area: id;
-  display: grid;
-  gap: var(--s3);
-  min-width: 0;
-}
-.co-hero-dial {
-  grid-area: dial;
-  justify-self: end;
-}
 .co-hero-foot {
-  grid-area: foot;
   padding-top: var(--s3);
   border-top: 1px solid var(--rule);
 }
@@ -45,21 +32,13 @@
 .co-hero-foot .notice {
   margin: var(--s2) 0 0;
 }
-.co-title-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s2) var(--s3);
-  min-width: 0;
-}
-.co-title-row .title {
-  min-width: 0;
-}
-.co-title-row button {
+.co-hero .kit-company-title button {
   margin-top: var(--s2);
 }
-.company .company-head .title {
+.co-hero .title {
   display: grid;
   gap: var(--s1);
+  min-width: 0;
   font-size: var(--t-title);
   text-wrap: balance;
 }
@@ -75,28 +54,10 @@
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
-.company-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s3);
-  font-size: var(--t-sm);
-  color: var(--ink-2);
-}
-.company-meta .tag {
-  margin-left: 0;
-}
 .company-sector {
+  font-size: var(--t-sm);
   font-weight: 560;
-}
-.company-sector::after {
-  content: "";
-  display: inline-block;
-  width: 1px;
-  height: 0.9em;
-  margin-left: var(--s3);
-  background: var(--rule-strong);
-  vertical-align: -0.1em;
+  color: var(--ink-2);
 }
 .co-price {
   display: flex;
@@ -122,8 +83,8 @@
   color: var(--ink-2);
   text-wrap: pretty;
 }
-.company.is-empty .company-head.co-hero {
-  grid-template-areas: "id id" "foot foot";
+.company.is-empty .kit-company {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* ── Tab bar ────────────────────────────────────────────── */
@@ -596,22 +557,14 @@
 
 /* ── Narrow screens ─────────────────────────────────────── */
 @media (max-width: 900px) {
-  .company .company-head.co-hero {
+  .co-hero {
     padding: var(--s5);
   }
 }
 @media (max-width: 640px) {
-  .company .company-head.co-hero {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "id" "dial" "foot";
+  .co-hero {
     gap: var(--s4);
     padding: var(--s4);
-  }
-  .co-hero-dial {
-    justify-self: start;
-  }
-  .co-hero-dial .kit-dial {
-    --dial: 7.5rem;
   }
   .co-card,
   .co-card.co-summary,

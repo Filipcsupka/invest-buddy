@@ -1,7 +1,8 @@
-import { DualScores } from "./dual-scores";
 import { IntentLink } from "./kit/intent-link";
+import { ScorePair } from "./kit/score-pair";
+import { kitState } from "./kit/types";
+import { VerdictChip } from "./kit/verdict-chip";
 import { getMessages, type Locale } from "@/i18n";
-import { StatusCell } from "./status-slider";
 import type { ScreenRow } from "./view-model";
 import { InstrumentIdentityLine } from "./instrument-identity";
 
@@ -53,10 +54,10 @@ export function ScreenTable({ locale, rows, columns, caption, disclaimerId, labe
                 <InstrumentIdentityLine identity={row.identity} locale={locale} compact />
               </th>
               {has("sector") ? <td className="col-sector muted">{row.sector}</td> : null}
-              {has("score") ? <td className="col-score num" aria-describedby={disclaimerId}>{row.scores ? <DualScores locale={locale} scores={row.scores} drawdown={row.drawdownEntry} compact /> : <span className="muted">{m.common.noScore}</span>}</td> : null}
+              {has("score") ? <td className="col-score num" aria-describedby={disclaimerId}>{row.scores ? <ScorePair locale={locale} scores={row.scores} coverage="text" /> : <span className="muted">{m.common.noScore}</span>}</td> : null}
               {has("state") ? (
                 <td>
-                  <StatusCell state={row.state} position={row.position} label={row.stateLabel} ariaLabel={row.statusAria} pullbackLabel={row.pullbackLabel} describedBy={disclaimerId} />
+                  <VerdictChip verdict={kitState(row.state, Boolean(row.pullbackLabel))} label={row.pullbackLabel ?? row.stateLabel} size="sm" describedBy={disclaimerId} />
                 </td>
               ) : null}
               {has("reason") ? <td className="col-reason muted">{row.reasons.length ? row.reasons.join("; ") : m.table.noRejection}</td> : null}

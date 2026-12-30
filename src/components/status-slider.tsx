@@ -40,23 +40,6 @@ export function MiniTrack({ position, ariaLabel }: { position: number | null; ar
   );
 }
 
-/** Band icon and label in the band color. Used for group headings and the legend. */
-export function StatusBadge({ state, label }: { state: StateKey; label: string }) {
-  return <span className={styles.badge} data-state={state}><StatusIcon state={state} /><span>{label}</span></span>;
-}
-
-/** Status cell for table rows: mini track, icon and label. The track's aria-label is the full reading, so the visible label is hidden from screen readers. */
-export function StatusCell({ state, position, label, ariaLabel, pullbackLabel, describedBy }: { state: StateKey; position: number | null; label: string; ariaLabel: string; pullbackLabel?: string | null; describedBy?: string }) {
-  return (
-    <span className={styles.cell} data-state={state} aria-describedby={describedBy}>
-      <MiniTrack position={position} ariaLabel={ariaLabel} />
-      <StatusIcon state={state} />
-      <span className={styles.cellLabel} aria-hidden="true">{label}</span>
-      {pullbackLabel ? <span className={styles.qualifier}>{pullbackLabel}</span> : null}
-    </span>
-  );
-}
-
 /** Plain-language completeness in compact rows. */
 export function DataCell({ known, total, scored, label }: { known: number; total: number; scored: boolean; label: string }) {
   return scored ? <span className={styles.data}>{fill(label, { known, total })}</span> : null;

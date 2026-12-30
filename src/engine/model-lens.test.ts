@@ -108,6 +108,23 @@ describe("applyModelLens", () => {
     expect(lens.overThemes).toEqual([]);
   });
 
+  it("applies the theme cap within each collect-only ranking group", () => {
+    counter = 0;
+    const kept = ranked([
+      row("CHIP", "ai-semis"),
+      row("BOT", "robotics"),
+      row("EXTCHIP", "ai-semis", "Technology", { collectOnly: true }),
+      row("EXTBIO", "healthcare", "Healthcare", { collectOnly: true }),
+    ]);
+    const lens = applyModelLens(kept, model)!;
+    expect(lens.rows.map(({ ticker, placedByLens, decidedBy }) => [ticker, placedByLens, decidedBy])).toEqual([
+      ["BOT", false, null],
+      ["CHIP", true, null],
+      ["EXTBIO", false, "collectOnly"],
+      ["EXTCHIP", true, null],
+    ]);
+  });
+
   it("is null without a model portfolio, and the shortlist order stays", () => {
     counter = 0;
     const kept = ranked([row("A", "ai-semis"), row("B", "healthcare")]);

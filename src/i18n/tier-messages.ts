@@ -15,7 +15,7 @@ const en = {
   previewNote: "Preview of the free tier (?view=free).",
   days: { one: "{n} day", few: "{n} days", many: "{n} days", other: "{n} days" } as Plural,
   teaser: {
-    "scanner-filters-advanced": "Filters for score range, minimum F, T and M, source and held names, and sorting by F, T or M.",
+    "scanner-filters-advanced": "Filter by source or show only stocks in the portfolio. Sort by company data, technical score, evidence coverage, verdict, ticker or sector.",
     "scanner-streak": "How many days each ticker has met its rules, and how many gained or lost rules.",
     "insiders-history": "Insider events older than the free window.",
     "ideas-list": "The list of ideas with their evidence.",
@@ -49,7 +49,7 @@ const sk: TierMessages = {
   previewNote: "Náhľad bezplatného plánu (?view=free).",
   days: { one: "{n} deň", few: "{n} dni", many: "{n} dňa", other: "{n} dní" },
   teaser: {
-    "scanner-filters-advanced": "Filtre podľa rozsahu skóre, minimálneho skóre fundamentov, technickej analýzy a makra, zdroja a akcií v portfóliu. Zoradenie podľa týchto skóre.",
+    "scanner-filters-advanced": "Filtrovanie podľa zdroja a možnosť zobraziť iba akcie v portfóliu. Zoradenie podľa údajov o firme, technického skóre, dostupnosti údajov, vyhodnotenia, tickera alebo sektora.",
     "scanner-streak": "Koľko dní akcia spĺňa svoje pravidlá a pri koľkých akciách splnené pravidlá pribudli alebo ubudli.",
     "insiders-history": "Obchody insiderov staršie, než ukazuje bezplatný plán.",
     "ideas-list": "Zoznam nápadov aj s podkladmi.",
