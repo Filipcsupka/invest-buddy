@@ -22,7 +22,6 @@ import { extractJson, fill, getToken, lastUsTradingDay, runCli } from "./run-sca
 import { callAgentNoTools, addUsage, loadRuntimeUniverse } from "./run-extract.mjs";
 import { canonical, usageFromEnvelope } from "./extraction-log.mjs";
 import { reserveBudget, finishBudget, dailyTokenCeiling, dailyTokens } from "./ai-budget.mjs";
-import { checkMonthlyBudget, expectedTokens } from "./monthly-budget.mjs";
 import { readGate, consumeGate, gateTradingDay, drainGateQueue, withCapacity, assertCapacity, capacityTimeout } from "./gate-db.mjs";
 
 import { attachClaudeUsage, attachCliUsage, cutoffError, cutoffLine, CUTOFF_EXIT_CODE } from "./anthropic-cutoff.mjs";
@@ -433,7 +432,7 @@ async function main(o = parseArgs(process.argv.slice(2)), suppliedGate = null, e
     return fill(prompt, { AS_OF: asOf, INPUT: JSON.stringify(pi) });
   };
   let text = textFor(modelInput.items);
-  if (o.dryRun) { log(`${offline ? "offline " : ""}dry run: ${news.length} signals; expected ${expectedTokens(text.length)} tokens; 0 model calls`); if (!process.env.SCAN_KEEP_WORK) rmSync(work, { recursive: true, force: true }); return; }
+  if (o.dryRun) { log(`${offline ? "offline " : ""}dry run: ${news.length} signals; 0 model calls`); if (!process.env.SCAN_KEEP_WORK) rmSync(work, { recursive: true, force: true }); return; }
   let spent = addUsage({}, {}), cost = 0, calls = 0, model = o.model, rawOutput = null, error = null, cutoff = null, softStop = null;
   const monitor = !offline && !process.env.ANTHROPIC_API_KEY ? createUsageMonitor({ baseUrl: o.baseUrl, ingestToken: token, job: "judge", runId, log }) : null;
   if (monitor) softStop = await monitor.start();
@@ -451,9 +450,6 @@ async function main(o = parseArgs(process.argv.slice(2)), suppliedGate = null, e
       if (ceiling && await dailyTokens(o.baseUrl, token) >= ceiling) throw Object.assign(new Error("daily token ceiling reached; work remains pending"), { scannerExitCode: 5, exitCode: 5 });
       const sub = { ...modelInput, items: modelInput.items.filter((i) => pending.some((s) => s.symbol === i.signal.symbol)) };
       text = textFor(sub.items, attempt === 2 ? validationErrors : new Map());
-      const expected = expectedTokens(text.length);
-      const monthly = await checkMonthlyBudget(o.baseUrl, token, expected).catch((error) => { throw Object.assign(error, { scannerExitCode: 5, exitCode: 5 }); });
-      log(`monthly tokens ${monthly.used}/${monthly.cap}; expected ${expected} for attempt ${attempt}`);
       const budgetId = token ? await reserveBudget(o.baseUrl, token, "judge", o.model) : null;
       let r, callError;
       try { r = o.agentMode ? await callAgentReadOnly(o, text, work) : await callAgentNoTools({ ...o, agent: "claude" }, text, work); }
