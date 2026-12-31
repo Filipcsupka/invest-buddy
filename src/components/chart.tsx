@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { OHLCV } from "@/engine";
 import { ChartHover, type HoverPoint } from "./chart-hover";
-import { fill, formatDate, formatNumber, formatPrice, type Locale } from "@/i18n";
+import { fill, formatDate, formatNumber, type Locale } from "@/i18n";
 
 type Labels = { name: string; aria: string; close: string; ma50: string; ma200: string; dip: string; last: string };
 
@@ -79,14 +79,9 @@ export function Chart({ bars, locale, labels, count = 100, dipZone = true, anima
   const hoverPoints: HoverPoint[] = view.map((bar, i) => {
     const m50 = ma50[start + i];
     const m200 = ma200[start + i];
-    return {
-      x: (i / (view.length - 1)) * 100,
-      y: (y(bar.close) / H) * 100,
-      date: formatDate(locale, bar.date),
-      close: formatPrice(locale, bar.close),
-      ma50: m50 === null ? null : formatPrice(locale, m50),
-      ma200: m200 === null ? null : formatPrice(locale, m200),
-    };
+    const base = [Math.round((y(bar.close) / H) * 10000) / 100, formatDate(locale, bar.date), formatNumber(locale, bar.close, 2)] as const;
+    if (m50 === null) return base;
+    return m200 === null ? [...base, formatNumber(locale, m50, 2)] : [...base, formatNumber(locale, m50, 2), formatNumber(locale, m200, 2)];
   });
   const ma50Path = series(ma50);
   const ma200Path = series(ma200);
@@ -156,7 +151,7 @@ export function Chart({ bars, locale, labels, count = 100, dipZone = true, anima
           <svg width="22" height="8" aria-hidden="true">
             <line x1="0" x2="22" y1="4" y2="4" className="line-close" />
           </svg>
-          {labels.close} <span className="num legend-value">{fill(labels.last, { value: formatPrice(locale, last.close) })}</span>
+          {labels.close} <span className="num legend-value">{fill(labels.last, { value: formatNumber(locale, last.close, 2) })}</span>
           <span className={`num chart-change is-${trend}`}>{`${change >= 0 ? "+" : "−"}${formatNumber(locale, Math.abs(change) * 100, 1)} %`}</span>
         </span>
         {hasMa50 ? (

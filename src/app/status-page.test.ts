@@ -17,3 +17,10 @@ it.each([["en", "Back shortly"], ["sk", "Čoskoro sa vrátime"]] as const)("503 
   expect(response.status).toBe(503);
   expect(await response.text()).toContain(title);
 });
+
+it.each([["en", "Main pages", "Methodology"], ["sk", "Hlavné stránky", "Metodika"]] as const)("404 page (%s) links the main pages", async (locale, label, methodology) => {
+  const body = await statusPage("notFound", 404, locale, "req-12345678").text();
+  expect(body).toContain(`aria-label="${label}"`);
+  expect(body).toContain(`href="/${locale}/methodology">${methodology}</a>`);
+  expect(body).toContain(`href="/${locale}/pricing"`);
+});

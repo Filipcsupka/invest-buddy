@@ -7,8 +7,6 @@ import { getPool } from "@/db/pool";
 import { flags } from "@/config/flags";
 import { canonicalEmail } from "@/auth/trial";
 
-export const runtime = "nodejs";
-
 const privateHeaders = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 
 /** Mirrors the session cookie into the readable `ib_signed_in` hint: set with a session, cleared when the session cookie is cleared. */

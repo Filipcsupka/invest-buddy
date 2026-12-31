@@ -1,15 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
+import { RequestTime, requestStarted } from "@/app/request-time";
+import { LocaleProvider } from "./locale-context";
 import { sideScript, themeScript } from "@/components/pre-paint";
 import { getMessages, isLocale, locales } from "@/i18n";
 import { Analytics } from "@/components/analytics";
 import { JsonLd } from "@/components/json-ld";
 import { siteJsonLd, siteNoindex, siteUrl } from "@/i18n/metadata";
+import { fontVariables } from "../fonts";
 import "../fonts.css";
 import "../globals.css";
 import "@/components/kit/kit.css";
 
-export const dynamicParams = false;
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
@@ -24,13 +26,13 @@ export const viewport: Viewport = {
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
+  await requestStarted();
   const m = getMessages(locale);
   return {
     metadataBase: new URL(siteUrl),
     title: { default: m.meta.homeTitle, template: `%s · ${m.meta.siteName}` },
     description: m.meta.homeDescription,
     applicationName: m.meta.siteName,
-    icons: { icon: "/favicon.svg" },
     ...(siteNoindex() ? { robots: { index: false, follow: false } } : {}),
   };
 }
@@ -41,18 +43,18 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   if (!isLocale(locale)) notFound();
   const m = getMessages(locale);
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} className={fontVariables} suppressHydrationWarning>
       <head>
+        <link rel="icon" href="/favicon.svg" />
         <script dangerouslySetInnerHTML={{ __html: themeScript + sideScript }} />
       </head>
       <body>
-        <JsonLd data={siteJsonLd(locale)} />
         <a className="skip-link" href="#main">
           {m.common.skipToContent}
         </a>
         {/* Each route group brings its shell: (marketing) a top bar, (app) the sidebar. Nothing here reads the request, so static pages stay static. */}
-        {children}
-        <Analytics />
+        <LocaleProvider locale={locale}>{children}</LocaleProvider>
+        <RequestTime render={() => <><JsonLd data={siteJsonLd(locale)} /><Analytics /></>} />
       </body>
     </html>
   );

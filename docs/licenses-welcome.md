@@ -9,7 +9,7 @@ Checked 2026-11-09 from the installed packages.
 
 The licence summary for gsap comes from the package README. The standard-licence page itself was not read in this change; check it before any change in how the site is sold or embedded.
 
-No React Bits source was copied. The spotlight, tilt, magnetic button, marquee and count-up effects are written for this repo in `src/components/welcome/motion-engine.ts` and `welcome.module.css`.
+No React Bits source was copied. The spotlight, tilt and magnetic button effects are written for this repo in `src/components/welcome/motion-pointer.ts` and `welcome.module.css`. The scroll reveals are in `src/components/welcome/motion-engine.ts`.
 
 ## Data shown on the page
 

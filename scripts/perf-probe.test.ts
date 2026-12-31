@@ -76,7 +76,7 @@ describe("probe", () => {
       if (String(url).includes("/_next/static/")) return new Response("javascript");
       if (options?.headers?.rsc) return new Response("flight");
       if (url.includes("/owner/")) return new Response("denied", { status: 401 });
-      if (url.includes("/etf")) return new Response("NEXT_HTTP_ERROR_FALLBACK;404", { status: 200 });
+      if (url.includes("/etf/")) return new Response("not found", { status: 404 });
       return new Response('<script src="/_next/static/chunks/shared.js"></script>', { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -91,13 +91,38 @@ describe("probe", () => {
     expect(entry.jsStatus).toBe(200);
     expect(entry.jsFiles).toBe(1);
     expect(out["/en/owner/data"].cold.status).toBe(401);
-    expect(out["/en/etf"].cold.status).toBe(404);
+    expect(out["/en/etf"].cold.status).toBe(200);
+    expect(out["/en/etf/track-record"].cold.status).toBe(404);
     expect(violations(out)).toEqual([]);
+  });
+
+  it("reports a gated page that streams its 404 inside an HTTP 200 response", async () => {
+    const { probe } = await import("./perf-probe.mjs");
+    vi.stubGlobal("fetch", vi.fn(async (url: string, options?: { headers?: Record<string, string> }) => {
+      if (String(url).includes("/_next/static/")) return new Response("javascript");
+      if (options?.headers?.rsc) return new Response("flight");
+      if (url.includes("/owner/")) return new Response("denied", { status: 401 });
+      if (url.includes("/etf/track-record")) return new Response("NEXT_HTTP_ERROR_FALLBACK;404", { status: 200 });
+      if (url.includes("/etf/")) return new Response("not found", { status: 404 });
+      return new Response("page", { status: 200 });
+    }));
+    const out = await probe("https://example.test", 2);
+    vi.unstubAllGlobals();
+    expect(out["/en/etf/track-record"].cold.status).toBe(200);
+    expect(violations(out)).toEqual(["/en/etf/track-record: unexpected status 200,200", "/sk/etf/track-record: unexpected status 200,200"]);
   });
 
   it("fails a size ceiling and an owner gate status", () => {
     const entry = { cold: { status: 200, ttfbMs: 1, totalMs: 1, htmlBytes: BUDGET.htmlBytes + 1 }, warm: { n: 1, status: { 200: 1 }, ttfbP50: 1, ttfbP95: 1, totalP50: 1, totalP95: 1, htmlBytesP95: 1 }, flightStatus: 200, flightBytes: BUDGET.flightBytes + 1, jsStatus: 200, jsBytes: BUDGET.jsBytes + 1, jsFiles: 1 };
     expect(violations({ "/en/owner/data": entry })).toHaveLength(4);
+  });
+
+  it("expects the ETF ratings page open, a fund page open or missing and the ETF track record owner-only", () => {
+    const entry = { cold: { status: 200, ttfbMs: 1, totalMs: 1, htmlBytes: 1 }, warm: { n: 1, status: { 200: 1 }, ttfbP50: 1, ttfbP95: 1, totalP50: 1, totalP95: 1, htmlBytesP95: 1 }, flightStatus: 200, flightBytes: 1, jsStatus: 200, jsBytes: 1, jsFiles: 1 };
+    const missing = { ...entry, cold: { ...entry.cold, status: 404 }, warm: { ...entry.warm, status: { 404: 1 } }, flightStatus: 404 };
+    expect(violations({ "/en/etf": entry, "/en/etf/fund/SPY": entry, "/sk/etf/fund/SPY": missing, "/en/etf/track-record": missing }, true)).toEqual([]);
+    expect(violations({ "/en/etf": missing }, true)).toEqual(["/en/etf: unexpected status 404,404", "/en/etf: Flight status 404"]);
+    expect(violations({ "/en/etf/track-record": entry }, true)).toEqual(["/en/etf/track-record: unexpected status 200,200"]);
   });
 
   it("fails the documented warm TTFB budget", () => {

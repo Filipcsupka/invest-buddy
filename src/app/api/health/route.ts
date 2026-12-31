@@ -1,6 +1,5 @@
 import { getPool } from "@/db/pool";
 import type pg from "pg";
-export const runtime = "nodejs";
 export async function GET() {
   const version = process.env.APP_VERSION || "dev";
   const pool = getPool();

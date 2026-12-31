@@ -6,7 +6,6 @@ import { dailyTokenUsage, finishCall, reserveCall } from "../../../../db/ai-budg
 import { usageReport, recordUsageSample } from "../../../../db/ai-usage-report";
 import { readBoundedBody } from "../read-bounded-body";
 
-export const runtime = "nodejs";
 function gate(request: Request) {
   const token = process.env.INGEST_TOKEN;
   if (!token) return Response.json({ error: "Ingest unavailable" }, { status: 503 });

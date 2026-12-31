@@ -8,7 +8,6 @@ import { extractJson, getToken } from "./run-scan.mjs";
 import { inventedFigures } from "./run-judge.mjs";
 import { codexResearchAdapter } from "./research-adapters.mjs";
 import { schemaErrors } from "./research-validate.mjs";
-import { checkMonthlyBudget, expectedTokens } from "./monthly-budget.mjs";
 import { reserveBudget, finishBudget } from "./ai-budget.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -109,10 +108,7 @@ export async function execute(opts, { adapter = codexResearchAdapter, env = proc
   mkdirSync(opts.outDir, { recursive: true });
   for (const [index, batch] of batches.entries()) {
     const prompt = buildPrompt(opts.asOf, batch, template);
-    const expected = expectedTokens(prompt.length, env);
-    if (opts.dryRun) { log(`etf-research dry run batch ${index+1}/${batches.length}: ${batch.length} stored rows; expected ${expected} tokens; 0 model calls`); continue; }
-    const budget = await checkMonthlyBudget(base, token, expected, { env, request });
-    log(`etf-research monthly tokens ${budget.used}/${budget.cap}; expected ${expected}`);
+    if (opts.dryRun) { log(`etf-research dry run batch ${index+1}/${batches.length}: ${batch.length} stored rows; 0 model calls`); continue; }
     const workDir = mkdtempSync(join(tmpdir(), "invest-etf-research-"));
     const run = { id: randomUUID(), asOf: opts.asOf, adapter: adapter.name, model: adapter.defaultModel?.(env) ?? "default", promptVersion: "etf-research@2026-11-06", status: "failed", stopReason: null, startedAt: new Date().toISOString(), finishedAt: null, usage: {} };
     try {

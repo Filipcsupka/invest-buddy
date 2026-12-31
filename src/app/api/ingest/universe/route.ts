@@ -2,8 +2,6 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import pg from "pg";
 import { loadEndedUniverseMembers, loadUniverse } from "../../../../db/universe";
 
-export const runtime = "nodejs";
-
 export async function GET(request: Request) {
   const token = process.env.INGEST_TOKEN;
   if (!token) return Response.json({ error: "Ingest unavailable" }, { status: 503 });

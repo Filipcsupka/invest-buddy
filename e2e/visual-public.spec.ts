@@ -3,7 +3,7 @@ import { capture, locales, navRoutes, preparePage, themes, widths } from "./visu
 
 test.describe.configure({ retries: 0 });
 
-const routes = ["dashboard", "heatmap", "insiders", "methodology", "plus-preview?page=etf", "plus-preview?page=ideas", "pricing", "sizing", "stocks", "track-record"];
+const routes = ["dashboard", "etf", "heatmap", "insiders", "methodology", "plus-preview?page=ideas", "pricing", "stocks", "track-record"];
 
 for (const locale of locales) {
   for (const width of widths) {
@@ -13,7 +13,7 @@ for (const locale of locales) {
         await preparePage(page, width, theme);
         await page.goto(`/${locale}/dashboard`);
         await expect.poll(() => navRoutes(page, locale)).toEqual(routes.map((route) => `/${locale}/${route}`).sort());
-        for (const route of ["", ...routes]) await capture(page, locale, `/${locale}${route ? `/${route}` : ""}`, theme, width, false);
+        for (const route of ["", ...routes]) await capture(page, locale, `/${locale}${route ? `/${route}` : ""}`, theme, false);
       });
     }
   }

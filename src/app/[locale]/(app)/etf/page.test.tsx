@@ -11,7 +11,7 @@ vi.mock("@/db/etf-catalog", async (original) => {
 vi.mock("@/components/etf/owner", async (original) => ({ ...await original<typeof import("@/components/etf/owner")>(),
   requireEtfScreeningAccess: async () => undefined, etfOwnerView: async () => access.vendor, etfScoreView: async () => access.scores }));
 vi.mock("@/viewer/get-viewer", async (original) => ({ ...await original<typeof import("@/viewer/get-viewer")>(),
-  getViewer: async () => access.owner ? { tier: "admin", preview: false, userId: "owner", owner: true } : { tier: "free", preview: false, userId: "passive", plan: "passive" } }));
+  getViewer: async () => access.owner ? { tier: "admin", preview: false, userId: "owner", owner: true } : { tier: "free", preview: false, userId: "free", plan: "free" } }));
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import Page from "./page";
@@ -84,7 +84,7 @@ it("shows the model research table and its call filter to the owner only", async
 it("shows honest empty states without a database", async () => {
   process.env.DATA_MODE = "db";
   let html = await render("en");
-  expect(html).toContain("No current rating run is stored yet.");
+  expect(html).toContain("No current rating is available yet.");
   expect(html).toContain("No fund has a current rating yet.");
   expect(html).toContain("The ETF catalog has not been loaded yet");
   expect(html).not.toContain("SAMPLE DATA");

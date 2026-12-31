@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n";
 import type { AssetDetail, AssetSummary } from "@/db/markets";
@@ -33,7 +33,7 @@ export function AssetDetailPage({ locale, detail, lede, basePath, children }: { 
   const first = bars[0]?.date, last = bars.at(-1)?.date;
   return <div className="frame page">
     <RecordHead title={summary.name} lede={lede} stamp={<OwnerStamp locale={locale} />} area={basePath === "indices" ? <AreaChip locale={locale} area="indices" /> : undefined} meta={<span className="num">{summary.code}{summary.currency && summary.currency !== "NA" ? ` · ${summary.currency}` : ""}</span>}
-      actions={<Link className="button secondary" href={`/${locale}/${basePath}`}>{m.back}</Link>} />
+      actions={<IntentLink className="button secondary" href={`/${locale}/${basePath}`}>{m.back}</IntentLink>} />
     <div className={t.stack}>
       {summary.last === null ? <p className={t.note}>{m.noBars}</p> : <>
         <KpiRow count={4}>

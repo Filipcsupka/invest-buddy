@@ -70,5 +70,3 @@ async function Sizing({ params }: LocaleParams) {
 }
 
 export default withPageLog("/sizing", Sizing);
-
-export const dynamic = "force-dynamic";

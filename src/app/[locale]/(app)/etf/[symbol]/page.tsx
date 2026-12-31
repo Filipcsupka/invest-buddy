@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { notFound } from "next/navigation";
 import { withPageLog } from "@/app/page-log";
 import { etfDetail } from "@/db/etf";
@@ -18,7 +18,6 @@ import s from "@/components/etf/etf.module.css";
 import { resolveLocale } from "@/app/[locale]/locale";
 
 // Owner only: the pick card is the research model's output, not the published rule rating.
-export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ locale: string; symbol: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await requireEtfResearchOwner();
@@ -42,7 +41,7 @@ async function EtfDetailPage({ params }: Props) {
   const score = listingKey ? (await latestEtfScores([listingKey])).get(listingKey) : null;
   const field = (value: string | null) => value || m.noValue;
   return <div className="frame page">
-    <RecordHead area={<AreaChip locale={locale} area="etf" />} title={`${pick.symbol} · ${pick.name}`} lede={m.detailLede} stamp={sample ? <span className="stamp">{m.sample}</span> : undefined} meta={<><CallBadge call={pick.call} locale={locale} /> <VerificationBadge status={pick.verificationStatus} locale={locale} /></>} actions={<Link className="button secondary" href={`/${locale}/etf`}>{m.back}</Link>} />
+    <RecordHead area={<AreaChip locale={locale} area="etf" />} title={`${pick.symbol} · ${pick.name}`} lede={m.detailLede} stamp={sample ? <span className="stamp">{m.sample}</span> : undefined} meta={<><CallBadge call={pick.call} locale={locale} /> <VerificationBadge status={pick.verificationStatus} locale={locale} /></>} actions={<IntentLink className="button secondary" href={`/${locale}/etf`}>{m.back}</IntentLink>} />
     <div className={s.stack}>
       {canScore ? <RecordCard id="etf-score" title={m.scoreTitle} lede={m.scoreNote}><EtfStoredScore score={score} m={m} /><p>{m.scoreMethod}</p><AdrLine text={getMessages(locale).common.disclaimer} /></RecordCard> : null}
       <RecordCard id="etf-thesis" title={m.thesis}><p className={s.lead}>{pick.thesis || m.noValue}</p></RecordCard>

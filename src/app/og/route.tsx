@@ -1,7 +1,5 @@
 import { ImageResponse } from "next/og";
 
-export const dynamic = "force-static";
-
 /** Link preview image, same for both languages: the site mark and name, no copy to translate. */
 export function GET() {
   return new ImageResponse(

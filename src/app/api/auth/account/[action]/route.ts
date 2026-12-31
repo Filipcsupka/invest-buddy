@@ -5,7 +5,6 @@ import { deleteUser, recordConsent } from "@/db/users";
 import { validAuthOrigin } from "@/auth/rate-limit";
 import { flags } from "@/config/flags";
 
-export const runtime = "nodejs";
 const privateHeaders = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 
 /** Reads the session from the database, skipping the cookie cache, so a revoked session cannot export or delete. */

@@ -1,43 +1,9 @@
 import { getMessages, type Locale } from "@/i18n";
-import { BONUS_RULE_IDS } from "@/engine/display-score";
-import { ruleGroups } from "@/i18n/rules";
+import type { Verdict } from "@/engine/ticker-decision";
+import type { StateKey } from "@/i18n/rules";
+import { decisionWords } from "@/i18n/ticker-decision";
 import { MiniTrack, StatusIcon, statusLabel, steps } from "./status-slider";
 import styles from "./status-slider.module.css";
-
-/** The published rule book: ten rules in three groups, with their points. */
-export function RuleBook({ locale, definitions = false }: { locale: Locale; definitions?: boolean }) {
-  const m = getMessages(locale);
-  return (
-    <table className="rulebook">
-      <caption className="visually-hidden">{m.methodology.scoreTitle}</caption>
-      <thead className="visually-hidden">
-        <tr>
-          <th scope="col">{m.table.rules}</th>
-          <th scope="col">{m.common.points}</th>
-        </tr>
-      </thead>
-      {ruleGroups.map((group) => (
-        <tbody key={group.group}>
-          <tr className="rulebook-group">
-            <th scope="rowgroup" colSpan={1}>
-              {m.groups[group.group]}
-            </th>
-            <td />
-          </tr>
-          {group.rules.map((rule) => (
-            <tr key={rule.id}>
-              <th scope="row">
-                <span className="rule-name">{m.rules[rule.id]} <small>({BONUS_RULE_IDS.includes(rule.id) ? m.status.bonusLabel : m.status.coreLabel})</small></span>
-                {definitions ? <span className="rule-def">{m.ruleDefinitions[rule.id]}</span> : null}
-              </th>
-              <td className="num rule-points">+{rule.points}</td>
-            </tr>
-          ))}
-        </tbody>
-      ))}
-    </table>
-  );
-}
 
 const legendOrder = ["setup", "watch", "wait", "ignore", "broken", "insufficient"] as const;
 
@@ -101,5 +67,49 @@ export function StatusSteps({ locale, adviceOutput }: { locale: Locale; adviceOu
         </li>
       ))}
     </ol>
+  );
+}
+
+export const VERDICT_STATE = { buy: "setup", watch: "watch", hold: "wait", "thesis-broken": "broken", insufficient: "insufficient" } as const satisfies Record<Verdict, StateKey>;
+
+export function VerdictStates({ locale }: { locale: Locale }) {
+  const m = getMessages(locale);
+  const t = m.methodology.verdictMap;
+  const verdicts = decisionWords(locale).verdict;
+  return (
+    <div className="status-legend" data-verdict-states="">
+      <p className="prose">{t.lede}</p>
+      <div className="table-scroll" role="region" tabIndex={0} aria-label={t.title}>
+        <table className={styles.legend}>
+          <caption className="visually-hidden">{t.title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t.colVerdict}</th>
+              <th scope="col">{t.colState}</th>
+              <th scope="col">{t.colWhen}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(Object.keys(VERDICT_STATE) as Verdict[]).map((verdict) => {
+              const state = VERDICT_STATE[verdict];
+              return (
+                <tr key={verdict} data-verdict={verdict} data-state={state}>
+                  <th scope="row">{verdicts[verdict]}</th>
+                  <td>
+                    <span className={styles.cell} data-state={state}>
+                      <MiniTrack position={state === "insufficient" ? null : steps.indexOf(state)} />
+                      <StatusIcon state={state} />
+                      <span className={styles.cellLabel}>{m.status.labels[state]}</span>
+                    </span>
+                  </td>
+                  <td>{t.when[verdict]}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="prose">{t.notNow}</p>
+    </div>
   );
 }

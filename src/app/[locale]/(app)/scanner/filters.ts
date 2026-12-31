@@ -9,12 +9,16 @@ import { matchesPreset, presetById, presetIds, type PresetId } from "./presets";
 import type { PublicHorizon } from "@/data/public-horizons";
 
 export type ScannerState = StateKey | "drawdown";
+export const tableSorts = ["data", "technical", "coverage", "verdict"] as const;
+export type TableSort = typeof tableSorts[number];
+const sorts = ["score", "ticker", "sector", "f", "t", "m", "state", ...tableSorts] as const;
 export type ScannerFilters = {
   q: string; state: ScannerState | ""; min: number | null; max: number | null;
   sector: string; f: number | null; t: number | null; m: number | null;
   held: boolean; floor: boolean; preset: PresetId | ""; source: StoreRow["instrument"]["source"] | "";
-  sort: "score" | "ticker" | "sector" | "f" | "t" | "m" | "state";
+  sort: typeof sorts[number]; ascending: boolean;
 };
+export const isTableSort = (sort: ScannerFilters["sort"]): sort is TableSort => tableSorts.some((key) => key === sort);
 export type Query = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => typeof value === "string" ? value : value?.[0] ?? "";
 const bounded = (value: string, ceiling: number): number | null => /^(?:\d|[12]\d)$/.test(value) && Number(value) <= ceiling ? Number(value) : null;
@@ -30,7 +34,8 @@ export function parseFilters(query: Query): ScannerFilters {
     t: bounded(first(query.t), 10), m: bounded(first(query.m), 5),
     held: first(query.held) === "yes", floor: first(query.floor) !== "off", preset: presetIds.includes(first(query.preset) as PresetId) ? first(query.preset) as PresetId : "",
     source: ["guide", "discovery", "sample extension"].includes(source) ? source as ScannerFilters["source"] : "",
-    sort: ["ticker", "sector", "f", "t", "m", "state"].includes(sort) ? sort as ScannerFilters["sort"] : "score",
+    sort: sorts.find((key) => key === sort) ?? "score",
+    ascending: first(query.dir) === "asc" && tableSorts.some((key) => key === sort),
   };
 }
 export function hasFilters(filters: ScannerFilters): boolean {
@@ -43,6 +48,7 @@ export function filtersHref(locale: Locale, filters: ScannerFilters, floor: bool
   add("q", filters.q); add("state", filters.state); add("min", filters.min); add("max", filters.max); add("sector", filters.sector);
   add("f", filters.f); add("t", filters.t); add("m", filters.m); add("held", filters.held && "yes"); add("preset", filters.preset); add("source", filters.source);
   add("sort", filters.sort !== "score" && filters.sort);
+  add("dir", filters.ascending && "asc");
   if (!floor) params.set("floor", "off");
   const query = params.toString();
   return `/${locale}/stocks${query ? `?${query}` : ""}`;

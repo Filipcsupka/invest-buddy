@@ -17,5 +17,3 @@ async function Disclaimer({ params }: LocaleParams) {
 }
 
 export default withPageLog("/legal/disclaimer", Disclaimer);
-
-export const dynamic = "force-dynamic";

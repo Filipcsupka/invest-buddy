@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { getPool } from "@/db/pool";
 import { pageMetadata } from "@/i18n/metadata";
 import { ownerDataMessages } from "@/i18n/owner-data-messages";
@@ -8,8 +8,8 @@ import { getViewer, isOwner } from "@/viewer/get-viewer";
 import { ownerTickerData } from "../store";
 import { DataTable } from "../table";
 import s from "../data.module.css";
+import { requestStarted } from "@/app/request-time";
 
-export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ ticker?: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -17,6 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { ...pageMetadata(locale, "/owner/data/ticker", ownerDataMessages(locale).tickerTitle, ownerDataMessages(locale).lede), robots: { index: false, follow: false } };
 }
 export default async function OwnerTickerPage({ params, searchParams }: Props) {
+  await requestStarted();
   if (!isOwner(await getViewer())) notFound();
   const { locale } = await params;
   if (locale !== "en" && locale !== "sk") notFound();
@@ -31,7 +32,7 @@ export default async function OwnerTickerPage({ params, searchParams }: Props) {
     <h2 id={id}>{title}</h2><DataTable rows={rows} columns={rows[0] ? Object.keys(rows[0]).map((key) => ({ key, label: key.replaceAll("_", " ") })) : []} empty={m.empty} locale={locale} />
   </section>;
   return <article className="frame page" data-owner-data=""><div className={s.stack}>
-    <header className={s.head}><p><Link href={`/${locale}/owner/data`}>{m.back}</Link></p><h1 className="title">{ticker} · {m.tickerTitle}</h1><p>{m.lede}</p></header>
+    <header className={s.head}><p><IntentLink href={`/${locale}/owner/data`}>{m.back}</IntentLink></p><h1 className="title">{ticker} · {m.tickerTitle}</h1><p>{m.lede}</p></header>
     {section("identity", m.identity, [data.identity])}
     {section("bars", m.bars, data.bars)}
     {section("fundamentals", m.fundamentals, data.fundamentals)}

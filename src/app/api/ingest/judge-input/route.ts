@@ -4,7 +4,6 @@ import pg from "pg";
 import { isIsoDate } from "../../../../db/iso-date";
 import { buildJudgeInput, DEFAULT_MAX_SYMBOLS } from "../../../../db/judge-input";
 
-export const runtime = "nodejs";
 const MAX_REQUESTED = 500;
 function authorized(header: string | null, token: string) {
   const supplied = header?.startsWith("Bearer ") ? header.slice(7) : "";

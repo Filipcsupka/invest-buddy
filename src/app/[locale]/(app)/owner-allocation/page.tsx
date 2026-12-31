@@ -9,8 +9,6 @@ import { ALLOCATION_CONFIG } from "@/engine/allocation-config";
 import { sectorGroupLabel } from "@/components/shortlist-view";
 import styles from "./owner-allocation.module.css";
 
-export const dynamic = "force-dynamic";
-
 export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
   const locale = await resolveLocale(params);
   return { title: getMessages(locale).ownerAllocation.title, robots: { index: false, follow: false } };

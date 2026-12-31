@@ -6,7 +6,7 @@ import { flags } from "@/config/flags";
 import { getMessages } from "@/i18n";
 import { pageMetadata } from "@/i18n/metadata";
 import { confirmView } from "@/waitlist/states";
-import { waitlistDeps } from "@/waitlist/runtime";
+import { waitlistStore } from "../store";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 
 type Props = LocaleParams & { searchParams?: Promise<{ token?: string | string[]; result?: string | string[] }> };
@@ -24,13 +24,10 @@ async function Confirm({ params, searchParams }: Props) {
   if (!flags().WAITLIST) notFound();
   const query = await searchParams;
   const token = one(query?.token) ?? "";
-  let deps: ReturnType<typeof waitlistDeps> = null;
-  try { deps = waitlistDeps(); } catch { deps = null; }
+  const deps = waitlistStore();
   if (!deps) notFound();
   const view = await confirmView(deps, token, one(query?.result));
   return <ConfirmPanel locale={locale} labels={getMessages(locale).waitlist} view={view} token={token} />;
 }
 
 export default withPageLog("/waitlist/confirm", Confirm);
-
-export const dynamic = "force-dynamic";

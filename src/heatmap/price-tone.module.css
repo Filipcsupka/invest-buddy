@@ -1,0 +1,10 @@
+.flat { background: var(--st-none-wash); }
+.up1 { background: color-mix(in srgb, var(--signal) 10%, var(--sheet)); }
+.up2 { background: color-mix(in srgb, var(--signal) 24%, var(--sheet)); }
+.up3 { background: color-mix(in srgb, var(--signal) 40%, var(--sheet)); }
+.up4 { background: color-mix(in srgb, var(--signal) 56%, var(--sheet)); }
+.down1 { background: color-mix(in srgb, var(--st-ignore) 12%, var(--sheet)); }
+.down2 { background: color-mix(in srgb, var(--st-ignore) 26%, var(--sheet)); }
+.down3 { background: color-mix(in srgb, var(--st-ignore) 40%, var(--sheet)); }
+.down4 { background: color-mix(in srgb, color-mix(in srgb, var(--loss) 65%, var(--st-ignore)) 52%, var(--sheet)); }
+.down5 { background: color-mix(in srgb, var(--loss) 54%, var(--sheet)); }

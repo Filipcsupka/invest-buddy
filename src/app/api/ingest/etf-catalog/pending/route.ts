@@ -1,7 +1,6 @@
 import pg from "pg";
 import { pendingCatalog } from "../../../../../db/etf-catalog-ingest";
 import { authorized } from "../route";
-export const runtime = "nodejs";
 export async function GET(request: Request) {
   if (!process.env.INGEST_TOKEN) return Response.json({ error: "Ingest unavailable" }, { status: 503 });
   if (!authorized(request.headers.get("authorization"), process.env.INGEST_TOKEN)) return Response.json({ error: "Unauthorized" }, { status: 401 });

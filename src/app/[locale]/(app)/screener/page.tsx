@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/i18n/metadata";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { withPageLog } from "@/app/page-log";
 import { assertViewable } from "@/markets/gate";
 import { latestScreenerRuns, screenerResults } from "@/db/screener";
@@ -14,7 +14,6 @@ import { OwnerStamp } from "../indices/_components/asset-pages";
 import { compact, day, percentOf, signedPercent } from "../indices/_components/format";
 import s from "../indices/_components/markets.module.css";
 
-export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ locale: string }>; searchParams?: Promise<{ preset?: string }> };
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const locale = await resolveLocale(params);
@@ -39,7 +38,7 @@ async function ScreenerPage({ params, searchParams }: Props) {
     <RecordHead title={m.screener.title} lede={m.screener.lede} stamp={<OwnerStamp locale={locale} />} />
     <div className={t.stack}>
       <nav aria-label={m.screener.presets}><ul className={s.presets}>{SCREENER_PRESETS.map((item) => <li key={item.id}>
-        <Link href={`/${locale}/screener?preset=${item.id}`} aria-current={item.id === preset.id ? "page" : undefined}>{m.screener.names[item.id] ?? item.id}</Link>
+        <IntentLink href={`/${locale}/screener?preset=${item.id}`} aria-current={item.id === preset.id ? "page" : undefined}>{m.screener.names[item.id] ?? item.id}</IntentLink>
       </li>)}</ul></nav>
       <RecordCard id="results" title={name} lede={run ? fill(m.screener.runOn, { date: day(locale, run.asOf), n: run.rowCount }) : m.screener.noRun} flush={result.rows.length > 0}>
         <ul className={s.filters} aria-label={m.screener.filters}>

@@ -3,8 +3,6 @@ import pg from "pg";
 import { isIsoDate } from "../../../../db/iso-date";
 import { readBoundedBody } from "../read-bounded-body";
 
-export const runtime = "nodejs";
-
 function authorized(request: Request) {
   const token = process.env.INGEST_TOKEN;
   if (!token) return false;

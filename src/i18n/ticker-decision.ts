@@ -5,16 +5,20 @@ const words = {
   en: {
     verdict: { buy: "Buy", watch: "Watch", hold: "Hold", "thesis-broken": "Thesis broken", insufficient: "Insufficient data" },
     conditions: "Conditions met",
+    noSignal: "No signal yet (collect-only list)",
+    showAllChecks: "Show all checks",
     path: { trend: "Trend setup", drawdown: "Drawdown entry" },
     check: { met: "Met", "not-met": "Not met", "no-data": "No data" },
     reason: { "invalid-score": "invalid score data", "missing-signal": "no current signal", "date-mismatch": "score and signal dates differ", rejection: "a rejection rule applies", "missing-confirmation": "confirmed fields are missing", "missing-benchmark": "the sector or SPY comparison is missing", "trend-break": "the long-term trend is broken", "fundamental-damage": "confirmed fundamental damage", "entry-check": "an entry check does not pass" },
     damage: { "guidance-cut": "a guidance cut", "revenue-decline": "declining revenue", "story-change": "a change in the company story", "rejection-rule": "a rejection rule" },
     decision: "Decision", held: "Held position status", trendBreak: "Trend break", damageLabel: "Fundamental damage", core: "Core rule score", coreMet: "Core rules met", data: "Data for", points: "evidenced points", bonus: "Catalyst is a separate bonus. Core rules have different weights.",
-    checks: { "data-strength": "Company data at least 6/10", "data-coverage": "Company data coverage at least 8/10", "technical-core": "Core Technical points at least 5/10", company: "Company rating at least Strong", entry: "Entry rating at least Good", confirmed: "At least two confirmed key fields", "add-share": "Add: 15/25 share of evidenced points", "start-share": "Start: 18/25 share and 20/25 coverage", trend: "Trend requirement", "drawdown-size": "20% over 52 weeks or 15% over 63 sessions", "drawdown-relative": "Within ten percentage points of sector or SPY", "drawdown-fundamentals": "Confirmed revenue and two fresh positives", "drawdown-stabilised": "Stabilisation", "drawdown-coverage": "Data for at least 20/25 Guide points" },
+    checks: { "data-strength": "Company data at least 6/10", "data-coverage": "Company data coverage at least 8/10", "technical-core": "Core Technical points at least 5/10", company: "Company rating at least Strong", entry: "Entry rating at least Good", confirmed: "At least two confirmed key fields", "add-share": "Add: 15/25 share of evidenced points", "start-share": "Start: 18/25 share and 20/25 coverage", trend: "Trend requirement", "drawdown-size": "20% over 52 weeks or 15% over 63 sessions", "drawdown-relative": "Within ten percentage points of sector or SPY", "drawdown-fundamentals": "Confirmed revenue and two current positive findings", "drawdown-stabilised": "Stabilisation", "drawdown-coverage": "Data for at least 20/25 Guide points" },
   },
   sk: {
     verdict: { buy: "Kúpiť", watch: "Sledovať", hold: "Držať", "thesis-broken": "Téza neplatí", insufficient: "Nedostatok údajov" },
     conditions: "Podmienky splnené",
+    noSignal: "Zatiaľ bez signálu (iba zber údajov)",
+    showAllChecks: "Zobraziť všetky kontroly",
     path: { trend: "Vstup v trende", drawdown: "Vstup po poklese" },
     check: { met: "Splnené", "not-met": "Nesplnené", "no-data": "Bez údajov" },
     reason: { "invalid-score": "neplatné údaje pre skóre", "missing-signal": "chýba aktuálny signál", "date-mismatch": "dátumy skóre a signálu sa nezhodujú", rejection: "platí vylučujúce pravidlo", "missing-confirmation": "chýbajú potvrdené údaje", "missing-benchmark": "chýba porovnanie so sektorom alebo SPY", "trend-break": "dlhodobý trend je prerušený", "fundamental-damage": "potvrdené zhoršenie fundamentov", "entry-check": "niektorá vstupná kontrola nie je splnená" },
@@ -26,18 +30,25 @@ const words = {
 
 export const decisionWords = (locale: Locale) => words[locale];
 export const verdictLabel = (locale: Locale, verdict: Verdict, adviceOutput: boolean) => verdict === "buy" && !adviceOutput ? words[locale].conditions : words[locale].verdict[verdict];
+export const verdictText = (locale: Locale, decision: Pick<TickerDecision, "verdict">, noSignal: boolean, adviceOutput: boolean) => noSignal ? words[locale].noSignal : verdictLabel(locale, decision.verdict, adviceOutput);
 export const pathLabel = (locale: Locale, path: EntryPath) => words[locale].path[path];
 export const checkLabel = (locale: Locale, state: CheckState) => words[locale].check[state];
 export const reasonLabel = (locale: Locale, reason: DecisionReason) => words[locale].reason[reason];
 
-export function decisionSentence(locale: Locale, decision: TickerDecision): string {
+export function decisionSummary(locale: Locale, decision: TickerDecision, noSignal = false): string {
+  if (noSignal || decision.path !== "drawdown") return decisionSentence(locale, decision, noSignal);
+  return locale === "sk" ? `${decision.ticker} spĺňa podmienky vstupu po poklese.` : `${decision.ticker} meets the drawdown entry.`;
+}
+
+export function decisionSentence(locale: Locale, decision: TickerDecision, noSignal = false): string {
   const ticker = decision.ticker;
   const w = words[locale];
+  if (noSignal) return `${ticker}: ${verdictText(locale, decision, noSignal, false)}.`;
   if (decision.verdict === "insufficient") return locale === "sk" ? `${ticker} nemá dosť platných údajov na aktuálne vyhodnotenie: ${w.reason[decision.reason]}.` : `${ticker} lacks valid evidence for a current verdict: ${w.reason[decision.reason]}.`;
   if (decision.verdict === "thesis-broken") return locale === "sk" ? `${ticker} je v referenčnom portfóliu. Investičná téza neplatí, dôvod: ${w.damage[decision.damage as keyof typeof w.damage] ?? w.reason[decision.reason]}. Bodové skóre na tom nič nemení.` : `${ticker} is in the benchmark portfolio; ${w.damage[decision.damage as keyof typeof w.damage] ?? w.reason[decision.reason]} breaks the thesis. Its point score does not override this result.`;
-  if (decision.verdict === "hold") return decision.reason === "trend-break" ? locale === "sk" ? `${ticker} je v referenčnom portfóliu. Trend je prerušený, zhoršenie fundamentov nie je potvrdené a podmienky nového vstupu nie sú splnené.` : `${ticker} is in the benchmark portfolio; its trend is broken, confirmed fundamental damage is absent, and no new entry path passes.` : locale === "sk" ? `${ticker} je v referenčnom portfóliu. Podmienky nového vstupu nie sú splnené a zhoršenie fundamentov nie je potvrdené.` : `${ticker} is in the benchmark portfolio; no new entry path passes and confirmed fundamental damage is absent.`;
-  if (decision.verdict === "watch") return locale === "sk" ? `${ticker} teraz nespĺňa podmienky vstupu: ${w.reason[decision.reason]}. Chýbajúce údaje sú uvedené samostatne.` : `${ticker} does not meet an entry path now: ${w.reason[decision.reason]}; missing evidence is shown separately.`;
-  if (decision.path === "trend") return locale === "sk" ? `${ticker} spĺňa podmienky vstupu v trende: dostatočné skóre údajov o firme, údaje dostupné aspoň pre 8/10 bodov, technické skóre aspoň 5/10 a splnené vstupné kontroly.` : `${ticker} meets ordinary trend entry: strong company data, at least 8/10 coverage, at least 5/10 Technical points and entry checks.`;
+  if (decision.verdict === "hold") return decision.reason === "trend-break" ? locale === "sk" ? `${ticker} je v referenčnom portfóliu. Trend je prerušený, zhoršenie fundamentov nie je potvrdené a podmienky nového vstupu nie sú splnené.` : `${ticker} is in the benchmark portfolio. Its trend is broken, fundamental damage is not confirmed and no new entry path passes.` : locale === "sk" ? `${ticker} je v referenčnom portfóliu. Podmienky nového vstupu nie sú splnené a zhoršenie fundamentov nie je potvrdené.` : `${ticker} is in the benchmark portfolio. No new entry path passes and fundamental damage is not confirmed.`;
+  if (decision.verdict === "watch") return locale === "sk" ? `${ticker} teraz nespĺňa podmienky vstupu: ${w.reason[decision.reason]}. Chýbajúce údaje sú uvedené samostatne.` : `${ticker} does not meet an entry path now: ${w.reason[decision.reason]}. Missing evidence is shown separately.`;
+  if (decision.path === "trend") return locale === "sk" ? `${ticker} spĺňa podmienky vstupu v trende: dostatočné skóre údajov o firme, údaje dostupné aspoň pre 8/10 bodov, technické skóre aspoň 5/10 a splnené vstupné kontroly.` : `${ticker} meets the trend setup: a sufficient company data score, at least 8/10 coverage, at least 5/10 Technical points and passing entry checks.`;
   const size = decision.drawdown.checks.find((check) => check.id === "drawdown-size")?.metrics;
   const relative = decision.drawdown.checks.find((check) => check.id === "drawdown-relative")?.metrics;
   const fundamentals = decision.drawdown.checks.find((check) => check.id === "drawdown-fundamentals")?.metrics;
@@ -47,8 +58,8 @@ export function decisionSentence(locale: Locale, decision: TickerDecision): stri
   const benchmark = use52 ? relative?.benchmark52 : relative?.benchmark63;
   const window = use52 ? locale === "sk" ? "52 týždňov" : "52 weeks" : locale === "sk" ? "63 obchodných dní" : "63 sessions";
   const values = [drop, excess, fundamentals?.positives];
-  if (values.some((value) => typeof value !== "number") || !benchmark) return locale === "sk" ? `${ticker} spĺňa podmienky vstupu po poklese: tržby sú potvrdené, priaznivé zistenia sú aktuálne a cena sa stabilizovala.` : `${ticker} meets the drawdown entry: confirmed revenue, fresh positive findings and stabilisation pass the checks.`;
+  if (values.some((value) => typeof value !== "number") || !benchmark) return locale === "sk" ? `${ticker} spĺňa podmienky vstupu po poklese: tržby sú potvrdené, priaznivé zistenia sú aktuálne a cena sa stabilizovala.` : `${ticker} meets the drawdown entry: revenue is confirmed, the positive findings are current and the price has stabilised.`;
   const number = (value: number | boolean | string | null | undefined) => Number(value).toLocaleString(locale === "sk" ? "sk-SK" : "en-US", { maximumFractionDigits: 1 });
-  const comparator = benchmark === "sector" ? locale === "sk" ? "sektoru" : "sector" : "SPY";
-  return locale === "sk" ? `${ticker} spĺňa podmienky vstupu po poklese: cena klesla o ${number(drop)} % od maxima za ${window}, rozdiel oproti ${comparator} je ${number(excess)} p. b. Tržby sú potvrdené a cena sa stabilizovala. Počet aktuálnych priaznivých zistení: ${number(fundamentals?.positives)}.` : `${ticker} meets the drawdown entry: its ${window} drop is ${number(drop)}%, ${number(excess)} percentage points beyond ${comparator}; confirmed revenue, ${number(fundamentals?.positives)} fresh positive findings and stabilisation pass the checks.`;
+  const comparator = benchmark === "sector" ? locale === "sk" ? "sektoru" : "the sector" : "SPY";
+  return locale === "sk" ? `${ticker} spĺňa podmienky vstupu po poklese: cena klesla o ${number(drop)} % od maxima za ${window}, rozdiel oproti ${comparator} je ${number(excess)} p. b. Tržby sú potvrdené a cena sa stabilizovala. Počet aktuálnych priaznivých zistení: ${number(fundamentals?.positives)}.` : `${ticker} meets the drawdown entry: the price is down ${number(drop)}% from its high over ${window}, ${number(excess)} percentage points more than ${comparator}. Revenue is confirmed and the price has stabilised. Current positive findings: ${number(fundamentals?.positives)}.`;
 }

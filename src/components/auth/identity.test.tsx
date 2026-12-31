@@ -118,6 +118,10 @@ it("keeps unresolved links neutral and shows customers tier chips without Soon l
   expect(text(customer)).toContain("Plus");
   expect(text(customer)).toContain("Free");
   expect(customer).not.toContain("Soon");
+  const funds = renderToStaticMarkup(<NavLinks locale="en" label="ETFs" items={[{ href: "/etf", text: "ETF ratings" }, { href: "/news", text: "News", locked: true }]} lock={lock} />);
+  expect(funds).toContain('href="/en/etf"');
+  expect(funds).not.toContain('aria-label="ETF ratings,');
+  expect(funds).toContain('aria-label="News, Plus, locked"');
   const etf = renderToStaticMarkup(<NavLinks locale="en" label="ETFs" items={[{ href: "/etf/track-record", text: "ETF track record", locked: true }]} lock={lock} />);
   expect(etf).toContain('href="/en/plus-preview?page=etf%2Ftrack-record"');
   ready({ kind: "owner", markets: true });
@@ -127,6 +131,24 @@ it("keeps unresolved links neutral and shows customers tier chips without Soon l
   expect(owner).not.toContain("data-locked");
   expect(owner).not.toContain("Free");
   expect(owner).not.toContain("Plus");
+});
+
+it.each([["en", "News, Plus, locked"], ["sk", "Správy, Plus, zamknuté"]] as const)("uses the Plus lock label on paid markets only (%s)", (locale, news) => {
+  const saved = { EODHD_PRIVATE_USE: process.env.EODHD_PRIVATE_USE, MARKETS_VIEWS: process.env.MARKETS_VIEWS, AUTH: process.env.AUTH };
+  Object.assign(process.env, { EODHD_PRIVATE_USE: "on", MARKETS_VIEWS: "on", AUTH: "on" });
+  try {
+    ready({ kind: "customer", email: "a@b.cz", plan: "free", markets: false });
+    const html = renderToStaticMarkup(<Nav locale={locale} />);
+    expect(html).toContain(`aria-label="${news}"`);
+    for (const page of ["etf", "indices", "economy", "calendar"]) {
+      expect(html).toContain(`href="/${locale}/${page}"`);
+      expect(html).not.toContain(`plus-preview?page=${page}`);
+    }
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
 });
 
 it("unlocks the whole app sidebar for an owner and shows the footer controls", () => {

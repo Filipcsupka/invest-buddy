@@ -22,7 +22,7 @@ The catalog keeps 50 rows per page and the earlier filters. It adds filters for 
 
 AUM is shown in EUR only when its currency is known: the stored stats state EUR or USD, or the listing is a USD listing on a US venue, whose catalog figure is in USD. USD converts at the latest stored EURUSD close from the last seven days. Without one, a USD figure shows a gap with the note "No current EUR exchange rate". Any other stored figure shows a gap with the note "Currency not stated". TER comes from the latest stats (ongoing charge, then net expense ratio) and falls back to the catalog value.
 
-Fund statistics (returns, volatility, yield, holdings, top-10 weight, category) and the category filter and return sorts need the ETF market view (`etfOwnerView`: owner, Plus, trial or Passive, with `MARKETS_VIEWS=on`). The rating needs `etfScoreView` (`canOpenFunds`). Without the market view, the page shows the catalog TER and the AUM it can convert.
+Fund statistics (returns, volatility, yield, holdings, top-10 weight, category), the category filter and return sorts use the ETF market view (`etfOwnerView`). With `MARKETS_VIEWS=on`, every viewer can use it, including the owner's free preview. The rating needs `etfScoreView` (`canOpenFunds`). Without the market view, the page shows the catalog TER and the AUM it can convert.
 
 ## Model research notes (owner only)
 
@@ -42,7 +42,7 @@ The operator needs to ship an image with this job, populate the ETF and index `a
 
 The stock judge keeps its Claude CLI subscription provider and receives stored EODHD revenue, EPS, insider and catalyst facts when `EODHD_PRIVATE_USE=on`, plus fixed rule and chart results. The model has no web tools. Its input builder excludes earlier web research findings and consensus prose. It retains stored SEC citation links without document text or quotes. Each fact carries its source, date first observed, and stored provenance key. The runner keeps the figure check and English/Slovak parity check.
 
-Both model runners log expected tokens before a call and actual input, output and cache tokens after it. `AI_JUDGE_MONTHLY_TOKEN_CAP` defaults to 2,000,000 tokens across all recorded AI calls in the UTC month; `AI_EXPECTED_OUTPUT_TOKENS` defaults to 30,000 per call. The estimate is prompt characters divided by three, rounded up, plus that output allowance. A missing usage report stops the call. The existing AI budget ledger records completed judge and ETF calls. For a local offline check, pass `--dry-run --input-file <json>` to either runner. Dry run reports the expected tokens and makes no model call or ingest write.
+Both model runners log actual input, output and cache tokens after a call. The existing AI budget ledger records completed judge and ETF calls. For a local offline check, pass `--dry-run --input-file <json>` to either runner. Dry run makes no model call or ingest write.
 
 EODHD-derived ETF figures stay behind the gates above, and ETF picks stay owner only. Keep `EODHD_PRIVATE_USE=on` only in that private environment, and leave the public display path disabled until licensing is settled. The judge CronJob stays suspended until its private web path and credentials are checked on the cluster.
 

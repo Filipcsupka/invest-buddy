@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { withPageLog } from "@/app/page-log";
 import { etfOutcomes, summarizeEtfOutcomes } from "@/db/etf";
 import { getEtfMessages } from "@/i18n/etf-messages";
@@ -13,7 +13,6 @@ import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 import { requireEtfResearchOwner } from "@/components/etf/owner";
 
 // Owner only: outcomes of the research model's picks.
-export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
   await requireEtfResearchOwner();
   const locale = await resolveLocale(params);
@@ -27,7 +26,7 @@ async function EtfTrackRecord({ params }: LocaleParams) {
   const { outcomes, sample } = await etfOutcomes();
   const summary = summarizeEtfOutcomes(outcomes);
   return <div className="frame page">
-    <RecordHead area={<AreaChip locale={locale} area="etf" />} title={m.recordTitle} lede={m.recordLede} stamp={sample ? <span className="stamp">{m.sample}</span> : undefined} actions={<Link className="button secondary" href={`/${locale}/etf`}>{m.back}</Link>} />
+    <RecordHead area={<AreaChip locale={locale} area="etf" />} title={m.recordTitle} lede={m.recordLede} stamp={sample ? <span className="stamp">{m.sample}</span> : undefined} actions={<IntentLink className="button secondary" href={`/${locale}/etf`}>{m.back}</IntentLink>} />
     <p className="notice">{m.smallSample}</p>
     {!summary.some((row) => row.count) ? <p className="notice">{m.noOutcomes}</p> : <RecordCard id="etf-record" title={m.outcomes}><div className={s.tableWrap}><table className={s.table}><thead><tr><th scope="col">{m.horizon}</th><th scope="col">{m.count}</th><th scope="col">{m.mean}</th><th scope="col">{m.median}</th><th scope="col">{m.hitRate}</th></tr></thead><tbody>{summary.map((row) => <tr key={row.horizonDays}><td>{row.horizonDays} {m.days}</td><td>{formatNumber(locale, row.count)}</td><td>{signedPercent(locale, row.meanExcess)}</td><td>{signedPercent(locale, row.medianExcess)}</td><td>{row.hitRate === null ? m.noValue : `${formatNumber(locale, row.hitRate * 100, 1)} %`}</td></tr>)}</tbody></table></div></RecordCard>}
   </div>;

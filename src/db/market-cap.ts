@@ -65,3 +65,12 @@ export async function marketCapSeries(ticker: string, db: Query | null = getPool
       WHERE r.ticker=$1 ORDER BY w.week_end DESC LIMIT 400) t ORDER BY week_end`, [ticker.toUpperCase()]);
   return result.rows.map((row) => ({ date: row.week_end, value: Number(row.market_cap) }));
 }
+
+export async function latestMarketCaps(tickers: readonly string[], db: Query | null = getPool()): Promise<Map<string, number>> {
+  if (!db || !tickers.length) return new Map();
+  const result = await db.query<{ ticker: string; market_cap: string }>(`SELECT DISTINCT ON (r.ticker) r.ticker,w.market_cap::text AS market_cap
+    FROM market_cap_refresh r CROSS JOIN LATERAL (SELECT week_end,market_cap FROM market_cap_weekly
+      WHERE vendor_symbol=r.vendor_symbol ORDER BY week_end DESC LIMIT 1) w
+    WHERE r.ticker=ANY($1::text[]) ORDER BY r.ticker,w.week_end DESC`, [tickers]);
+  return new Map(result.rows.map((row) => [row.ticker, Number(row.market_cap)]));
+}

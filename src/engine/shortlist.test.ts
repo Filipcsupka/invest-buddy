@@ -157,6 +157,10 @@ describe("ranking", () => {
     const list = buildShortlist(ASOF, [...field, input("B"), input("A"), input("TOP", { percent: 95 })]);
     expect(list.kept.map((row) => [row.ticker, row.rank, row.decidedBy])).toEqual([["TOP", 1, null], ["A", 2, "percent"], ["B", 3, "ticker"]]);
   });
+  it("ranks collect-only names after other names even with higher scores", () => {
+    const list = buildShortlist(ASOF, [...field, input("EXT", { collectOnly: true, percent: 95 }), input("CORE", { percent: 80 })]);
+    expect(list.kept.map((row) => [row.ticker, row.rank, row.decidedBy])).toEqual([["CORE", 1, null], ["EXT", 2, "collectOnly"]]);
+  });
   it("is deterministic for any input order", () => {
     const names = [input("B"), input("A", { percent: 75 }), input("C", { evidencedPoints: 25 })];
     const one = buildShortlist(ASOF, [...field, ...names]).kept.map((row) => row.ticker);

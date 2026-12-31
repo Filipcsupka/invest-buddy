@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { RULESET_DATE, RULESET_VERSION } from "@/config/rules";
@@ -13,7 +14,7 @@ describe("methodology page", () => {
     const html = renderToStaticMarkup(await Methodology(props(locale)));
     expect(html).toContain('id="drawdown"');
     expect(html).toContain(locale === "en" ? "In portfolio" : "V portfóliu");
-    expect(html).toContain(locale === "en" ? "Thesis broken" : "Téza neplatí");
+    expect(html).toContain(locale === "en" ? "Criteria broken" : "Kritériá porušené");
     expect(html).toContain("252");
     expect(html).toContain("63");
     expect(html).toContain("SPY");
@@ -53,6 +54,46 @@ describe("methodology page", () => {
     expect(html).toContain(m.limitsTitle);
     expect(html).toContain(m.workedTitle);
     expect(html).not.toMatch(/\{(version|date)\}/);
+  });
+
+  it.each(["en", "sk"] as const)("opens with five lines on how to read a score, in rule-state words (%s)", async (locale) => {
+    const html = renderToStaticMarkup(await Methodology(props(locale)));
+    const m = messages[locale];
+    const read = html.match(/<section[^>]*aria-labelledby="read"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(read).toContain(m.methodology.readTitle);
+    expect(read.match(/<li>/g)).toHaveLength(5);
+    for (const label of Object.values(m.status.labels)) expect(read).toContain(label);
+    expect(read).not.toMatch(/\{\w+\}/);
+    expect(html.indexOf('id="read"')).toBeLessThan(html.indexOf('id="decision"'));
+    expect(html.indexOf('id="decision"')).toBeLessThan(html.indexOf('id="verdicts"'));
+  });
+
+  it.each(["en", "sk"] as const)("keeps verdict words inside the mapping table only (%s)", async (locale) => {
+    const html = renderToStaticMarkup(await Methodology(props(locale)));
+    const m = messages[locale];
+    const verdicts = html.match(/<section[^>]*aria-labelledby="verdicts"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(verdicts).toContain(`<h2 id="verdicts">${m.methodology.verdictMap.title}</h2>`);
+    expect(verdicts).toContain("data-verdict-states");
+    expect(verdicts.match(/<tr data-verdict="/g)).toHaveLength(5);
+    const outside = html.replace(verdicts, "").replace(/<[^>]+>/g, " ");
+    expect(outside).not.toMatch(locale === "en" ? /\b(Buy|Hold|Thesis broken|Insufficient data|Current verdict)\b/ : /(Kúpiť|Držať|Téza porušená|Aktuálne rozhodnutie)/);
+    const decision = html.match(/<section[^>]*aria-labelledby="decision"[\s\S]*?<\/section>/)?.[0] ?? "";
+    for (const state of ["setup", "wait", "broken", "insufficient"] as const) expect(decision).toContain(m.status.labels[state]);
+    expect(decision).not.toMatch(/\{\w+\}/);
+  });
+
+  it.each([["en", "max points", "Track record (Plus)"], ["sk", "max. bodov", "História výsledkov (Plus)"]] as const)("gives the score tiles a unit and labels the gated button (%s)", async (locale, unit, button) => {
+    const html = renderToStaticMarkup(await Methodology(props(locale)));
+    expect(html.match(new RegExp(`<dd class="rp-kpi-value num">(10|5)</dd><dd class="rp-kpi-note">${unit.replace(".", "\\.")}</dd>`, "g"))).toHaveLength(3);
+    expect(html).toContain(`href="/${locale}/track-record">${button}</a>`);
+    expect(readFileSync("src/app/[locale]/(marketing)/methodology/page.tsx", "utf8")).toMatch(/href=\{`\/\$\{locale\}\/track-record`\} prefetch=\{false\}/);
+  });
+
+  it.each(["en", "sk"] as const)("lists the drawdown conditions instead of one paragraph (%s)", async (locale) => {
+    const html = renderToStaticMarkup(await Methodology(props(locale)));
+    const drawdown = html.match(/<section[^>]*aria-labelledby="drawdown"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(drawdown.match(/<ul class="rp-list">[\s\S]*?<\/ul>/)?.[0].match(/<li>/g)).toHaveLength(messages[locale].methodology.drawdownPoints.length);
+    for (const text of [...html.matchAll(/<p class="prose">([^<]*)<\/p>/g)].map((match) => match[1]!)) expect(text.length, text.slice(0, 40)).toBeLessThan(520);
   });
 
   it("derives the rules date from the version strings", () => {

@@ -8,8 +8,6 @@ import { flags } from "@/config/flags";
 import { mailerFromEnv } from "@/mail/mailer";
 import { passwordResetNoticeMail } from "@/mail/templates/magic-link";
 
-export const runtime = "nodejs";
-
 const privateHeaders = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 const tooMany = () => Response.json({ error: "Too many requests" }, { status: 429, headers: { ...privateHeaders, "Retry-After": "3600" } });
 const RESET_DONE = "If the details match, the password was reset.";

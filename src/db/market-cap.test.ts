@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 import fixture from "../data-providers/eodhd/fixtures/markets/market-cap.json";
-import { marketCapSeries, parseMarketCap, saveMarketCap } from "./market-cap";
+import { latestMarketCaps, marketCapSeries, parseMarketCap, saveMarketCap } from "./market-cap";
 
 describe("market cap history", () => {
   it("parses the vendor's keyed object into ascending unique points", () => {
@@ -21,7 +21,13 @@ describe("market cap history", () => {
     await saveMarketCap(db, { ticker: "AAPL", vendorSymbol: "AAPL.US" }, null);
     expect(params.at(-1)).toEqual(["AAPL.US", "AAPL", null, "failed"]);
   });
+  it("asks nothing when there are no tickers", async () => {
+    const query = vi.fn();
+    expect(await latestMarketCaps([], { query } as unknown as Pick<pg.Pool, "query">)).toEqual(new Map());
+    expect(query).not.toHaveBeenCalled();
+  });
   it("reads nothing without a database", async () => {
     expect(await marketCapSeries("AAPL", null)).toEqual([]);
+    expect(await latestMarketCaps(["AAPL"], null)).toEqual(new Map());
   });
 });

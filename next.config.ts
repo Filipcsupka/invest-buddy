@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import { securityHeaders } from "./src/security/headers";
 const nextConfig: NextConfig = {
   output: "standalone",
+  cacheComponents: true,
+  partialPrefetching: false,
+  cacheLife: { default: { stale: 300, revalidate: 3600, expire: 86400 } },
   poweredByHeader: false,
   agentRules: false,
   devIndicators: false,

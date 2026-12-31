@@ -13,6 +13,6 @@ test("signs in the local owner account", async ({ page, context }) => {
   expect(response.status()).toBe(200);
   await context.addCookies([{ name: "ib_signed_in", value: "1", url: origin }]);
   await page.goto("/en/dashboard");
-  await expect(page.locator('nav[data-audience="owner"]')).toBeVisible();
+  await expect(page.locator('nav[data-audience="owner"]').first()).toBeVisible();
   await context.storageState({ path: "test-results/owner.json" });
 });

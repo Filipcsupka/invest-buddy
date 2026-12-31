@@ -5,10 +5,10 @@ import { getPool } from "@/db/pool";
 import { latestHorizonLabels } from "@/db/horizon-labels";
 import { pageMetadata } from "@/i18n/metadata";
 import { getViewer, isOwner } from "@/viewer/get-viewer";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { formatNumber } from "@/i18n";
+import { requestStarted } from "@/app/request-time";
 
-export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -16,6 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { ...pageMetadata(locale, "/owner/horizons", "Horizon labels", "Private horizon profile facts."), robots: { index: false, follow: false } };
 }
 export default async function OwnerHorizonsPage({ params }: Props) {
+  await requestStarted();
   if (!flags().OWNER_VIEW || !isOwner(await getViewer())) notFound();
   const { locale } = await params;
   if (locale !== "en" && locale !== "sk") notFound();
@@ -27,7 +28,7 @@ export default async function OwnerHorizonsPage({ params }: Props) {
   const money = (v: number | string | null | undefined) => v == null || !Number.isFinite(Number(v)) ? "—" : formatNumber(locale, Number(v));
   return <article className="frame page">
     <header className="page-head"><h1 className="title">{sk ? "Profily podľa investičného horizontu" : "Horizon profiles"}</h1>
-      <p className="lede">{sk ? "Súkromný prehľad profilov a vstupných údajov." : "Private view of stored profiles and inputs."}</p><Link href={`/${locale}/owner/data`}>{sk ? "Údaje zo zdrojov" : "Source data"}</Link></header>
+      <p className="lede">{sk ? "Súkromný prehľad profilov a vstupných údajov." : "Private view of stored profiles and inputs."}</p><IntentLink href={`/${locale}/owner/data`}>{sk ? "Údaje zo zdrojov" : "Source data"}</IntentLink></header>
     <section className="sheet-section" aria-label={sk ? "Profily" : "Profiles"}>
       <div className="table-wrap"><table><thead><tr>
         <th scope="col">Ticker</th><th scope="col">{sk ? "Dátum" : "As of"}</th><th scope="col">{sk ? "Profil" : "Profile"}</th>

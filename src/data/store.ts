@@ -121,8 +121,10 @@ async function latestPortfolioUncached() {
 export async function portfolioIndexedSeries(): Promise<IndexedSeries | null> {
   if (fixtureMode()) return null;
   const db = pool(); if (!db) return { points: [], twrPercent: null, benchmarkPercent: null };
-  const history = await new PostgresNavHistoryRepository(db).all();
-  const bars = await db.query<{ date: string; close: string }>("SELECT bar_date::text AS date, close FROM daily_bars WHERE ticker='SPY' ORDER BY bar_date");
+  const [history, bars] = await Promise.all([
+    new PostgresNavHistoryRepository(db).all(),
+    db.query<{ date: string; close: string }>("SELECT bar_date::text AS date, close FROM daily_bars WHERE ticker='SPY' ORDER BY bar_date"),
+  ]);
   return buildIndexedSeries(history, bars.rows.map((row) => ({ date: row.date, close: Number(row.close) })));
 }
 

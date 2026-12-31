@@ -5,7 +5,6 @@ import { readBoundedBody } from "../../read-bounded-body";
 import { logIngestRequest, recordIngestError } from "../../request-log";
 import { authorized } from "../route";
 
-export const runtime = "nodejs";
 const path = "/api/ingest/etf-catalog/calls";
 
 function check(request: Request): Response | null {

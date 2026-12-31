@@ -2,7 +2,7 @@ import { getViewer } from "@/viewer/get-viewer";
 import type { Locale } from "@/i18n";
 import { SectionHead } from "@/components/kit";
 import { Chart } from "@/components/chart";
-import { marketsViewable } from "@/markets/gate";
+import { marketCapViewable } from "@/markets/market-cap-access";
 import { marketCapSeries, type MarketCapPoint } from "@/db/market-cap";
 import { getMarketsMessages } from "@/i18n/markets-messages";
 
@@ -12,7 +12,7 @@ import { getMarketsMessages } from "@/i18n/markets-messages";
  */
 export async function ownerMarketCap(ticker: string): Promise<MarketCapPoint[] | null> {
   let viewable = false;
-  try { viewable = marketsViewable(await getViewer()); } catch { /* No request context. */ }
+  try { viewable = marketCapViewable(await getViewer()); } catch { /* No request context. */ }
   return viewable ? marketCapSeries(ticker) : null;
 }
 

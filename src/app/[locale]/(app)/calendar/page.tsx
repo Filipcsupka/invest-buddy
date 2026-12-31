@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { withPageLog } from "@/app/page-log";
 import { pageMetadata } from "@/i18n/metadata";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
@@ -10,7 +10,6 @@ import { DataTable } from "@/components/kit";
 import { RecordCard, RecordHead } from "@/components/record-parts";
 import "@/components/record-pages.css";
 
-export const dynamic = "force-dynamic";
 const sessionLabel = (value: string | null, m: ReturnType<typeof getCalendarMessages>) => {
   switch (value?.toLowerCase()) {
     case "aftermarket":
@@ -34,7 +33,7 @@ async function CalendarPage({ params }: LocaleParams) {
   return <div className="frame page">
     <RecordHead title={m.title} lede={m.lede} />
     <RecordCard id="earnings" title={m.earnings} flush>
-      {earnings.length ? <DataTable label={m.earnings} density="compact"><thead><tr><th scope="col">{m.date}</th><th scope="col">{m.ticker}</th><th scope="col">{m.time}</th></tr></thead><tbody>{earnings.map((row) => <tr key={`${row.ticker}-${row.date}`}><td>{row.date}</td><td><Link href={`/${locale}/company/${encodeURIComponent(row.ticker)}`}>{row.ticker}</Link></td><td>{sessionLabel(row.timeOfDay, m)}</td></tr>)}</tbody></DataTable> : <p>{m.emptyEarnings}</p>}
+      {earnings.length ? <DataTable label={m.earnings} density="compact"><thead><tr><th scope="col">{m.date}</th><th scope="col">{m.ticker}</th><th scope="col">{m.time}</th></tr></thead><tbody>{earnings.map((row) => <tr key={`${row.ticker}-${row.date}`}><td>{row.date}</td><td><IntentLink href={`/${locale}/company/${encodeURIComponent(row.ticker)}`}>{row.ticker}</IntentLink></td><td>{sessionLabel(row.timeOfDay, m)}</td></tr>)}</tbody></DataTable> : <p>{m.emptyEarnings}</p>}
       {earnings.length === 100 && <p className="notice">{m.earningsLimit}</p>}
     </RecordCard>
     <RecordCard id="macro" title={m.macro} flush>

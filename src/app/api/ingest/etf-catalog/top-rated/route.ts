@@ -1,7 +1,6 @@
 import pg from "pg";
 import { RESEARCH_CANDIDATE_LIMIT, etfResearchCandidates } from "../../../../../db/etf-catalog";
 import { authorized } from "../route";
-export const runtime = "nodejs";
 /** Highest rated ETFs for the optional owner research run. Same token and shape as the shortlist route, plus the rating context. */
 export async function GET(request: Request) {
   if (!process.env.INGEST_TOKEN) return Response.json({ error: "Ingest unavailable" }, { status: 503 });

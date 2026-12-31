@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import { DataTable } from "@/components/kit";
 import type { CongressTrade } from "@/db/congress";
 import { fill, formatDate, type Locale } from "@/i18n";
@@ -25,11 +25,11 @@ export function CongressTable({ locale, trades, ticker, label }: { locale: Local
       <td className={styles.when}><time dateTime={trade.disclosureDate}>{formatDate(locale, trade.disclosureDate)}</time>{trade.isLate ? <span className={styles.late} title={c.lateNote}>{c.late}</span> : null}</td>
       <td className={styles.when}>{trade.txDate ? <time dateTime={trade.txDate}>{formatDate(locale, trade.txDate)}</time> : dash}</td>
       <th scope="row">
-        <Link href={memberHref(trade)}>{trade.memberName}</Link>
+        <IntentLink href={memberHref(trade)}>{trade.memberName}</IntentLink>
         <span className={styles.muted}> ({[c.chambers[trade.chamber], trade.state].filter(Boolean).join(", ")})</span>
       </th>
       {!ticker && <td>
-        {trade.symbol ? <Link className={styles.chip} href={`/${locale}/congress?ticker=${encodeURIComponent(trade.symbol)}`}>{trade.symbol}</Link> : null}
+        {trade.symbol ? <IntentLink className={styles.chip} href={`/${locale}/congress?ticker=${encodeURIComponent(trade.symbol)}`}>{trade.symbol}</IntentLink> : null}
         {trade.assetDescription ? <span className={styles.muted}> {trade.assetDescription}</span> : trade.symbol ? null : dash}
       </td>}
       <td>{trade.txType ? c.types[trade.txType] ?? trade.txType : dash}</td>

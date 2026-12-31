@@ -4,12 +4,12 @@ import { useParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { errorReference, subscribeNothing } from "@/app/error-reference";
 import { IconArrowRight, IconReset } from "@/components/icons";
-import { defaultLocale, getMessages, isLocale } from "@/i18n";
+import { defaultLocale, getStatusMessages, isLocale } from "@/i18n/status-messages";
 
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const params = useParams<{ locale?: string }>();
   const locale = params.locale && isLocale(params.locale) ? params.locale : defaultLocale;
-  const m = getMessages(locale);
+  const m = getStatusMessages(locale);
   const reference = useSyncExternalStore(subscribeNothing, () => errorReference(error.digest), () => error.digest);
   return (
     <div className="frame page state-page" role="alert">

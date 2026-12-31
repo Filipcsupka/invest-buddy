@@ -10,7 +10,6 @@ import { canSeeStockData, getViewer } from "@/viewer/get-viewer";
 import { resolveLocale } from "@/app/[locale]/locale";
 import { IndexDetail } from "../_components/index-detail";
 
-export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ locale: string; symbol: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const locale = await resolveLocale(params);

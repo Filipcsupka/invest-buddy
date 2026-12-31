@@ -19,6 +19,12 @@ describe("page metadata", () => {
       expect(meta.openGraph).toMatchObject({ images: [{ url: `/${locale}/opengraph-image`, width: 1200, height: 630 }] });
     }
   });
+  it("names no image when a page leaves it to its own image route", () => {
+    const meta = pageMetadata("en", "/company/NVDA", "Title", "Text", null);
+    expect(meta.openGraph).not.toHaveProperty("images");
+    expect(meta.twitter).not.toHaveProperty("images");
+    expect(meta.twitter).toMatchObject({ card: "summary_large_image" });
+  });
   it("keeps titles and descriptions unique and within search snippet length", () => {
     for (const locale of locales) {
       const m = getMessages(locale).meta as Record<string, string>;

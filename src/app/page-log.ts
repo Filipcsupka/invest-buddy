@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
+import { requestStarted } from "@/app/request-time";
 import { errorStack, writeHttpLog } from "./api/ingest/request-log";
 
 /** Log a page invocation with only bounded route metadata and safe error details. */
 export function withPageLog<P extends { params: Promise<{ locale: string }> }, R>(route: string, render: (props: P) => Promise<R>): (props: P) => Promise<R> {
   return async (props) => {
+    await requestStarted();
     const start = performance.now();
     const { locale } = await props.params;
     let requestId: string = randomUUID();

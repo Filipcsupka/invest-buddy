@@ -14,7 +14,7 @@ export function WelcomeMotion() {
     let idle = 0;
 
     const start = () => {
-      if (cancelled || reduce.matches || stop) return;
+      if (cancelled || reduce.matches || stop || !("IntersectionObserver" in window)) return;
       const root = document.querySelector<HTMLElement>("[data-welcome]");
       if (!root) return;
       import("./motion-engine")

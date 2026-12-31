@@ -5,8 +5,6 @@ import { pageMetadata } from "@/i18n/metadata";
 import { resolveLocale, type LocaleParams } from "@/app/[locale]/locale";
 import styles from "../sign-in/sign-in.module.css";
 
-export const revalidate = 3600;
-
 export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
   const locale = await resolveLocale(params);
   const t = getAuthMessages(locale).reset;
@@ -15,6 +13,7 @@ export async function generateMetadata({ params }: LocaleParams): Promise<Metada
 
 /** Password reset with a recovery code. Static shell; the form talks to /api/auth/recovery/reset. */
 export default async function Reset({ params }: LocaleParams) {
+  "use cache";
   const locale = await resolveLocale(params);
   return (
     <div className={`frame ${styles.page} ${styles.single}`}>

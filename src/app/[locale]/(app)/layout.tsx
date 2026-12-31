@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { RequestTime } from "@/app/request-time";
 import { Footer, Nav } from "@/components/nav";
 import { TierBanner } from "@/components/kit/tier";
 import { isLocale } from "@/i18n";
@@ -14,14 +15,14 @@ export default async function AppLayout({ children, params }: { children: React.
   const kit = getKitMessages(locale);
   return (
     <div className="app-shell">
-      <Nav locale={locale} />
+      <RequestTime fallback={<header className="site-header" aria-hidden="true" />} render={() => <Nav locale={locale} />} />
       <div className="app-body">
         {/* Tier logic is a later work package; until it decides a mode, the banner stays hidden for everyone. */}
         <TierBanner mode="hidden" title={kit.banner.admin} note={kit.banner.adminNote} badgeLabel={kit.tier.paid} />
         <main id="main" tabIndex={-1}>
           {children}
         </main>
-        <Footer locale={locale} />
+        <RequestTime render={() => <Footer locale={locale} />} />
       </div>
     </div>
   );

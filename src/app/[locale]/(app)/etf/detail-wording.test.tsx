@@ -15,11 +15,10 @@ const render = async (locale: "en" | "sk") => renderToStaticMarkup(await DetailP
 beforeEach(() => { vi.stubEnv("DATA_MODE", "fixture"); });
 afterEach(() => vi.unstubAllEnvs());
 
-it.each(["en", "sk"] as const)("never renders a pick card for a customer, Passive, Plus or trial (%s)", async (locale) => {
+it.each(["en", "sk"] as const)("never renders a pick card for Free, Plus or trial (%s)", async (locale) => {
   for (const viewer of [
     { tier: "free", preview: false },
     { tier: "free", preview: false, userId: "2", plan: "free" },
-    { tier: "free", preview: false, userId: "5", plan: "passive" },
     { tier: "paid", preview: false, userId: "3", plan: "plus" },
     { tier: "paid", preview: false, userId: "4", plan: "trial" },
   ] as Viewer[]) {

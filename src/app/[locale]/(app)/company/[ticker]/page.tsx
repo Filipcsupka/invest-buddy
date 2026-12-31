@@ -1,20 +1,22 @@
-import { getKitMessages } from "@/i18n/kit-messages";
-import { DualScores } from "@/components/dual-scores";
+import { ScoreAssessment } from "@/components/dual-scores";
 import { LastKnownEvidence } from "@/components/last-known-evidence";
-import { currentSignals } from "@/data/held-signals";
 import { tickerDecision, type TickerDecision } from "@/engine/ticker-decision";
 import { DecisionPanel } from "@/components/decision-panel";
-import { verdictLabel, pathLabel, decisionWords, checkLabel } from "@/i18n/ticker-decision";
+import { verdictText, pathLabel, decisionWords } from "@/i18n/ticker-decision";
 import { withPageLog } from "@/app/page-log";
 import { InstrumentIdentityLine } from "@/components/instrument-identity";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Chart } from "@/components/chart";
-import { ResultMark, RuleRow, RuleScan, RuleTable, SectionHead, StateChip, kitState } from "@/components/kit";
+import { CompanyHeader, ResultMark, RuleRow, RuleTable, SectionHead, VerdictChip } from "@/components/kit";
 import { SampleStamp } from "@/components/operator-disclosure";
 import { getCompanyMessages } from "@/i18n/company-messages";
+import { getCompanyTabsMessages } from "@/i18n/company-tabs-messages";
+import { getWatchlistMessages } from "@/i18n/watchlist-messages";
+import { WatchStar } from "@/components/watchlist/watch-star";
+import { FilingsSection, companyFilings } from "./filings-section";
 import { PaidPart } from "./paid-part";
 import { TabBar } from "./tab-bar";
 import "./company.css";
@@ -31,9 +33,9 @@ import { IconArrowLeft, IconArrowRight } from "@/components/icons";
 
 import { statusView } from "@/engine/status";
 import { SourceList, SourceNotes } from "@/components/source-list";
-import { inputSources, rulePartialEvidence, ruleSourceNotes, ruleSources, sourceSummary } from "@/components/view-model";
+import { inputSources, isCollectOnlyWithoutSignal, ruleSourceNotes, ruleSources, sourceSummary } from "@/components/view-model";
 import { companyIdea, companyReview } from "@/data/ideas-store";
-import { brokerSymbolsForOwner, instrumentForTicker, instrumentUniverse, latestPortfolio, scoreForTicker } from "@/data/store";
+import { brokerSymbolsForOwner, instrumentForTicker, instrumentUniverse, scoreForTicker } from "@/data/store";
 import { DataStatus, DataStatusBlock } from "@/components/data-status";
 import { datasetFreshness } from "@/data/data-freshness-store";
 import { coverageOf } from "@/data/data-freshness";
@@ -43,8 +45,8 @@ import { CatalystCalendar } from "@/components/catalyst-calendar";
 import { storedMacroEvents } from "@/data/macro-calendar-store";
 import { publicEarningsDate } from "@/data/catalyst-calendar-store";
 import { MarketCapSection, ownerMarketCap } from "./market-cap-section";
+import { heldSignal } from "./held-signal";
 import { requireCompanyDataAccess } from "../../owner/data/access";
-export const dynamic = "force-dynamic";
 import { fill, formatDate, formatNumber, formatPercent, formatPrice, getMessages, isLocale, type Locale } from "@/i18n";
 import { pageMetadata } from "@/i18n/metadata";
 import { TickerSeoSummary } from "@/components/ticker-seo-summary";
@@ -66,36 +68,27 @@ function drawdownRowsFor(locale: Locale, hits: SignalRuleHit[], decision: Ticker
   const count = (id: string, key: string) => typeof value(id, key) === "number" ? Number(value(id, key)) : m.status.noData;
   const yesNo = (id: string, key: string) => value(id, key) === null ? m.common.unknown : value(id, key) === true ? m.common.yes : m.common.no;
   const comparison = (key: string) => value("drawdown-relative", key) === "sector" ? locale === "sk" ? "sektor" : "sector" : value("drawdown-relative", key) === "SPY" ? "SPY" : m.status.noData;
-  const mark = (id: string) => hit(id)?.unknown ? "none" as const : hit(id)?.matched ? "pass" as const : "fail" as const;
-  const word = (id: string) => mark(id) === "pass" ? m.common.met : mark(id) === "fail" ? m.common.notMet : m.status.noData;
-  const row = (id: string, name: string, detail: string, source = id) => ({ id, name, value: detail, result: mark(source), word: word(source) });
+  const row = (id: string, name: string, detail: string) => ({ id, name, value: detail });
   return [
     row("drawdown-size", d.drop, fill(d.dropValue, { drop52: percent("drawdown-size", "drop52"), drop63: percent("drawdown-size", "drop63") })),
     row("drawdown-relative", d.relative, fill(d.relativeValue, { benchmark52: comparison("benchmark52"), excess52: points("drawdown-relative", "excess52"), benchmark63: comparison("benchmark63"), excess63: points("drawdown-relative", "excess63") })),
-    row("drawdown-revenue", d.revenue, yesNo("drawdown-fundamentals", "revenueKnown"), "drawdown-fundamentals"),
-    row("drawdown-positives", d.positives, fill(d.positivesValue, { count: count("drawdown-fundamentals", "positives"), fields: count("drawdown-fundamentals", "confirmedFields") }), "drawdown-fundamentals"),
+    row("drawdown-revenue", d.revenue, yesNo("drawdown-fundamentals", "revenueKnown")),
+    row("drawdown-positives", d.positives, fill(d.positivesValue, { count: count("drawdown-fundamentals", "positives"), fields: count("drawdown-fundamentals", "confirmedFields") })),
     row("drawdown-stabilised", d.stable, fill(d.stableValue, { higherLow: yesNo("drawdown-stabilised", "higherLow"), aboveMa20: percent("drawdown-stabilised", "aboveMa20") })),
     ...decision.drawdown.checks.filter((check) => check.id === "data-strength" || check.id === "data-coverage").map((check) => ({
       id: check.id,
       name: decisionWords(locale).checks[check.id as "data-strength" | "data-coverage"],
       value: `${check.metrics?.earned ?? check.metrics?.evidenced ?? m.status.noData}/10`,
-      result: check.state === "met" ? "pass" as const : check.state === "not-met" ? "fail" as const : "none" as const,
-      word: checkLabel(locale, check.state),
     })),
   ];
 }
 
-// Rendered per request (force-dynamic): the ticker universe is read from the database at run time, so nothing
-// is prebuilt and unknown tickers are resolved by load() below. No generateStaticParams: it would need the
-// database at build time.
-export const dynamicParams = true;
-
 async function load(params: Params["params"]) {
   const { locale, ticker } = await params;
   if (!isLocale(locale)) notFound();
+  await requireCompanyDataAccess(ticker);
   const instrument = await instrumentForTicker(ticker);
   if (!instrument) notFound();
-  await requireCompanyDataAccess(instrument.ticker);
   const data = await scoreForTicker(instrument.ticker);
   return { locale: locale as Locale, instrument, result: data.rows?.result ?? null, data };
 }
@@ -103,26 +96,46 @@ async function load(params: Params["params"]) {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { locale, instrument, data, result } = await load(params);
   const m = getMessages(locale);
-  const portfolio = await latestPortfolio();
-  const held = portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === instrument.ticker) ?? false;
-  const current = result ? (await currentSignals(result.asOf, [instrument.ticker], held ? [instrument.ticker] : []))[0] : undefined;
+  const { held, signal: current } = await heldSignal(instrument.ticker, result?.asOf ?? null);
   const decision = tickerDecision(result, current, held);
-  const seo = tickerSeoText(locale, instrument.ticker, instrument.name, result, decision);
-  return pageMetadata(locale, `/company/${instrument.ticker}`, seo?.title ?? (instrument.name === instrument.ticker ? instrument.ticker : fill(m.meta.companyTitle, { ticker: instrument.ticker, name: instrument.name })), seo?.description ?? fill(data.sample ? m.meta.companyDescription : m.meta.companyDescriptionLive, { ticker: instrument.ticker }), `/${locale}/company/${instrument.ticker}/opengraph-image`);
+  const seo = tickerSeoText(locale, instrument.ticker, instrument.name, result, decision, isCollectOnlyWithoutSignal(instrument.list, decision));
+  return pageMetadata(locale, `/company/${instrument.ticker}`, seo?.title ?? (instrument.name === instrument.ticker ? instrument.ticker : fill(m.meta.companyTitle, { ticker: instrument.ticker, name: instrument.name })), seo?.description ?? fill(data.sample ? m.meta.companyDescription : m.meta.companyDescriptionLive, { ticker: instrument.ticker }), null);
 }
 
 async function Company({ params }: Params) {
   const { locale, instrument, result, data } = await load(params);
   const m = getMessages(locale);
   const adviceOutput = flags().ADVICE_OUTPUT;
-  const common = Promise.all([latestPortfolio(), datasetFreshness(instrument.ticker)]);
+  const common = Promise.all([heldSignal(instrument.ticker, result?.asOf ?? null), datasetFreshness(instrument.ticker)]);
   if (!result) {
-    const [portfolio, freshness] = await common;
-    const held = portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === instrument.ticker) ?? false;
+    const [{ held }, freshness] = await common;
     const decision = { ...tickerDecision(null, null, held), ticker: instrument.ticker };
     const brokerSymbol = held && (await getViewer()).owner ? (await brokerSymbolsForOwner())[instrument.ticker] : undefined;
     const displayIdentity = instrument.identity && brokerSymbol ? { ...instrument.identity, brokerSymbol } : instrument.identity;
-    return <div className="frame page company is-empty"><header className="company-head co-hero"><div className="company-id"><h1 className="title"><span className="title-ticker">{instrument.ticker}</span>{instrument.name !== instrument.ticker && <span className="title-name">{instrument.name}</span>}</h1><InstrumentIdentityLine identity={displayIdentity} locale={locale} /><p className="company-meta"><span className="company-sector">{sectorLabel(locale, instrument.sector)}</span><StateChip state={kitState("insufficient")} label={verdictLabel(locale, "insufficient", adviceOutput)} />{held && <span className="tag">{m.portfolio.held}</span>}</p><TickerSeoSummary locale={locale} ticker={instrument.ticker} name={instrument.name} result={null} decision={decision} /></div></header><DecisionPanel locale={locale} decision={decision} /><p className="disclaimer is-compact" id="score-disclaimer">{m.common.disclaimer}</p><DataStatus locale={locale} lastUpdated={data.lastUpdated} stale={data.stale} detail={freshness ? { datasets: freshness, coverage: null } : null} /></div>;
+    const noSignal = isCollectOnlyWithoutSignal(instrument.list, decision);
+    return (
+      <div className="frame page company is-empty">
+        <div className="co-hero">
+          <CompanyHeader
+            locale={locale}
+            ticker={instrument.ticker}
+            name={instrument.name}
+            verdict={decision.verdict}
+            verdictLabel={verdictText(locale, decision, noSignal, adviceOutput)}
+            flag={held ? m.portfolio.held : undefined}
+            describedBy="score-disclaimer"
+            action={<WatchStar ticker={instrument.ticker} labels={getWatchlistMessages(locale)} />}
+          >
+            <InstrumentIdentityLine identity={displayIdentity} locale={locale} />
+            <p className="company-sector">{sectorLabel(locale, instrument.sector)}</p>
+            <TickerSeoSummary locale={locale} ticker={instrument.ticker} name={instrument.name} result={null} decision={decision} noSignal={noSignal} />
+          </CompanyHeader>
+        </div>
+        <DecisionPanel locale={locale} decision={decision} noSignal={noSignal} />
+        <p className="disclaimer is-compact" id="score-disclaimer">{m.common.disclaimer}</p>
+        <DataStatus locale={locale} lastUpdated={data.lastUpdated} stale={data.stale} detail={freshness ? { datasets: freshness, coverage: null } : null} />
+      </div>
+    );
   }
   const state = stateKey(result.state);
   const scored = state !== "insufficient";
@@ -160,11 +173,14 @@ async function Company({ params }: Params) {
   const unknownIds = new Set<string>(view.coverage.unknownRules);
   const sources = scored ? sourceSummary(locale, result) : null;
   const today = new Date().toISOString().slice(0, 10);
-  const [[portfolio, freshness], ideaRow, review, { viewer, history }, interest, shares, horizons, macroSchedule, earningsDate, marketCap, instruments, currentSignalsForTicker] = await Promise.all([
+  const [[{ held, signal: currentSignal }, freshness], ideaRow, review, { viewer, history, filings }, interest, shares, horizons, macroSchedule, earningsDate, marketCap, instruments] = await Promise.all([
     common,
     companyIdea(instrument.ticker),
     companyReview(instrument.ticker),
-    getViewer().then(async (viewer) => ({ viewer, history: await companyScoreHistory(instrument.ticker, limitFor(viewer, "scoreHistoryDays")) })),
+    getViewer().then(async (viewer) => {
+      const [history, filings] = await Promise.all([companyScoreHistory(instrument.ticker, limitFor(viewer, "scoreHistoryDays")), companyFilings(instrument.ticker, viewer)]);
+      return { viewer, history, filings };
+    }),
     storedInterestFacts(instrument.ticker),
     storedShareCounts(instrument.ticker),
     publicHorizons(),
@@ -172,14 +188,13 @@ async function Company({ params }: Params) {
     publicEarningsDate(instrument.ticker, today),
     ownerMarketCap(instrument.ticker),
     instrumentUniverse(),
-    common.then(([portfolio]) => currentSignals(result.asOf, [instrument.ticker], portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === instrument.ticker) ? [instrument.ticker] : [])),
   ]);
-  const held = portfolio?.weights.some((position) => position.weightPercent > 0 && position.symbol.toUpperCase() === instrument.ticker) ?? false;
-  const currentSignal = currentSignalsForTicker[0];
   const brokerSymbol = held && viewer.owner ? (await brokerSymbolsForOwner())[instrument.ticker] : undefined;
   const displayIdentity = instrument.identity && brokerSymbol ? { ...instrument.identity, brokerSymbol } : instrument.identity;
   const decision = tickerDecision(result, currentSignal, held);
-  const stateLabel = verdictLabel(locale, decision.verdict, adviceOutput);
+  const noSignal = isCollectOnlyWithoutSignal(instrument.list, decision);
+  const stateLabel = verdictText(locale, decision, noSignal, adviceOutput);
+  const headerLabel = decision.path ? `${stateLabel} · ${pathLabel(locale, decision.path)}` : stateLabel;
   const drawdownRows = currentSignal?.ruleHits?.length ? drawdownRowsFor(locale, currentSignal.ruleHits, decision) : undefined;
   // Flags read stored facts only and never feed the score. Short interest is not collected yet, so it shows no data.
   const flagResults = companyFlags({ bars: result.inputs.bars, shares, operatingIncome: interest.operatingIncome, interestExpense: interest.interestExpense, shortInterestPercent: null });
@@ -188,7 +203,6 @@ async function Company({ params }: Params) {
   const next = instruments[(index + 1) % instruments.length];
 
   const c = getCompanyMessages(locale);
-  const chip = <StateChip state={kitState(decision.verdict === "buy" ? "setup" : decision.verdict === "insufficient" ? "insufficient" : decision.verdict === "thesis-broken" ? "broken" : "watch")} label={decision.path ? `${stateLabel} · ${pathLabel(locale, decision.path)}` : stateLabel} />;
   let rowIndex = 0;
 
   const lastBar = result.inputs.bars.at(-1);
@@ -202,12 +216,14 @@ async function Company({ params }: Params) {
       { label: m.company.nextReview, value: <span className="num">{formatDate(locale, review.nextDue)}</span> },
     ] : []),
   ];
+  const tabCopy = getCompanyTabsMessages(locale);
   const tabs = [
-    { id: "overview", label: c.tabs.overview },
-    { id: "rules", label: c.tabs.rules },
-    { id: "flags", label: c.tabs.flags },
-    { id: "inputs", label: c.tabs.evidence },
-    { id: "history", label: c.tabs.history },
+    { id: "overview", label: tabCopy.tabs.overview },
+    { id: "rules", label: tabCopy.tabs.rules },
+    { id: "chart", label: tabCopy.tabs.chart },
+    { id: "history", label: tabCopy.tabs.history },
+    ...(filings ? [{ id: "filings", label: tabCopy.tabs.filings }] : []),
+    ...(sources ? [{ id: "sources", label: tabCopy.tabs.sources }] : []),
   ];
   const ideaHead = <SectionHead id="idea" title={adviceOutput ? m.company.ideaTitle : m.ideas.evidence} lede={adviceOutput ? m.company.ideaNote : undefined} />;
   const historyHead = <SectionHead id="history" title={m.company.history.title} lede={m.company.history.note} />;
@@ -215,89 +231,57 @@ async function Company({ params }: Params) {
   return (
     <div className="frame page company">
       <nav className="crumbs" aria-label={m.nav.dashboard}>
-        <Link className="arrow-link is-back" href={`/${locale}/dashboard`}>
+        <IntentLink className="arrow-link is-back" href={`/${locale}/dashboard`}>
           <IconArrowLeft />
           {m.company.back}
-        </Link>
+        </IntentLink>
         <span className="crumbs-step">
-          <Link href={`/${locale}/company/${prev.ticker}`} className="step-link" aria-label={prev.name}>
+          <IntentLink href={`/${locale}/company/${prev.ticker}`} className="step-link" aria-label={prev.name}>
             <IconArrowLeft />
             {prev.ticker}
-          </Link>
-          <Link href={`/${locale}/company/${next.ticker}`} className="step-link" aria-label={next.name}>
+          </IntentLink>
+          <IntentLink href={`/${locale}/company/${next.ticker}`} className="step-link" aria-label={next.name}>
             {next.ticker}
             <IconArrowRight />
-          </Link>
+          </IntentLink>
         </span>
       </nav>
 
-      <header className="company-head co-hero">
-        <div className="company-id">
-          <h1 className="title">
-            <span className="title-ticker">{instrument.ticker}</span>
-            {instrument.name !== instrument.ticker && <span className="title-name">{instrument.name}</span>}
-          </h1>
+      <div className="co-hero">
+        <CompanyHeader
+          locale={locale}
+          ticker={instrument.ticker}
+          name={instrument.name}
+          verdict={decision.verdict}
+          verdictLabel={headerLabel}
+          flag={held ? m.portfolio.held : undefined}
+          describedBy="score-disclaimer"
+          action={<WatchStar ticker={instrument.ticker} labels={getWatchlistMessages(locale)} />}
+          scores={decision.scores}
+          assessment={<ScoreAssessment locale={locale} scores={decision.scores} drawdown={decision.path === "drawdown"} verdict={decision.verdict} />}
+        >
           <InstrumentIdentityLine identity={displayIdentity} locale={locale} />
-          <p className="company-meta">
-            <span className="company-sector">{sectorLabel(locale, instrument.sector)}</span>
-            {chip}
-            {held && <span className="tag">{m.portfolio.held}</span>}
-          </p>
+          <p className="company-sector">{sectorLabel(locale, instrument.sector)}</p>
           {lastBar ? (
             <p className="co-price">
               <span className="co-price-value num">{formatPrice(locale, lastBar.close)}</span>
               <span className="co-price-label">{m.chart.close}, {formatDate(locale, lastBar.date)}</span>
             </p>
           ) : null}
-          <TickerSeoSummary locale={locale} ticker={instrument.ticker} name={instrument.name} result={result} decision={decision} />
-        </div>
-        <div className="co-hero-dial">
-          <DualScores locale={locale} scores={decision.scores} drawdown={decision.path === "drawdown"} />
-
-        </div>
+          <TickerSeoSummary locale={locale} ticker={instrument.ticker} name={instrument.name} result={result} decision={decision} noSignal={noSignal} />
+        </CompanyHeader>
         <div className="co-hero-foot">
           <DataStatus locale={locale} lastUpdated={data.lastUpdated} stale={data.stale} />
         </div>
-      </header>
+      </div>
+
+      <TabBar label={tabCopy.label} tabs={tabs} />
 
       <div id="overview">
-        <div className="co-evidence-overview">
-          <DecisionPanel locale={locale} decision={decision} drawdownRows={drawdownRows} />
-          <RuleScan
-            title={getKitMessages(locale).scan.title}
-            rows={ruleGroups.flatMap((group) => group.rules).map((rule) => {
-              const hit = hits.get(rule.id);
-              const res = !hit || hit.unknown ? "none" : hit.matched ? "pass" : "fail";
-              const partialEvidence = rulePartialEvidence(locale, result, rule.id);
-              return { id: rule.id, name: m.status.ruleShort[rule.id] ?? rule.id, max: rule.points, result: res, word: res === "pass" ? m.common.met : res === "fail" ? m.common.notMet : partialEvidence?.label ?? m.status.noData, partialEvidence } as const;
-            })}
-            drawdownRows={drawdownRows}
-            drawdownTitle={m.status.drawdownEntry.checksTitle}
-            percent={null}
-            locale={locale}
-            stateLabel=""
-            caption=""
-            hideHeadline
-            noDataLabel={m.status.noData}
-            describedBy="score-disclaimer"
-            state={kitState(view.display.state)}
-          />
-        </div>
+        <DecisionPanel locale={locale} decision={decision} noSignal={noSignal} drawdownRows={drawdownRows} />
         <LastKnownEvidence locale={locale} result={result} held={held} />
         <p className="disclaimer is-compact" id="score-disclaimer">{m.common.disclaimer}</p>
       </div>
-
-      <section className="co-card co-chart co-chart-top" aria-labelledby="chart" data-o="2">
-        <SectionHead id="chart" title={data.sample ? m.company.chartTitle : m.company.chartTitleLive} lede={data.sample ? m.company.chartNote : undefined} meta={data.sample ? <SampleStamp text={m.common.sample} /> : undefined} rule="quiet" />
-        <Chart
-          bars={result.inputs.bars}
-          locale={locale}
-          zoneTag={c.zoneTag}
-          labels={{ name: instrument.ticker, aria: m.chart.label, close: m.chart.close, ma50: m.chart.ma50, ma200: m.chart.ma200, dip: m.chart.dip, last: m.chart.last }}
-        />
-      </section>
-
-      <TabBar label={c.tabsLabel} tabs={tabs} />
 
       <div className="co-layout">
 
@@ -311,47 +295,45 @@ async function Company({ params }: Params) {
               meta={scored ? <span className="num">{fill(m.company.rulesSummary, { matched: matchedCount, count: result.ruleHits.length })}</span> : undefined}
               rule="quiet"
             />
-            {scored ? (
-              <RuleTable locale={locale} label={fill(c.rulesTable, { ticker: instrument.ticker })} motion="view" describedBy="score-disclaimer">
-                {ruleGroups.map((group) => [
-                  <tr key={group.group} className="kit-rule-group">
-                    <th colSpan={5} scope="colgroup">{m.groups[group.group]}</th>
-                  </tr>,
-                  ...group.rules.map((rule) => {
-                    const hit = hits.get(rule.id);
-                    const unknown = unknownIds.has(rule.id);
-                    const met = !unknown && Boolean(hit?.matched);
-                    const bonus = false;
-                    const { notes, replacesSources } = ruleSourceNotes(locale, result, rule.id, unknown);
-                    return (
-                      <RuleRow
-                        key={rule.id}
-                        id={rule.id}
-                        index={rowIndex++}
-                        locale={locale}
-                        name={m.rules[rule.id]}
-                        needs={needsText(locale, rule.id)}
-                        value={unknown || !hit ? null : ruleDetail(locale, hit, result)}
-                        result={met ? "pass" : unknown ? "none" : "fail"}
-                        max={rule.points}
-                        detail={
-                          <>
-                            <span className="co-rule-kind" data-kind={bonus ? "bonus" : "core"}>{group.group === "fundamentals" ? locale === "sk" ? "Údaje o firme" : "Company data" : m.groups[group.group]}</span>
-                            {unknown ? <span className="co-rule-nodata">{m.status.noData}</span> : null}
-                            {hit ? <span className="rule-src">{replacesSources ? null : <SourceList locale={locale} items={ruleSources(locale, result, rule.id)} />}{replacesSources || !notes.length ? null : " "}<SourceNotes notes={notes} /></span> : null}
-                          </>
-                        }
-                      />
-                    );
-                  }),
-                ])}
-              </RuleTable>
-            ) : null}
+            <RuleTable locale={locale} label={fill(c.rulesTable, { ticker: instrument.ticker })} motion="view" describedBy="score-disclaimer">
+              {ruleGroups.map((group) => [
+                <tr key={group.group} className="kit-rule-group">
+                  <th colSpan={5} scope="colgroup">{m.groups[group.group]}</th>
+                </tr>,
+                ...group.rules.map((rule) => {
+                  const hit = hits.get(rule.id);
+                  const unknown = unknownIds.has(rule.id);
+                  const met = !unknown && Boolean(hit?.matched);
+                  const bonus = false;
+                  const { notes, replacesSources } = ruleSourceNotes(locale, result, rule.id, unknown);
+                  return (
+                    <RuleRow
+                      key={rule.id}
+                      id={rule.id}
+                      index={rowIndex++}
+                      locale={locale}
+                      name={m.rules[rule.id]}
+                      needs={needsText(locale, rule.id)}
+                      value={unknown || !hit ? null : ruleDetail(locale, hit, result)}
+                      result={met ? "pass" : unknown ? "none" : "fail"}
+                      max={rule.points}
+                      detail={
+                        <>
+                          <span className="co-rule-kind" data-kind={bonus ? "bonus" : "core"}>{group.group === "fundamentals" ? locale === "sk" ? "Údaje o firme" : "Company data" : m.groups[group.group]}</span>
+                          {unknown ? <span className="co-rule-nodata">{m.status.noData}</span> : null}
+                          {hit ? <span className="rule-src">{replacesSources ? null : <SourceList locale={locale} items={ruleSources(locale, result, rule.id)} />}{replacesSources || !notes.length ? null : " "}<SourceNotes notes={notes} /></span> : null}
+                        </>
+                      }
+                    />
+                  );
+                }),
+              ])}
+            </RuleTable>
             <p className="co-more">
-              <Link className="arrow-link" href={`/${locale}/methodology`}>
+              <IntentLink className="arrow-link" href={`/${locale}/methodology`}>
                 {m.company.methodLink}
                 <IconArrowRight />
-              </Link>
+              </IntentLink>
             </p>
           </section>
 
@@ -401,6 +383,16 @@ async function Company({ params }: Params) {
             )}
           </section>
 
+          <section className="co-card co-chart" aria-labelledby="chart" data-o="4">
+            <SectionHead id="chart" title={data.sample ? m.company.chartTitle : m.company.chartTitleLive} lede={data.sample ? m.company.chartNote : undefined} meta={data.sample ? <SampleStamp text={m.common.sample} /> : undefined} rule="quiet" />
+            <Chart
+              bars={result.inputs.bars}
+              locale={locale}
+              zoneTag={c.zoneTag}
+              labels={{ name: instrument.ticker, aria: m.chart.label, close: m.chart.close, ma50: m.chart.ma50, ma200: m.chart.ma200, dip: m.chart.dip, last: m.chart.last }}
+            />
+          </section>
+
           <section className="co-card co-inputs" aria-labelledby="inputs" data-o="6">
             <SectionHead id="inputs" title={m.company.inputsTitle} rule="quiet" />
             <dl className="input-list">
@@ -416,8 +408,8 @@ async function Company({ params }: Params) {
 
           {ideaRow ? (
             <section className="co-card co-card-paid co-idea" aria-labelledby="idea" data-o="7">
-              <PaidPart id="idea-card" head={ideaHead} viewer={viewer} locale={locale} status={chip}>
-                {(v) => <PaywallSegment id="idea-card" viewer={v} locale={locale}><IdeaCard idea={ideaRow.idea} locale={locale} showAmounts={false} stateLabel={stateLabel} nested held={held} drawdownEntry={ideaRow.drawdownEntry} decision={decision} identity={instrument.identity} /></PaywallSegment>}
+              <PaidPart id="idea-card" head={ideaHead} viewer={viewer} locale={locale} status={<VerdictChip verdict={decision.verdict} label={headerLabel} />}>
+                {(v) => <PaywallSegment id="idea-card" viewer={v} locale={locale}><IdeaCard idea={ideaRow.idea} locale={locale} showAmounts={false} stateLabel={stateLabel} nested held={held} drawdownEntry={ideaRow.drawdownEntry} decision={decision} noSignal={noSignal} identity={instrument.identity} /></PaywallSegment>}
               </PaidPart>
             </section>
           ) : (
@@ -434,6 +426,15 @@ async function Company({ params }: Params) {
           </section>
 
           {marketCap ? <MarketCapSection locale={locale} ticker={instrument.ticker} series={marketCap} /> : null}
+
+          {filings ? <FilingsSection locale={locale} ticker={instrument.ticker} events={filings} viewer={viewer} /> : null}
+
+          {sources ? (
+            <section className="co-card co-sources" aria-labelledby="sources" data-o="10">
+              <SectionHead id="sources" title={c.sourcesTitle} rule="quiet" />
+              <p className="source-summary">{sources}</p>
+            </section>
+          ) : null}
         </div>
 
         <div className="co-rail" role="group" aria-label={c.railLabel}>
@@ -451,12 +452,6 @@ async function Company({ params }: Params) {
 
           <CatalystCalendar locale={locale} today={today} macro={macroSchedule} earnings={earningsDate} />
 
-          {sources ? (
-            <section className="co-card co-sources" aria-labelledby="sources" data-o="10">
-              <SectionHead id="sources" title={c.sourcesTitle} rule="quiet" />
-              <p className="source-summary">{sources}</p>
-            </section>
-          ) : null}
           {freshness && <DataStatusBlock locale={locale} detail={{ datasets: freshness, coverage: coverageOf(coverage.coreKnown, coverage.coreTotal, coverage.evidencedMax) }} />}
 
           <FlagsBlock flags={flagResults} locale={locale} m={m} />

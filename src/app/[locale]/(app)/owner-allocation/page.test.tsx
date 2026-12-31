@@ -15,7 +15,6 @@ describe("owner allocation page", () => {
     enabled.mockReturnValue(false);
     await expect(OwnerAllocationPage(props())).rejects.toThrow(/404|NOT_FOUND/);
     expect(data).not.toHaveBeenCalled();
-    expect(page.dynamic).toBe("force-dynamic");
     expect((await page.generateMetadata(props())).robots).toEqual({ index: false, follow: false });
   });
 

@@ -1,3 +1,4 @@
+import { customerPlan } from "@/entitlements/plan";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -63,15 +64,16 @@ describe("customer account schema (scratch Postgres)", () => {
     expect(await count(db, "billing_events")).toBe(1);
   }), 60_000);
 
-  it("accepts the Passive plan only after migration 139", async () => {
+  it("reads a legacy entitlement after migration 139 and resolves it to Free", async () => {
     await withScratchDb(async (_db, pool) => {
       const user = await createUser(pool, { email: "before@example.test" });
       await expect(setEntitlement(pool, { userId: user.id, tier: "passive" })).rejects.toThrow(/entitlements_tier_check/);
     });
     await withScratchDb(async (_db, pool) => {
       const user = await createUser(pool, { email: "passive@example.test" });
-      await setEntitlement(pool, { userId: user.id, tier: "passive" });
+      await setEntitlement(pool, { userId: user.id, tier: "passive", endsAt: new Date(Date.now() + 60_000) });
       expect((await getEntitlement(pool, user.id)).tier).toBe("passive");
+      expect(await customerPlan(pool, user.id)).toEqual({ plan: "free", endsAt: null });
       await setEntitlement(pool, { userId: user.id, tier: "plus" });
       expect((await getEntitlement(pool, user.id)).tier).toBe("plus");
       await expect(pool.query("UPDATE entitlements SET tier = 'gold' WHERE user_id = $1", [user.id])).rejects.toThrow(/entitlements_tier_check/);

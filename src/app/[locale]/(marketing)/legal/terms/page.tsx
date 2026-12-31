@@ -17,5 +17,3 @@ async function Terms({ params }: LocaleParams) {
 }
 
 export default withPageLog("/legal/terms", Terms);
-
-export const dynamic = "force-dynamic";

@@ -5,11 +5,12 @@ import { tickerDecision } from "./ticker-decision";
 import type { ScoreResult } from "./types";
 import type { Signal } from "./signals";
 import { CORE_RULES } from "./display-score";
-import { decisionSentence, verdictLabel } from "../i18n/ticker-decision";
+import { decisionSentence, decisionSummary, verdictLabel } from "../i18n/ticker-decision";
 import { tickerSeoText } from "../seo/ticker-text";
 import { toRow } from "../components/view-model";
 import { DecisionPanel } from "../components/decision-panel";
 import { ScoreStrip } from "../components/score-strip";
+import { TickerSeoSummary } from "../components/ticker-seo-summary";
 
 const hits = CORE_RULES.map((rule) => ({ id: rule.id, label: rule.id, points: rule.points, matched: ["revenue-acceleration", "earnings", "above-ma", "uptrend", "green-volume"].includes(rule.id), detail: "" }));
 const result = (over: Partial<ScoreResult> = {}) => ({ ticker: "SNOW", asOf: "2026-12-02", state: "Watch", total: 15, evidencedMax: 25, ruleHits: [...hits, { id: "catalyst", label: "catalyst", points: 2, matched: false, detail: "" }], invalidReasons: [], rejectionReasons: [], trendReasons: [], consensusValues: {}, ...over }) as ScoreResult;
@@ -71,6 +72,16 @@ describe("current ticker decision", () => {
     expect(decision.drawdown.checks[1].state).toBe("no-data");
   });
 
+  it("uses the collect-only summary only when the extended name has no current signal", () => {
+    const score = result();
+    const instrument = { ticker: "SNOW", name: "Snowflake", sector: "Technology", tier: null, source: "guide", list: "extended" } as const;
+    const row = toRow("en", { instrument, result: score }, null, false);
+    const html = renderToStaticMarkup(createElement(TickerSeoSummary, { locale: "en", ...instrument, result: score, decision: row.decision, noSignal: row.noSignal }));
+    expect(html).toContain("SNOW: No signal yet (collect-only list).");
+    expect(row.statusAria).toContain("No signal yet (collect-only list)");
+    expect(toRow("en", { instrument, result: score }, signal("WATCH", []), false)).toMatchObject({ noSignal: false, stateLabel: "Watch" });
+  });
+
   it.each([["en", "on"], ["en", "off"], ["sk", "on"], ["sk", "off"]] as const)("uses one verdict on company, stocks, dashboard and SEO for %s with advice %s", (locale, advice) => {
     const previous = process.env.ADVICE_OUTPUT;
     process.env.ADVICE_OUTPUT = advice;
@@ -80,7 +91,9 @@ describe("current ticker decision", () => {
     const sentence = decisionSentence(locale, decision);
     const seo = tickerSeoText(locale, score.ticker, "Snowflake", score, decision);
     const row = toRow(locale, { instrument: { ticker: "SNOW", name: "Snowflake", sector: "Technology", tier: null, source: "guide" }, result: score }, current, false);
-    expect(seo?.summary).toBe(sentence);
+    expect(seo?.description).toBe(sentence);
+    expect(seo?.summary).toBe(decisionSummary(locale, decision));
+    expect(seo?.summary).not.toMatch(/\d/);
     expect(row.decision?.verdict).toBe(decision.verdict);
     expect(row.decisionSentence).toBe(sentence);
     const label = verdictLabel(locale, "buy", advice === "on");

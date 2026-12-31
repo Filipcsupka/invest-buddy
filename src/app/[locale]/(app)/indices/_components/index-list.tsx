@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { IntentLink } from "@/components/kit/intent-link";
 import type { Locale } from "@/i18n";
 import { formatNumber } from "@/i18n";
 import { indexMessages } from "@/i18n/index-messages";
@@ -38,7 +38,7 @@ export function IndexList({ locale, rows }: { locale: Locale; rows: IndexListRow
         const vix = rating?.kind === "volatility";
         const label = vix ? (rating.regime ? m.regimes[rating.regime] : m.notEnough) : rating?.band ? m.bands[rating.band] : m.notEnough;
         return <tr key={summary.symbol}>
-          <th scope="row"><Link href={`/${locale}/indices/${encodeURIComponent(summary.code)}`}>{summary.name}</Link><span className={s.sub}>{summary.code}{summary.currency && summary.currency !== "NA" ? ` · ${summary.currency}` : ""}</span></th>
+          <th scope="row"><IntentLink href={`/${locale}/indices/${encodeURIComponent(summary.code)}`}>{summary.name}</IntentLink><span className={s.sub}>{summary.code}{summary.currency && summary.currency !== "NA" ? ` · ${summary.currency}` : ""}</span></th>
           <td><strong className={s.band}>{label}</strong>{rating?.score !== null && rating?.score !== undefined ? <span className={s.sub}>{m.score} {rating.score}/100 · {rating.basisText?.[locale].label}</span> : null}{!vix && rating ? <span className={s.sub}>{m.coverage} {pct(locale, rating.coveragePct)} · {day(locale, rating.asOf)}</span> : null}</td>
           <td className="num">{p?.last != null ? level(locale, p.last) : summary.last !== null ? level(locale, summary.last) : ""}</td>
           {[p?.returns.d1 ?? summary.change1d, p?.returns.d5 ?? summary.change5d, p?.returns.m1, p?.returns.m3, p?.returns.ytd ?? summary.changeYtd, p?.returns.y1].map((value, i) => <td key={i} className="num">{value == null ? "" : signedRatio(locale, value)}</td>)}

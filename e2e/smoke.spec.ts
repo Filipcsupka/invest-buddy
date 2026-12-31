@@ -23,7 +23,7 @@ test.describe("dashboard", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Owner's portfolio" })).toBeVisible();
     await expect(page.getByRole("img", { name: /Portfolio and SPY/ })).toBeVisible();
     await expect(page.getByRole("region", { name: /State changes/ })).toBeVisible();
-    const tiles = page.getByRole("region", { name: "Highest scores at a glance" }).getByRole("link");
+    const tiles = page.getByRole("region", { name: "Highest scores", exact: true }).getByRole("link");
     await expect(tiles.first()).toBeVisible();
     await tiles.first().click();
     await expect(page).toHaveURL(/\/en\/company\/[A-Z.]+$/);
