@@ -16,9 +16,9 @@ const en = {
   updated: "Updated {date}",
   coverageLabel: "Data coverage",
   coverage: "{known} of {total} core rules have data",
-  coveragePoints: "{points} of {max} core points have data. Guard: {guard}.",
+  coveragePoints: "{points} of {max} core points have data. Minimum needed: {guard}.",
   level: { full: "Full", partial: "Partial", limited: "Limited", none: "None" },
-  limitedNote: "Below the {percent}% coverage guard, so the score is flagged as incomplete data.",
+  limitedNote: "Data covers less than {percent}% of the points, so the score is marked as incomplete data.",
   noScore: "No score yet, so there is no rule coverage to show.",
 };
 

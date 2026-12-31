@@ -89,18 +89,19 @@ export function rowLens(row: Pick<ShortlistRow, "theme" | "sector">, weights: Mo
 }
 
 /**
- * Reorders kept shortlist rows: names in an above-cap model theme go after all other names; each part keeps the shortlist order.
+ * Reorders kept shortlist rows: collect-only names go after the other names, and inside each of those parts names in an above-cap
+ * model theme go after the rest; each part keeps the shortlist order.
  * Ranks are renumbered and the order reason is recomputed against the new row above.
  */
 export function applyModelLens(kept: readonly ShortlistRow[], model: ModelPortfolio | null, config: LensConfig = SHORTLIST_CONFIG): ModelLens | null {
   if (!model) return null;
   const weights = modelWeights(model, config);
   if (!weights) return null;
-  const withLens = kept.map((row, index) => ({ row, lens: rowLens(row, weights), shortlistRank: row.rank ?? index + 1 }));
-  const ordered = [...withLens.filter((r) => r.lens.status !== "over"), ...withLens.filter((r) => r.lens.status === "over")];
-  const rows: LensedRow[] = ordered.map(({ row, lens, shortlistRank }, index) => {
+  const ordered = kept.map((row, index) => ({ row, lens: rowLens(row, weights), shortlistRank: row.rank ?? index + 1, collectOnly: row.collectOnly === true }))
+    .sort((a, b) => Number(a.collectOnly) - Number(b.collectOnly) || Number(a.lens.status === "over") - Number(b.lens.status === "over"));
+  const rows: LensedRow[] = ordered.map(({ row, lens, shortlistRank, collectOnly }, index) => {
     const above = ordered[index - 1];
-    const placedByLens = !!above && above.lens.status !== "over" && lens.status === "over";
+    const placedByLens = !!above && above.collectOnly === collectOnly && above.lens.status !== "over" && lens.status === "over";
     const decidedBy: TieBreak | null = index === 0 || placedByLens ? null : decidingTieBreak(above.row, row);
     return { ...row, rank: index + 1, decidedBy, shortlistRank, lens, placedByLens };
   });

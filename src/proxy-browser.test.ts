@@ -38,7 +38,7 @@ const navigation = { rsc: "1", "next-router-state-tree": "%5B%5D", accept: "*/*"
 const fetchCall = { accept: "*/*", "sec-fetch-dest": "empty", "sec-fetch-mode": "cors" };
 const curl = { accept: "*/*" };
 
-const gated = ["/en/stocks", "/en/track-record", "/en/heatmap", "/en/etf", "/en/company/NVDA", "/en/insiders", "/sk/indices"];
+const gated = ["/en/stocks", "/en/track-record", "/en/heatmap", "/en/etf/track-record", "/en/company/NVDA", "/en/insiders", "/sk/news"];
 /** Next makes a same-origin Location relative on the way out; here the raw header is absolute on the request origin. */
 const where = (response: Response) => { const raw = response.headers.get("location"); if (!raw) return null; const url = new URL(raw); expect(url.origin).toBe("https://example.com"); return `${url.pathname}${url.search}`; };
 const request = (path: string, headers: Record<string, string> = {}) => new NextRequest(`https://example.com${path}`, { headers });
@@ -98,9 +98,9 @@ const session = customerCookieName("session", true);
 it("sends a customer with a verified session to the opens-soon page, not to sign-in", async () => {
   setup();
   const cookie = `${session}=valid`;
-  const response = await proxy(request("/en/indices", { ...document, cookie }));
+  const response = await proxy(request("/en/news", { ...document, cookie }));
   expect(response.status).toBe(307);
-  expect(where(response)).toBe("/en/opens-soon?page=indices");
+  expect(where(response)).toBe("/en/opens-soon?page=news");
   expect(response.headers.get("www-authenticate")).toBeNull();
   const prefetched = await proxy(request("/en/stocks", { ...prefetch, cookie }));
   expect(prefetched.status).toBe(401);
@@ -114,9 +114,9 @@ it.each([
   ["a forged cookie next to the hint", `${session}=forged; ib_signed_in=1`],
 ])("treats %s as anonymous: a page load goes to sign-in with next", async (_name, cookie) => {
   setup();
-  const response = await proxy(request("/en/indices?x=1", { ...document, cookie }));
+  const response = await proxy(request("/en/news?x=1", { ...document, cookie }));
   expect(response.status).toBe(307);
-  expect(where(response)).toBe(`/en/sign-in?mode=sign-in&next=${encodeURIComponent("/en/indices?x=1")}`);
+  expect(where(response)).toBe(`/en/sign-in?mode=sign-in&next=${encodeURIComponent("/en/news?x=1")}`);
   expect(response.headers.get("www-authenticate")).toBeNull();
 });
 
@@ -159,9 +159,6 @@ it("lets a verified owner session through every gated route and never sets a hin
 it("an account with the owner's email but another user id is not the owner", async () => {
   setup();
   const cookie = `${session}=pwowner`;
-  const gate = await proxy(request("/en/indices", { ...document, cookie }));
-  expect(gate.status).toBe(307);
-  expect(where(gate)).toBe("/en/opens-soon?page=indices");
   expect((await proxy(request("/en/owner/horizons", { ...document, cookie }))).status).toBe(404);
   expect((await proxy(request("/en/stocks", { ...curl, cookie }))).status).toBe(401);
   const identity = await meRoute(new Request("https://example.com/api/me", { headers: { cookie } }));

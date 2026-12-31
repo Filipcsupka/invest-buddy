@@ -44,6 +44,30 @@ it("reads the latest annual SEC revenue of each requested ticker in one query", 
   expect(queries).toHaveLength(1);
 });
 
+it("takes the latest filing of the latest annual period from annual forms and their amendments", async () => {
+  await db.exec("INSERT INTO instruments VALUES ('RST'),('RSTF'),('FRN'),('CAN'),('SEMI')");
+  const year = { start: "2025-01-01", end: "2025-12-31" };
+  await fact({ ticker: "RST", ...year, filed: "2026-02-10", accession: "r-2025", value: 100 });
+  await fact({ ticker: "RST", ...year, form: "10-K/A", filed: "2026-06-10", accession: "r-2025a", value: 160 });
+  await fact({ ticker: "RST", start: "2024-01-01", end: "2024-12-31", form: "10-K/A", filed: "2026-07-10", accession: "r-2024a", value: 90 });
+  await fact({ ticker: "FRN", ...year, form: "20-F", filed: "2026-03-10", accession: "n-2025", value: 250 });
+  await fact({ ticker: "FRN", ...year, form: "6-K", filed: "2026-08-10", accession: "n-6k", value: 999 });
+  await fact({ ticker: "RSTF", ...year, form: "20-F", filed: "2026-03-10", accession: "rf-2025", value: 270 });
+  await fact({ ticker: "RSTF", ...year, form: "20-F/A", filed: "2026-05-10", accession: "rf-2025a", value: 260 });
+  await fact({ ticker: "CAN", ...year, form: "40-F", filed: "2026-03-10", accession: "ca-2025", value: 310 });
+  await fact({ ticker: "CAN", ...year, form: "40-F/A", filed: "2026-04-10", accession: "ca-2025a", value: 300 });
+  await fact({ ticker: "SEMI", start: "2025-07-01", end: "2025-12-31", form: "20-F", filed: "2026-03-10", accession: "s-half", value: 130 });
+  await fact({ ticker: "SEMI", ...year, form: "20-F", filed: "2026-03-10", accession: "s-2025", value: 260, unit: "EUR" });
+  const tickers = ["RST", "RSTF", "FRN", "CAN", "SEMI"];
+  expect(await latestAnnualRevenues(tickers, pool)).toEqual(new Map([["CAN", 300], ["FRN", 250], ["RST", 160], ["RSTF", 260]]));
+  await db.exec("UPDATE data_sources SET display_allowed=false WHERE id='sec'");
+  try {
+    expect(await latestAnnualRevenues(tickers, pool)).toEqual(new Map());
+  } finally {
+    await db.exec("UPDATE data_sources SET display_allowed=true WHERE id='sec'");
+  }
+});
+
 it("returns nothing without tickers or a database", async () => {
   queries.length = 0;
   expect(await latestAnnualRevenues([], pool)).toEqual(new Map());

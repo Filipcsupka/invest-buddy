@@ -5,7 +5,7 @@
  */
 export const PAYWALL_SEGMENTS = {
   "scanner-rows-full": "Scanner results beyond the free row limit",
-  "scanner-filters-advanced": "Scanner score range, minimum F/T/M, source and held filters, sort by F/T/M",
+  "scanner-filters-advanced": "Stock screen source and held filters, sorting by company data, technical score, evidence coverage, verdict, ticker or sector",
   "scanner-streak": "Scanner rules-met streak in days, gained and lost counts",
   "insiders-history": "Insider events older than the free window",
   "ideas-list": "Ideas list page content",

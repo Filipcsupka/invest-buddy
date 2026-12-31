@@ -21,7 +21,6 @@ describe("company layout JSON-LD", () => {
   it.each([
     ["a visitor", { tier: "free", preview: false }],
     ["a free account", { tier: "free", preview: false, userId: "6", plan: "free" }],
-    ["a Passive account", { tier: "free", preview: false, userId: "5", plan: "passive" }],
     ["the owner in free preview", { tier: "free", preview: true, owner: true, userId: "1" }],
   ] as [string, Viewer][])("answers 404 and reads no instrument or score for %s while the stock gate is on", async (_name, viewer) => {
     vi.stubEnv("DATA_MODE", "db");
@@ -57,6 +56,11 @@ describe("company layout JSON-LD", () => {
     const html = await render("ZZZZ", "en");
     expect(blocks(html)[0].description).toContain("ZZZZ lacks valid evidence for a current verdict: no current signal.");
     expect(html).not.toMatch(/ratingValue|aggregateRating|reviewRating|offers/);
+  });
+  it("describes a collect-only name without a signal by its list", async () => {
+    universe.mockResolvedValue([{ ticker: "ZZZZ", name: "Zed Corp", sector: "x", tier: null, source: "guide", list: "extended" }]);
+    scores.mockResolvedValue({ rows: [], sample: false, lastUpdated: "2026-10-09", stale: false });
+    expect(blocks(await render("ZZZZ"))[0].description).toContain("No signal yet (collect-only list).");
   });
   it("emits nothing for an unknown ticker or a failed read", async () => {
     universe.mockResolvedValue([]);

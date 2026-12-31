@@ -7,8 +7,8 @@ vi.mock("@/markets/gate", async () => {
   const { notFound } = await import("next/navigation");
   return { assertViewable: async () => { if (!viewable()) notFound(); }, marketsViewable: () => viewable() };
 });
-vi.mock("@/db/etf-view", () => ({ readEtfFundView: (...args: unknown[]) => detail(...args) }));
-// The paid fund permission (canOpenFunds) follows the same switch here; detail-wording and access tests cover it with real viewers.
+vi.mock("@/db/etf-view", () => ({ etfSource: () => null, readEtfFundView: (...args: unknown[]) => detail(...args) }));
+// The fund permission (canOpenFunds) follows the same switch here; detail-wording and access tests cover it with real viewers.
 vi.mock("@/components/etf/owner", async () => {
   const { notFound } = await import("next/navigation");
   return { requireEtfScreeningAccess: async () => { if (!viewable()) notFound(); } };
@@ -61,8 +61,8 @@ it("renders each tab with its empty state", async () => {
   process.env.DATA_MODE = "fixture";
   viewable.mockReturnValue(true);
   detail.mockResolvedValue(fundView({ ...empty, stats: { ...stats, holdingsListed: 10 }, holdings: [{ position: 1, symbol: "NVDA", exchange: "US", name: "NVIDIA Corporation", weightPct: 5.67, sector: "Technology", country: "United States" }] }));
-  expect(renderToStaticMarkup(await Page(props("holdings")))).toContain("Stored holdings");
-  expect(renderToStaticMarkup(await Page(props("exposure")))).toContain("No stored data for this block.");
+  expect(renderToStaticMarkup(await Page(props("holdings")))).toContain("Fund holdings");
+  expect(renderToStaticMarkup(await Page(props("exposure")))).toContain("No data for this section.");
   expect(renderToStaticMarkup(await Page(props("performance")))).toContain("12.20 %");
   expect(renderToStaticMarkup(await Page(props("dividends")))).toContain("Accumulating funds pay none.");
 });

@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { canSeeStockData, getViewer } from "@/viewer/get-viewer";
 import { etfScoreView } from "@/components/etf/owner";
 
-/** Public ETF pages cannot render catalog or pick data once EODHD enrichment is present. */
 export async function requireEtfDataAccess() {
   if (!await etfScoreView()) notFound();
 }

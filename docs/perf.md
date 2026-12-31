@@ -27,7 +27,7 @@ npx vitest run src/data/store-perf.test.ts scripts/perf-probe.test.ts
 - p50 and p95 use nearest rank. Status counts include 5xx; connection failures count as status 0.
 - The first request per URL is reported as `cold`; p50/p95 cover the remaining (warm) runs, so use 2 or more runs. Runs of 1 give an empty warm set.
 - Requests run one after another, so this measures latency, not load.
-- The command exits with status 1 when a status, TTFB or byte ceiling is broken. Anonymous ETF and owner routes must return 401 or 404. Stock, company and track-record routes may return 401 or 404 when the target gates them. With `--fixture`, the CI probe requires 200 on those full pages and checks status and byte ceilings; TTFB remains in the report without failing CI. ETF and owner coverage in CI checks only the anonymous gate; their recorded bytes are the 404 shell. The CI probe runs the standalone fixture build with rate limiting off. `src/data/store-perf.test.ts` seeds 540 scores in local PGlite or the runner PostgreSQL test database and runs in `npm test`.
+- The command exits with status 1 when a status, TTFB or byte ceiling is broken. The ETF ratings page must return 200 for anonymous visitors, a fund page 200 or 404, and the ETF track record and owner routes 401 or 404. Stock, company and track-record routes may return 401 or 404 when the target gates them. With `--fixture`, the CI probe requires 200 on those full pages and checks status and byte ceilings; TTFB remains in the report without failing CI. Owner and ETF track-record coverage in CI checks only the anonymous gate; their recorded bytes are the 404 shell. The CI probe runs the standalone fixture build with rate limiting off. `src/data/store-perf.test.ts` seeds 540 scores in local PGlite or the runner PostgreSQL test database and runs in `npm test`.
 - Results depend on the caller's network. To split network from app time, run it once from inside the cluster (needs cluster write approval for a one-off Job; not done).
 - The probe and k6 refuse `invest.filipcsupka.online` unless `ALLOW_PROD=1` is set. Do not use the override for load tests.
 
@@ -151,7 +151,9 @@ Proposed from the baseline. Owner confirms. Measured with the script from a home
 | home, company, track-record, methodology (cached, after W5) | 300 ms | 800 ms | all 200 |
 | dashboard | 500 ms | 1200 ms | all 200 |
 | stocks | | 1200 ms | 200 in fixture mode; 401 or 404 when gated |
-| ETF and owner routes, anonymous | | | 401 or 404 |
+| ETF ratings page, anonymous | | | 200 |
+| ETF fund page, anonymous | | | 200 or 404 |
+| ETF track record and owner routes, anonymous | | | 401 or 404 |
 | any page | no 5xx over a 30 minute probe | | |
 
 The probe applies the 300/800 ms page budget to home, company, track-record and methodology, the dashboard budget to dashboard, and the scanner p95 budget above to stocks. It checks warm runs only for TTFB; the status and byte limits apply to all routes.

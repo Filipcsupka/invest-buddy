@@ -202,15 +202,15 @@ describe("dashboard overview", () => {
     }
   });
 
-  it("hides the ETF block from a viewer without fund access", async () => {
+  it("shows the ETF block in the anonymous fixture overview", async () => {
     process.env.DATA_MODE = "fixture";
     process.env.EODHD_PRIVATE_USE = "off";
     viewer.mockResolvedValue({ tier: "free", preview: false });
     const html = renderToStaticMarkup(await Dashboard(props("en")));
     expect(html).toContain("data-stocks-block");
-    expect(html).not.toContain("data-etf-block");
-    expect(etfTop).not.toHaveBeenCalled();
-    expect(etfChanges).not.toHaveBeenCalled();
+    expect(html).toContain("data-etf-block");
+    expect(etfTop).toHaveBeenCalledOnce();
+    expect(etfChanges).toHaveBeenCalledOnce();
   });
 
   it("shows the visitor version during owner preview and reads no stock, portfolio or ETF data", async () => {
@@ -225,14 +225,14 @@ describe("dashboard overview", () => {
     expect(html).not.toContain("data-etf-block");
   });
 
-  it("shows no shortlist lock in the fixture sample universe during owner preview", async () => {
+  it("shows the ETF block and opens the fixture shortlist during owner preview", async () => {
     process.env.DATA_MODE = "fixture";
     viewer.mockResolvedValue({ tier: "free", preview: true, owner: true });
     scores.mockResolvedValue({ rows: [], sample: true, lastUpdated: null, stale: false });
     const html = renderToStaticMarkup(await Dashboard(props("en")));
     expect(html).not.toContain("data-tier-lock");
-    expect(html).not.toContain("data-etf-block");
-    expect(etfTop).not.toHaveBeenCalled();
+    expect(html).toContain("data-etf-block");
+    expect(etfTop).toHaveBeenCalledOnce();
   });
 
   it("no longer reads the removed dashboard sources", () => {

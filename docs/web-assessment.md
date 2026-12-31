@@ -14,7 +14,7 @@ The baseline summary, the competitor comparison and the speed baseline are basel
 Current state:
 
 - Speed: every locale page has a prerendered shell and streams the rest. On the fixture build a route ships 660 to 675 KB of raw JavaScript and the largest HTML is the Slovak track record at about 266 KB.
-- Clarity and trust: home, pricing and the visitor dashboard describe the same three plans. The home form labels use the ink colour. A locked area opens a preview page with the plan that opens it. `/sizing` is owner-only.
+- Clarity and trust: home, pricing and the visitor dashboard describe Free and Plus. The home form labels use the ink colour. A locked area opens a preview page with the plan that opens it. `/sizing` is owner-only.
 - Product: ticker search, company section tabs, a results-first stock screen, a sector treemap and a browser watchlist are in place.
 - Rate limit: font files bypass the proxy, footer, legal and language links do not prefetch, router fetches count in their own bucket, and documents plus router fetches share one aggregate budget of the page allowance plus 10% per client. Each link prefetches at most once per page.
 
@@ -22,7 +22,7 @@ Current state:
 
 | Topic | Decision |
 | --- | --- |
-| Plan model | Three plans: Free, Passive (ETFs and markets) and Plus (stock area). Home copy follows pricing. |
+| Plan model | Free covers ETFs and markets. Plus adds the stock area. Home copy follows pricing. |
 | `/sizing` | Hidden from visitors: out of the sitemap and the visitor sidebar, owner-only in code. |
 | Score presentation | Public pages lead with the two scores out of 10, as the methodology does. |
 | Public vocabulary | Rule-state words: Conditions met, Watching, Waiting, Not now, Criteria broken, Not enough data. The methodology page maps verdicts to rule states. |
@@ -114,7 +114,7 @@ Wave 2 runs in parallel on separate file sets. Wave 3 wires pages after wave 2 l
 | WA-21 | Sector treemap heat map | Server-side treemap with `d3-hierarchy`, coloured by rule state with labels. The owner's tiles are sized by market cap. Every other viewer's tiles are sized by the latest annual revenue from display-cleared SEC company facts, with the median size for a ticker without one and equal tiles when no revenue is stored. The caption says what sizes the tiles | new `src/heatmap/treemap.ts`, `src/db/sec-revenue.ts`, `src/app/[locale]/(app)/heatmap/page.tsx` | 2 build, 3 wire | done |
 | WA-22 | Browser watchlist | Add and remove tickers in `localStorage`; star on company and stocks rows; watchlist filter on stocks; no server storage | new `src/components/watchlist/*`, company and stocks pages | 2 build, 3 wire | done |
 | WA-23 | Data-dependent 404s return real statuses | Waitlist result pages with no store, missing ETF keys, invalid tabs and excess holdings pages answer with HTTP 404 in place of a 404 streamed inside HTTP 200; raw HTTP status asserted per case | `src/proxy.ts`, `src/app/[locale]/(app)/etf/fund/[key]/[tab]/page.tsx`, `src/app/[locale]/(marketing)/waitlist/*/page.tsx` | 4 | done |
-| WA-24 | One aggregate request budget | The router and document buckets together allow two page allowances per client, and a click after hover prefetches can hit 429 and fall back to a document request; aggregate bound kept and click path tested | `src/security/rate-limit.ts`, `src/components/kit/intent-link.tsx`, `src/proxy.test.ts` | 4 | done |
+| WA-24 | One aggregate request budget | Documents and router fetches share one aggregate budget per client: the page allowance plus 10% headroom (132 per minute by default). Router fetches, prefetches included, leave that headroom (12 by default), or the rest of the document allowance when smaller, for documents. A click whose router fetch gets a 429 therefore loads as a document, also after a mixed burst with earlier page loads. A link prefetches an address once per committed navigation; the bound and the click path are tested | `src/security/rate-limit.ts`, `src/components/kit/intent-link.tsx`, `src/proxy.test.ts`, `e2e/rate-budget.spec.ts` | 4 | done |
 
 ## Proposals not in this wave
 

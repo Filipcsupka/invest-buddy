@@ -169,6 +169,18 @@
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   box-shadow: none;
 }
+.rp-signal-table {
+  min-width: 43rem;
+}
+.rp-signal-table thead th,
+.rp-signal-table tbody th,
+.rp-signal-table tbody td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rp-signal-assessment {
+  min-width: 7rem;
+}
 .rp-card[data-flush] > .rp-card-body > :last-child {
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }

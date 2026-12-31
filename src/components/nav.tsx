@@ -36,7 +36,7 @@ const privateSections = new Set<string>(PRIVATE_DATA_SECTIONS);
  * The app shell sidebar. It reads no request data, so the shared HTML is the same for everyone. Entries a customer can really use are
  * rendered for all viewers; stock pages (whenever stockRoutesGated) render locked until /api/me confirms an Active plan or owner
  * session. A display licence never unlocks them.
- * Market and ETF links use the same Plus preview pattern. Server gates in the proxy stay the authority.
+ * Plus market links use the same preview pattern. Server gates in the proxy stay the authority.
  * Docs: docs/app-panel-audit.md.
  */
 export function Nav({ locale }: { locale: Locale }) {
@@ -45,14 +45,13 @@ export function Nav({ locale }: { locale: Locale }) {
   const target = otherLocale(locale);
   const f = flags();
   const id = getIdentityMessages(locale);
-  const lock = { open: id.open, free: id.plan.free, plus: id.plus, locked: id.locked, owner: m.nav.ownerOnly, passive: id.plan.passive, lockedPassive: id.lockedPassive };
+  const lock = { open: id.open, free: id.plan.free, plus: id.plus, locked: id.locked, owner: m.nav.ownerOnly };
   // Stock items lock whenever the proxy gates them (stockRoutesGated); a display licence never opens stock data.
   const vendorLocked = stockRoutesGated();
   const available = (item: NavItem) => areaAccess(item.href.slice(1)) !== "closed";
-  const gated = (item: NavItem): NavItem => {
-    const access = areaAccess(item.href.slice(1));
-    return { ...item, locked: true, passive: access === "passive" || access === "free", freeOpen: access === "free" };
-  };
+  const gated = (item: NavItem): NavItem => areaAccess(item.href.slice(1)) === "plus"
+    ? { ...item, locked: true, tier: "plus" }
+    : item;
   const vendor = (items: NavItem[]): NavItem[] => items.map((item) => {
     const locked = Boolean(item.locked || (vendorLocked && privateSections.has(item.href.slice(1).split("/")[0])));
     return { ...item, locked, tier: locked ? "plus" : item.tier ?? "free" };
@@ -69,7 +68,7 @@ export function Nav({ locale }: { locale: Locale }) {
   ].filter(available).map(gated);
   const etfItems: NavItem[] = [
     { href: "/etf", text: m.nav.etfRatings, icon: "scanner" },
-  ].map(gated);
+  ];
   const dashboardItem: NavItem = { href: "/dashboard", text: m.nav.dashboard, icon: "dashboard" };
   const stockItems = vendor([
     { href: "/stocks", text: m.nav.stockScreen, icon: "scanner" },
@@ -101,10 +100,10 @@ export function Nav({ locale }: { locale: Locale }) {
           <NavLinks locale={locale} label={m.nav.learn} sectionLabel={m.nav.learn} lock={lock} audience="visitor" items={learnItems} />
           <NavLinks locale={locale} label={m.nav.stocks} sectionLabel={m.nav.stocks} lock={lock} area="stocks" items={stockItems} />
           {areaAccess("sizing") !== "closed" && <NavLinks locale={locale} label={m.nav.sizing} sectionLabel={m.nav.stocks} lock={lock} audience="owner" items={[{ href: "/sizing", text: m.nav.sizing, icon: "sizing" }]} />}
-          <NavLinks locale={locale} label={m.nav.funds} sectionLabel={m.nav.funds} lock={lock} area="etf" items={etfItems.map((item) => ({ ...item, tier: "plus" }))} />
+          <NavLinks locale={locale} label={m.nav.funds} sectionLabel={m.nav.funds} lock={lock} area="etf" items={etfItems} />
           {/* The ETF track record measures the research model's picks: an owner-only page, so customers never receive the link. */}
           <NavLinks locale={locale} label={m.nav.etfTrackRecord} sectionLabel={m.nav.funds} lock={lock} audience="owner" items={[{ href: "/etf/track-record", text: m.nav.etfTrackRecord, icon: "track" }]} />
-          {f.MARKETS_VIEWS && <NavLinks locale={locale} label={sections.marketsCalendar} sectionLabel={sections.marketsCalendar} lock={lock} separator items={marketItems.map((item) => ({ ...item, tier: "plus" }))} />}
+          {f.MARKETS_VIEWS && <NavLinks locale={locale} label={sections.marketsCalendar} sectionLabel={sections.marketsCalendar} lock={lock} separator items={marketItems} />}
           <NavLinks locale={locale} label={m.nav.learn} sectionLabel={m.nav.learn} lock={lock} audience="member" items={learnItems} />
         </div>
         <div className="side-foot">

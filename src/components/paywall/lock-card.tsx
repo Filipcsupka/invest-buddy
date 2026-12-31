@@ -2,6 +2,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { IconArrowRight } from "@/components/icons";
 import { IconLock } from "@/components/kit";
+import type { Locale } from "@/i18n";
+import { getPathMessages } from "@/i18n/path-messages";
+import { getPricingMessages } from "@/i18n/pricing-messages";
 import styles from "./lock-card.module.css";
 
 /**
@@ -97,4 +100,10 @@ export function PlusLock(props: PlusLockProps) {
       <Action {...action} />
     </aside>
   );
+}
+
+export function StockScoreLock({ locale }: { locale: Locale }) {
+  const { active } = getPathMessages(locale).paths;
+  const { locks } = getPricingMessages(locale);
+  return <PlusLock form="card" badge={locks.badge} title={active.items[0]} note={active.body} action={{ href: `/${locale}/pricing#plus`, label: locks.see }} />;
 }

@@ -76,7 +76,7 @@ Owner decision 2026-10-16: the free tier is generous, so a visitor sees why the 
 | Search, state and sector filters, default sort, liquidity floor and its toggle | - | free | Basic screen; the floor is a data-quality default (synthesis 6) | All |
 | Basic presets with names and match counts | - | free | Counts are status, not depth | All |
 | Result rows, every ticker | `scanner-rows-full` | free | Owner 2026-10-16: no row cap. With about 36 tickers a cap would hide the product; `scannerRows` stays `null` | All rows |
-| Score range, minimum F/T/M, source and held filters, sort by F/T/M | `scanner-filters-advanced` | paid | Full screens are paid at Koyfin and MarketScreener | Controls shown disabled with a lock note |
+| Source and held filters, sorting by company data, technical score, evidence coverage, verdict, ticker or sector | `scanner-filters-advanced` | paid | Full screens are paid at Koyfin and MarketScreener | Controls shown disabled with a lock note |
 | "Rules met since N days", gained and lost counts, change presets | `scanner-streak` | paid | History-derived (TipRanks streak, synthesis 11) | Column hidden, lock note in the header |
 | Saved screens (future, W36) | `saved-screens` | paid, free count | TradingView, Stock Rover limits | Up to `savedScreens` |
 

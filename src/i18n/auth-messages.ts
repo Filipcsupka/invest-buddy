@@ -8,13 +8,11 @@ import type { Locale } from "./index";
  */
 const en = {
   title: "Sign in or create a free account",
-  lede: "One screen for both. Use an email address and a password.",
+  lede: "You need an email address and a password for both.",
   modes: { label: "Account", signUp: "Create account", signIn: "Sign in" },
   asked: {
     label: "The page you asked for",
     plus: "This page is part of the Plus plan. Sign in to open it if your account has Plus.",
-    passive: "This page is part of the Passive and Plus plans. Sign in to open it if your account has one of them.",
-    free: "This page opens with a free account. Sign in, or create one below.",
     owner: "This page is private to the site owner. No plan opens it.",
     plans: "See the plans",
   },
@@ -62,9 +60,9 @@ const en = {
     networkTitle: "No connection",
     networkBody: "The request did not reach us. Check your connection and try again.",
     unavailableTitle: "Sign-in opens soon",
-    unavailableBody: "Accounts are not switched on yet. Everything on the site stays open to read in the meantime.",
+    unavailableBody: "Accounts are not switched on yet. You can read everything on the site in the meantime.",
     errorTitle: "Something went wrong",
-    errorBody: "That did not finish. Try again in a moment.",
+    errorBody: "The request did not finish. Try again in a moment.",
   },
   recovery: {
     title: "Save your recovery codes",
@@ -109,14 +107,12 @@ export type AuthMessages = typeof en;
 
 const sk: AuthMessages = {
   title: "Prihlásenie alebo bezplatný účet",
-  lede: "Prihlásenie aj registrácia na jednom mieste. Zadajte e-mailovú adresu a heslo.",
+  lede: "Na prihlásenie aj registráciu potrebujete e-mailovú adresu a heslo.",
   modes: { label: "Účet", signUp: "Vytvoriť účet", signIn: "Prihlásiť sa" },
   asked: {
     label: "Stránka, ktorú ste chceli otvoriť",
-    plus: "Táto stránka je súčasťou plánu Plus. Prihláste sa a otvoríte ju, ak váš účet má Plus.",
-    passive: "Táto stránka je súčasťou plánov Pasívny a Plus. Prihláste sa a otvoríte ju, ak váš účet má jeden z nich.",
-    free: "Táto stránka sa otvára s bezplatným účtom. Prihláste sa alebo si ho nižšie vytvorte.",
-    owner: "Táto stránka je len pre vlastníka. Neotvára ju žiadny plán.",
+    plus: "Táto stránka je súčasťou plánu Plus. Ak ho váš účet má, po prihlásení sa vám otvorí.",
+    owner: "Táto stránka je len pre vlastníka. Nie je súčasťou žiadneho plánu.",
     plans: "Pozrieť plány",
   },
   or: "alebo",
@@ -133,7 +129,7 @@ const sk: AuthMessages = {
   signInSubmit: "Prihlásiť sa",
   signInBusy: "Prihlasujeme vás",
   forgot: "Zabudli ste heslo? Použite obnovovací kód",
-  magicLink: "Poslať mi namiesto toho prihlasovací odkaz e-mailom",
+  magicLink: "Poslať radšej prihlasovací odkaz e-mailom",
   emailBusy: "Odosielame odkaz",
   marketing: "Posielajte mi občas e-mailom aj novinky o InvestBuddy",
   consent: "Pokračovaním súhlasíte s {terms} a so {privacy}.",

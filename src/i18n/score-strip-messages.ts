@@ -2,7 +2,7 @@ import type { Locale } from "./index";
 
 /** The ranked score strip on the dashboard. Counts and names come from the stored scores; the text only labels them. */
 const en = {
-  title: "Highest scores at a glance",
+  title: "Highest scores",
   note: "The {n} highest-scoring of {total} names in the latest scan, with their rule state. A score is the share of rule points met, not a forecast.",
   all: "All names are in the table below",
   ariaItem: "{ticker}, {state}, {score}",

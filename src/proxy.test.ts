@@ -11,16 +11,15 @@ vi.mock("@/viewer/get-viewer", () => ({
     if (cookie.includes("ib_session=owner")) return { tier: "admin", preview: false, owner: true, userId: "1" };
     if (cookie.includes("ib_session=plus")) return { tier: "paid", preview: false, owner: false, userId: "3", plan: "plus" };
     if (cookie.includes("ib_session=trial")) return { tier: "paid", preview: false, owner: false, userId: "4", plan: "trial" };
-    if (cookie.includes("ib_session=passive")) return { tier: "free", preview: false, owner: false, userId: "5", plan: "passive" };
     if (cookie.includes("ib_session=free")) return { tier: "free", preview: false, owner: false, userId: "6", plan: "free" };
     if (cookie.includes("ib_session=customer")) return { tier: "paid", preview: false, owner: false, userId: "2" };
     return { tier: "free", preview: false };
   },
 }));
-const etf = vi.hoisted(() => ({ fund: vi.fn(), pick: vi.fn(), view: vi.fn() }));
+const etf = vi.hoisted(() => ({ fund: vi.fn(), pick: vi.fn(), holdings: vi.fn() }));
 vi.mock("@/db/etf-catalog", () => ({ etfCatalogDetail: etf.fund }));
 vi.mock("@/db/etf", () => ({ etfDetail: etf.pick }));
-vi.mock("@/db/etf-view", () => ({ readEtfFundView: etf.view }));
+vi.mock("@/db/etf-view", () => ({ etfSource: () => null, etfHoldingsCount: etf.holdings }));
 const waitlist = vi.hoisted(() => ({ deps: vi.fn() }));
 vi.mock("@/waitlist/runtime", () => ({ waitlistDeps: waitlist.deps }));
 import { resetRateLimits } from "@/security/rate-limit";
@@ -34,7 +33,7 @@ const original = { mode: process.env.DATA_MODE, ideas: process.env.IDEAS_PAGE, o
 beforeEach(() => {
   etf.fund.mockReset().mockImplementation(async (key: string) => ({ fund: { listingKey: key }, sample: false }));
   etf.pick.mockReset().mockImplementation(async (symbol: string) => ({ pick: { symbol } }));
-  etf.view.mockReset().mockResolvedValue({ holdingsTotal: 120 });
+  etf.holdings.mockReset().mockResolvedValue(120);
   waitlist.deps.mockReset().mockReturnValue({});
 });
 afterEach(() => {
@@ -46,12 +45,12 @@ afterEach(() => {
   }
 });
 
-it("keeps vendor-backed pages private while allowing public content and health probes", async () => {
+it("keeps stock data private while allowing public content and health probes", async () => {
   process.env.EODHD_PRIVATE_USE = "on";
   process.env.MARKETS_VIEWS = "on";
   process.env.AUTH = "on";
   universe.mockResolvedValue([{ ticker: "NVDA" }]);
-  for (const path of ["stocks", "company/NVDA", "etf", "heatmap", "insiders", "track-record"]) {
+  for (const path of ["stocks", "company/NVDA", "heatmap", "insiders", "track-record"]) {
     const url = `https://example.com/en/${path}`;
     const blocked = await proxy(new NextRequest(url));
     expect(blocked.status, path).toBe(401);
@@ -60,7 +59,7 @@ it("keeps vendor-backed pages private while allowing public content and health p
     expect(owner.status, path).toBe(200);
     expect(owner.headers.get("x-robots-tag"), path).toBe("noindex");
   }
-  for (const path of ["/en", "/en/methodology", "/en/legal/terms", "/api/health", "/_next/static/test.js", "/favicon.svg"]) {
+  for (const path of ["/en", "/en/methodology", "/en/etf", "/en/legal/terms", "/api/health", "/_next/static/test.js", "/favicon.svg"]) {
     expect((await proxy(new NextRequest(`https://example.com${path}`))).status, path).toBe(200);
   }
 });
@@ -86,24 +85,25 @@ it("opens vendor-backed pages to Plus and trial customers, not to free customers
 });
 
 /** Per-route gate for each tier while EODHD_PRIVATE_USE and MARKETS_VIEWS are on. 200 opens, 401 refuses (plain client request). */
-const ROUTE_MATRIX: [string, Record<"anon" | "free" | "passive" | "plus" | "trial" | "owner", number>][] = [
-  ["dashboard", { anon: 200, free: 200, passive: 200, plus: 200, trial: 200, owner: 200 }],
-  ["stocks", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
-  ["company/NVDA", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
-  ["heatmap", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
-  ["track-record", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
-  ["insiders", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
-  ["screener", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
-  ["news", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
-  ["congress", { anon: 401, free: 401, passive: 401, plus: 200, trial: 200, owner: 200 }],
-  ["etf", { anon: 401, free: 401, passive: 200, plus: 200, trial: 200, owner: 200 }],
-  ["etf/fund/NYSEARCA%3ASPY/holdings", { anon: 401, free: 401, passive: 200, plus: 200, trial: 200, owner: 200 }],
-  ["indices", { anon: 401, free: 401, passive: 200, plus: 200, trial: 200, owner: 200 }],
-  ["economy", { anon: 401, free: 401, passive: 200, plus: 200, trial: 200, owner: 200 }],
-  ["calendar", { anon: 401, free: 401, passive: 200, plus: 200, trial: 200, owner: 200 }],
+const ROUTE_MATRIX: [string, Record<"anon" | "free" | "plus" | "trial" | "owner", number>][] = [
+  ["dashboard", { anon: 200, free: 200, plus: 200, trial: 200, owner: 200 }],
+  ["stocks", { anon: 401, free: 401, plus: 200, trial: 200, owner: 200 }],
+  ["company/NVDA", { anon: 401, free: 401, plus: 200, trial: 200, owner: 200 }],
+  ["heatmap", { anon: 401, free: 401, plus: 200, trial: 200, owner: 200 }],
+  ["track-record", { anon: 401, free: 401, plus: 200, trial: 200, owner: 200 }],
+  ["insiders", { anon: 401, free: 401, plus: 200, trial: 200, owner: 200 }],
+  ["screener", { anon: 401, free: 401, plus: 200, trial: 200, owner: 200 }],
+  ["news", { anon: 401, free: 401, plus: 200, trial: 200, owner: 200 }],
+  ["congress", { anon: 401, free: 401, plus: 200, trial: 200, owner: 200 }],
+  ["etf", { anon: 200, free: 200, plus: 200, trial: 200, owner: 200 }],
+  ["etf/fund/NYSEARCA%3ASPY", { anon: 200, free: 200, plus: 200, trial: 200, owner: 200 }],
+  ["etf/fund/NYSEARCA%3ASPY/holdings", { anon: 200, free: 200, plus: 200, trial: 200, owner: 200 }],
+  ["indices", { anon: 200, free: 200, plus: 200, trial: 200, owner: 200 }],
+  ["economy", { anon: 200, free: 200, plus: 200, trial: 200, owner: 200 }],
+  ["calendar", { anon: 200, free: 200, plus: 200, trial: 200, owner: 200 }],
 ];
 
-it.each(ROUTE_MATRIX)("gates /%s per tier: free and Passive never reach stock routes", async (path, expected) => {
+it.each(ROUTE_MATRIX)("gates /%s by plan", async (path, expected) => {
   process.env.EODHD_PRIVATE_USE = "on";
   process.env.MARKETS_VIEWS = "on";
   process.env.AUTH = "on";
@@ -120,12 +120,12 @@ it.each(ROUTE_MATRIX)("gates /%s per tier: free and Passive never reach stock ro
   resetRateLimits();
 });
 
-it("sends a signed-in Passive browser from a stock page to the Plus preview, and an anonymous one to sign-in", async () => {
+it("sends a signed-in Free browser from a stock page to the Plus preview, and an anonymous one to sign-in", async () => {
   process.env.EODHD_PRIVATE_USE = "on";
   process.env.AUTH = "on";
-  const passive = await proxy(new NextRequest("https://example.com/en/stocks", { headers: { ...browserDoc, cookie: "__Host-ib_session=passive" } }));
-  expect(passive.status).toBe(307);
-  expect(passive.headers.get("location")).toBe("https://example.com/en/opens-soon?page=stocks");
+  const free = await proxy(new NextRequest("https://example.com/en/stocks", { headers: { ...browserDoc, cookie: "__Host-ib_session=free" } }));
+  expect(free.status).toBe(307);
+  expect(free.headers.get("location")).toBe("https://example.com/en/opens-soon?page=stocks");
   const anon = await proxy(new NextRequest("https://example.com/en/stocks", { headers: browserDoc }));
   expect(anon.headers.get("location")).toContain("/en/sign-in?mode=sign-in&next=");
 });
@@ -142,7 +142,7 @@ it.each(["on", "off"] as const)("private use %s: stock routes need Active or own
     process.env.VENDOR_DISPLAY_LICENSE = licence;
     for (const path of routes) {
       resetRateLimits();
-      for (const who of [undefined, "free", "passive"]) {
+      for (const who of [undefined, "free"]) {
         const cookie = who ? { cookie: `__Host-ib_session=${who}` } : undefined;
         const expected = who ? "/en/opens-soon" : "/en/sign-in";
         const documentResponse = await proxy(new NextRequest(`https://example.com/en/${path}`, { headers: new Headers({ ...browserDoc, ...cookie }) }));
@@ -161,17 +161,20 @@ it.each(["on", "off"] as const)("private use %s: stock routes need Active or own
   resetRateLimits();
 });
 
-it("keeps market routes private even when the flag is on", async () => {
-  const url = "https://example.com/en/indices";
-  process.env.MARKETS_VIEWS = "off";
-  expect((await proxy(new NextRequest(url))).status).toBe(404);
-  process.env.MARKETS_VIEWS = "on";
+it("opens public market pages when the flag is on and keeps their response headers", async () => {
   process.env.AUTH = "on";
-  expect((await proxy(new NextRequest(url))).status).toBe(401);
-  const response = await proxy(new NextRequest(url, { headers: ownerCookie }));
-  expect(response.status).toBe(200);
-  expect(response.headers.get("x-robots-tag")).toBe("noindex");
-  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  for (const path of ["indices", "economy", "calendar"]) {
+    const url = `https://example.com/en/${path}`;
+    for (const headers of [undefined, { cookie: "__Host-ib_session=free" }, ownerCookie]) {
+      process.env.MARKETS_VIEWS = "off";
+      expect((await proxy(new NextRequest(url, { headers }))).status, path).toBe(404);
+      process.env.MARKETS_VIEWS = "on";
+      const response = await proxy(new NextRequest(url, { headers }));
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get("x-robots-tag")).toBe("noindex");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+    }
+  }
 });
 
 it.each(["en", "sk"])('returns a permanent HTTP redirect from /scanner with filters (%s)', async (locale) => {
@@ -185,7 +188,7 @@ it.each(["en", "sk"])("redirects /%s/portfolio to the dashboard before the stock
   process.env.EODHD_PRIVATE_USE = "on";
   process.env.DATA_MODE = "db";
   process.env.AUTH = "on";
-  for (const who of ["anon", "free", "passive", "owner"]) {
+  for (const who of ["anon", "free", "owner"]) {
     const headers = new Headers({ ...browserDoc, ...(who === "anon" ? {} : { cookie: `__Host-ib_session=${who}` }) });
     const response = await proxy(new NextRequest(`https://example.com/${locale}/portfolio`, { headers }));
     expect(response.status, who).toBe(308);
@@ -209,33 +212,20 @@ it("keeps insiders available when its flag is on and markets are off", async () 
   expect((await proxy(new NextRequest("https://example.com/en/insiders", { headers: ownerCookie }))).status).toBe(404);
 });
 
-it("gates the owner ETF data tabs like market routes and leaves the public fund page open", async () => {
-  const tab = "https://example.com/en/etf/fund/NYSEARCA%3ASPY/holdings";
-  process.env.MARKETS_VIEWS = "off";
-  expect((await proxy(new NextRequest(tab))).status).toBe(404);
-  // The fund page is a paid ETF page: Passive and Active, never a visitor or a free account, licence or not.
-  process.env.AUTH = "on";
-  process.env.VENDOR_DISPLAY_LICENSE = "on";
-  expect((await proxy(new NextRequest("https://example.com/en/etf/fund/NYSEARCA%3ASPY"))).status).toBe(401);
-  expect((await proxy(new NextRequest("https://example.com/en/etf/fund/NYSEARCA%3ASPY", { headers: { cookie: "__Host-ib_session=free" } }))).status).toBe(401);
-  expect((await proxy(new NextRequest("https://example.com/en/etf/fund/NYSEARCA%3ASPY", { headers: { cookie: "__Host-ib_session=passive" } }))).status).toBe(200);
-  delete process.env.VENDOR_DISPLAY_LICENSE;
-  // Private use off with a display licence: a free account still cannot open a fund data tab.
-  process.env.MARKETS_VIEWS = "on";
-  process.env.EODHD_PRIVATE_USE = "off";
-  process.env.VENDOR_DISPLAY_LICENSE = "on";
-  expect((await proxy(new NextRequest(tab, { headers: { cookie: "__Host-ib_session=free" } }))).status).toBe(401);
-  expect((await proxy(new NextRequest(tab, { headers: { cookie: "__Host-ib_session=passive" } }))).status).toBe(200);
-  expect((await proxy(new NextRequest("https://example.com/en/indices", { headers: { cookie: "__Host-ib_session=free" } }))).status).toBe(200);
-  delete process.env.VENDOR_DISPLAY_LICENSE;
-  process.env.MARKETS_VIEWS = "off";
-  process.env.MARKETS_VIEWS = "on";
-  process.env.AUTH = "on";
-  expect((await proxy(new NextRequest(tab))).status).toBe(401);
-  const response = await proxy(new NextRequest(tab, { headers: ownerCookie }));
-  expect(response.status).toBe(200);
-  expect(response.headers.get("x-robots-tag")).toBe("noindex");
-  expect(response.headers.get("cache-control")).toBe("private, no-store");
+it("gates ETF data tabs with the markets flag and keeps fund pages open", async () => {
+  const fund = "https://example.com/en/etf/fund/NYSEARCA%3ASPY";
+  const tab = `${fund}/holdings`;
+  Object.assign(process.env, { DATA_MODE: "db", AUTH: "on", EODHD_PRIVATE_USE: "on" });
+  for (const headers of [undefined, { cookie: "__Host-ib_session=free" }, ownerCookie]) {
+    process.env.MARKETS_VIEWS = "off";
+    expect((await proxy(new NextRequest(tab, { headers }))).status).toBe(404);
+    expect((await proxy(new NextRequest(fund, { headers }))).status).toBe(200);
+    process.env.MARKETS_VIEWS = "on";
+    const response = await proxy(new NextRequest(tab, { headers }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-robots-tag")).toBe("noindex");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  }
 });
 
 it("owner pages need an owner session: anonymous browsers go to sign-in, signed-in customers get 404, clients get a plain 401", async () => {
@@ -288,7 +278,7 @@ it.each(["en", "sk"])("opens the %s sizing guide only for the owner, and only wi
   const browser = await proxy(new NextRequest(url, { headers: browserDoc }));
   expect(browser.status).toBe(303);
   expect(browser.headers.get("location")).toBe(`https://example.com/${locale}/sign-in?mode=sign-in&next=%2F${locale}%2Fsizing`);
-  for (const session of ["customer", "free", "passive", "plus", "trial"]) {
+  for (const session of ["customer", "free", "plus", "trial"]) {
     expect((await proxy(new NextRequest(url, { headers: { ...browserDoc, cookie: `__Host-ib_session=${session}` } }))).status, session).toBe(404);
   }
   const owner = await proxy(new NextRequest(url, { headers: ownerCookie }));
@@ -364,13 +354,18 @@ it("answers the owner's free preview with the status a free account gets", async
   process.env.MARKETS_VIEWS = "on";
   process.env.ADVICE_OUTPUT = "on";
   universe.mockResolvedValue([{ ticker: "NVDA" }]);
-  for (const path of ["stocks", "company/NVDA", "heatmap", "track-record", "etf", "etf/fund/vwce-xetra", "indices", "calendar"]) {
+  for (const path of ["stocks", "company/NVDA", "heatmap", "track-record"]) {
     const page = await proxy(new NextRequest(`https://example.com/en/${path}?view=free`, { headers: { ...ownerCookie, ...browserDoc } }));
     expect(page.status, path).toBe(307);
     expect(page.headers.get("location"), path).toBe(`https://example.com/en/opens-soon?page=${path.split("/")[0]}`);
     expect(page.headers.get("cache-control"), path).toBe("private, no-store");
     expect((await proxy(new NextRequest(`https://example.com/en/${path}?view=free`, { headers: { ...ownerCookie, rsc: "1" } }))).status, path).toBe(401);
     expect((await proxy(new NextRequest(`https://example.com/en/${path}`, { headers: { ...ownerCookie, ...browserDoc } }))).status, path).toBe(200);
+  }
+  for (const path of ["etf", "etf/fund/vwce-xetra", "indices", "economy", "calendar"]) {
+    for (const headers of [browserDoc, { rsc: "1" }]) {
+      expect((await proxy(new NextRequest(`https://example.com/en/${path}?view=free`, { headers: { ...ownerCookie, ...headers } }))).status, path).toBe(200);
+    }
   }
   const research = await proxy(new NextRequest("https://example.com/en/etf/track-record?view=free", { headers: { ...ownerCookie, ...browserDoc } }));
   expect(research.status).toBe(404);
@@ -518,6 +513,11 @@ it("serves a click after hover prefetches, and the document fallback once the ro
     expect((await load("methodology", routerFetch)).status).toBe(429);
     expect((await load("methodology", browserDoc)).status).toBe(200);
     expect((await load("methodology", browserDoc)).status).toBe(429);
+    resetRateLimits();
+    for (let request = 0; request < 4; request += 1) expect((await load("pricing", browserDoc)).status).toBe(200);
+    for (let request = 0; request < 6; request += 1) expect((await load("methodology", routerFetch)).status).toBe(200);
+    expect((await load("methodology", routerFetch)).status).toBe(429);
+    expect((await load("methodology", browserDoc)).status).toBe(200);
   } finally {
     delete process.env.RATE_LIMIT_PAGES_PER_MIN;
     resetRateLimits();
@@ -545,15 +545,16 @@ it.each(["/en", "/sk/methodology", "/en/company/ZZZZ", "/api/health", "/unknown-
   }
 });
 
-it.each(["en", "sk"])("gates each paid section for five viewer states (%s)", async (locale) => {
+it.each(["en", "sk"])("gates each market section for five viewer states (%s)", async (locale) => {
   process.env.AUTH = "on";
   process.env.EODHD_PRIVATE_USE = "on";
   process.env.MARKETS_VIEWS = "on";
   process.env.INSIDERS_PAGE = "on";
   for (const route of ["etf", "etf/track-record", "indices", "indices/GSPC", "economy", "calendar", "news", "congress", "insiders", "screener"]) {
     const url = `https://example.com/${locale}/${route}`;
-    expect((await proxy(new NextRequest(url))).status, `anon ${route}`).toBe(401);
-    expect((await proxy(new NextRequest(url, { headers: customerCookie }))).status, `free ${route}`).toBe(401);
+    const status = ["etf", "indices", "indices/GSPC", "economy", "calendar"].includes(route) ? 200 : 401;
+    expect((await proxy(new NextRequest(url))).status, `anon ${route}`).toBe(status);
+    expect((await proxy(new NextRequest(url, { headers: customerCookie }))).status, `free ${route}`).toBe(status);
     for (const who of ["owner", "plus", "trial"]) {
       const ownerResearch = route === "etf/track-record" && who !== "owner";
       expect((await proxy(new NextRequest(url, { headers: { cookie: `__Host-ib_session=${who}` } }))).status, `${who} ${route}`).toBe(ownerResearch ? 404 : 200);
@@ -568,27 +569,30 @@ it.each(["en", "sk"])("answers ETF pages with the page's own status before the s
   process.env.DATA_MODE = "fixture";
   process.env.EODHD_PRIVATE_USE = "off";
   delete process.env.AUTH;
-  for (const path of [...research, ...funds]) {
+  for (const path of research) {
     const sample = await proxy(new NextRequest(`https://example.com/${locale}/${path}`, { headers: browserDoc }));
     expect(sample.status, `sample ${path}`).toBe(404);
     expect(sample.headers.get("cache-control"), path).toBe("private, no-store");
     expect(sample.headers.get("x-robots-tag"), path).toBe("noindex");
     expect(await sample.text(), path).toContain(`<html lang="${locale}">`);
   }
+  for (const path of funds) {
+    expect((await proxy(new NextRequest(`https://example.com/${locale}/${path}`, { headers: browserDoc }))).status, path).toBe(200);
+  }
   process.env.AUTH = "on";
   process.env.EODHD_PRIVATE_USE = "on";
   delete process.env.DATA_MODE;
   const as = (who: string, path: string) => proxy(new NextRequest(`https://example.com/${locale}/${path}`, { headers: { ...browserDoc, cookie: `__Host-ib_session=${who}` } }));
   for (const path of research) {
-    for (const who of ["free", "passive", "plus", "trial"]) expect((await as(who, path)).status, `${who} ${path}`).toBe(404);
+    for (const who of ["free", "plus", "trial"]) expect((await as(who, path)).status, `${who} ${path}`).toBe(404);
     expect((await as("owner", path)).status, `owner ${path}`).toBe(200);
     const anonymous = await proxy(new NextRequest(`https://example.com/${locale}/${path}`, { headers: browserDoc }));
     expect(anonymous.status, `anon ${path}`).toBe(307);
     expect(anonymous.headers.get("location"), path).toContain(`/${locale}/sign-in?mode=sign-in&next=`);
   }
   for (const path of funds) {
-    for (const who of ["passive", "plus", "trial", "owner"]) expect((await as(who, path)).status, `${who} ${path}`).toBe(200);
-    expect((await as("free", path)).status, `free ${path}`).toBe(307);
+    for (const who of ["free", "plus", "trial", "owner"]) expect((await as(who, path)).status, `${who} ${path}`).toBe(200);
+    expect((await proxy(new NextRequest(`https://example.com/${locale}/${path}`, { headers: browserDoc }))).status, `anon ${path}`).toBe(200);
   }
 });
 
@@ -679,6 +683,7 @@ it.each(["en", "sk"])("answers missing ETF keys, invalid tabs and excess holding
     ["etf/fund/NASDAQ%3AS021/overview", 200], ["etf/fund/MISSING/overview", 404], ["etf/fund/NASDAQ%3AS021/scores", 404],
     ["etf/fund/NASDAQ%3AS021/holdings", 200], ["etf/fund/NASDAQ%3AS021/holdings?page=3", 200], ["etf/fund/NASDAQ%3AS021/holdings?page=4", 404],
     ["etf/fund/NASDAQ%3AS021/holdings?page=5000", 404], ["etf/fund/NASDAQ%3AS021/holdings?page=abc", 200], ["etf/fund/NASDAQ%3AS021/overview?page=4", 200],
+    ["etf/%56wce", 200], ["etf/fund/NASDAQ%3AS021/%68oldings", 200], ["etf/fund/NASDAQ%3AS021/%68oldings?page=4", 404], ["etf/fund/NASDAQ%3AS021/holdings/extra", 404], ["etf/vwce/extra", 404], ["etf/track-record/extra", 404],
   ];
   for (const [path, status] of statuses) {
     resetRateLimits();
@@ -688,18 +693,35 @@ it.each(["en", "sk"])("answers missing ETF keys, invalid tabs and excess holding
   }
 });
 
-it("reads holdings for the status check only past the first page, and no fund row for a viewer without access", async () => {
+it("reads holdings for the status check only past the first page and checks missing public fund keys", async () => {
   await entitledEtf("en/etf/fund/NASDAQ%3AS021/holdings");
   await entitledEtf("en/etf/fund/NASDAQ%3AS021/overview?page=2");
-  expect(etf.view).not.toHaveBeenCalled();
-  await entitledEtf("en/etf/fund/NASDAQ%3AS021/holdings?page=2", "passive");
-  expect(etf.view).toHaveBeenCalledTimes(1);
+  expect(etf.holdings).not.toHaveBeenCalled();
+  await entitledEtf("en/etf/fund/NASDAQ%3AS021/holdings?page=2", "free");
+  expect(etf.holdings).toHaveBeenCalledExactlyOnceWith("NASDAQ:S021");
   etf.fund.mockClear();
   etf.fund.mockResolvedValue(null);
-  expect((await entitledEtf("en/etf/fund/MISSING", "free")).status).toBe(307);
+  expect((await entitledEtf("en/etf/fund/MISSING", "free")).status).toBe(404);
   expect((await entitledEtf("en/etf/MISSING", "plus")).status).toBe(404);
-  expect(etf.fund).not.toHaveBeenCalled();
+  expect(etf.fund).toHaveBeenCalledExactlyOnceWith("MISSING", null);
   expect(etf.pick).not.toHaveBeenCalled();
+});
+
+it.each(["on", "off"] as const)("reads nothing stored for denied or unmatched ETF routes, markets %s", async (markets) => {
+  const key = "NASDAQ%3AS021";
+  const unmatched = [`etf/fund/${key}/holdings/extra?page=2`, `etf/fund/${key}/%68oldings/extra?page=2`, `etf/fund/${key}/scores?page=2`, `etf/%66und/${key}/holdings?page=2`, "etf/fund/bad%20key/holdings?page=2", "etf/fund/%E0", "etf/VWCE/extra", "etf/track-record/extra", "etf/not%20a%20symbol"];
+  const owned = ["etf/fund", "etf/%66und", "etf/VWCE", "etf/%56WCE"];
+  const load = (path: string, who: string) => {
+    resetRateLimits();
+    Object.assign(process.env, { DATA_MODE: "db", AUTH: "on", EODHD_PRIVATE_USE: "on", MARKETS_VIEWS: markets });
+    return proxy(new NextRequest(`https://example.com/en/${path}`, { headers: { ...browserDoc, cookie: `__Host-ib_session=${who}` } }));
+  };
+  for (const path of unmatched) for (const who of ["free", "plus", "owner"]) expect((await load(path, who)).status, `${who} ${path}`).toBe(404);
+  for (const path of owned) for (const who of ["free", "plus", "trial"]) expect((await load(path, who)).status, `${who} ${path}`).toBe(404);
+  if (markets === "off") for (const who of ["free", "plus", "owner"]) expect((await load(`etf/fund/${key}/%68oldings?page=2`, who)).status, who).toBe(404);
+  for (const read of [etf.fund, etf.pick, etf.holdings]) expect(read).not.toHaveBeenCalled();
+  expect((await load("etf/fund", "owner")).status).toBe(200);
+  expect(etf.pick).toHaveBeenCalledExactlyOnceWith("FUND");
 });
 
 it("does not turn a failed ETF read into a 404", async () => {
@@ -725,7 +747,7 @@ it.each(["on", "off"] as const)("stored data, markets %s: owner-only and switche
   const load = (path: string, who?: string) => proxy(new NextRequest(`https://example.com/en/${path}`, { headers: { ...browserDoc, ...(who ? { cookie: `__Host-ib_session=${who}` } : {}) } }));
   for (const path of ["etf/VWCE", "etf/track-record", "sizing", "owner-allocation"]) {
     expect((await load(path)).headers.get("location"), path).toBe(`https://example.com/en/sign-in?mode=sign-in&next=${encodeURIComponent(`/en/${path}`)}`);
-    for (const who of ["free", "passive", "plus"]) {
+    for (const who of ["free", "plus"]) {
       resetRateLimits();
       const response = await load(path, who);
       expect(response.status, `${who} ${path}`).toBe(404);
@@ -739,10 +761,12 @@ it.each(["on", "off"] as const)("stored data, markets %s: owner-only and switche
     resetRateLimits();
     const visitor = await load(path);
     const free = await load(path, "free");
-    expect([visitor.status, free.status], path).toEqual(markets === "on" ? [307, 307] : [404, 404]);
-    expect(free.headers.get("location"), path).toBe(markets === "on" ? `https://example.com/en/opens-soon?page=${section}` : null);
+    const locked = markets === "on" && section === "news";
+    const expected = markets === "off" ? 404 : locked ? 307 : 200;
+    expect([visitor.status, free.status], path).toEqual([expected, expected]);
+    expect(free.headers.get("location"), path).toBe(locked ? `https://example.com/en/opens-soon?page=${section}` : null);
   }
   for (const page of ["calendar", "indices", "news"]) expect((await load(`plus-preview?page=${page}`)).status, page).toBe(markets === "on" ? 200 : 404);
   for (const page of ["etf", "etf/track-record", "stocks"]) expect((await load(`plus-preview?page=${encodeURIComponent(page)}`)).status, page).toBe(200);
-  expect((await load("etf", "free")).headers.get("location")).toBe("https://example.com/en/opens-soon?page=etf");
+  expect((await load("etf", "free")).status).toBe(200);
 });

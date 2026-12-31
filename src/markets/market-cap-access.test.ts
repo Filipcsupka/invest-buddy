@@ -11,7 +11,6 @@ const owner: Viewer = { tier: "admin", preview: false, owner: true, userId: "1" 
 const others: [string, Viewer][] = [
   ["Plus", { tier: "paid", preview: false, userId: "2", plan: "plus" }],
   ["trial", { tier: "paid", preview: false, userId: "3", plan: "trial" }],
-  ["Passive", { tier: "free", preview: false, userId: "4", plan: "passive" }],
   ["free", { tier: "free", preview: false, userId: "5", plan: "free" }],
   ["anonymous", { tier: "paid", preview: false }],
   ["owner preview", { ...owner, tier: "free", preview: true }],

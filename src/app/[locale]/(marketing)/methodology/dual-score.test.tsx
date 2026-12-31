@@ -8,7 +8,7 @@ describe("dual score methodology", () => {
     expect(html).toContain("6/10");
     expect(html).toContain("8/10");
     expect(html).toContain("5/10");
-    expect(html).toContain(locale === "en" ? "Evidence coverage is separate" : "Dostupnosť údajov sa uvádza samostatne");
+    expect(html).toContain(locale === "en" ? "Evidence coverage is shown separately" : "Dostupnosť údajov sa uvádza samostatne");
     expect(html).toContain(locale === "en" ? "Copying an old source does not renew a claim" : "Opätovným prevzatím starého zdroja sa platnosť údaja neobnoví");
     expect(html).toContain(locale === "en" ? "AI opinion awards no points" : "Názor AI neprináša žiadne body");
     expect(html).toContain(locale === "en" ? "volume accumulation proxy" : "akumulácia podľa objemu");

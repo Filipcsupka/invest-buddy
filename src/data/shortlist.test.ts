@@ -3,6 +3,7 @@ import { ruleGroups } from "@/i18n/rules";
 import type { StoreRow } from "./store";
 import type { Viewer } from "@/viewer/viewer";
 import { evidencedPoints, modelHoldings, readModelPortfolio, quoteCurrency, shortlistAccess, shortlistInputs, shortlistTopN, shortlistViewEnabled } from "./shortlist";
+import { buildShortlist } from "@/engine/shortlist";
 
 const hits = (...met: string[]) => ruleGroups.flatMap((group) => group.rules).map((rule) => ({ id: rule.id, label: rule.id, detail: "", points: rule.points, matched: met.includes(rule.id), unknown: rule.id === "catalyst" }));
 const setupHits = hits("revenue-acceleration", "earnings", "above-ma", "uptrend", "green-volume", "dip");
@@ -21,7 +22,6 @@ describe("shortlist access", () => {
   const plus: Viewer = { tier: "paid", preview: false, owner: false, userId: "u1", plan: "plus" };
   const trial: Viewer = { tier: "paid", preview: false, owner: false, userId: "u2", plan: "trial" };
   const freeCustomer: Viewer = { tier: "free", preview: false, owner: false, userId: "u3", plan: "free" };
-  const passive: Viewer = { tier: "free", preview: false, owner: false, userId: "u5", plan: "passive" };
   // PAYWALL off: an anonymous visitor and a signed-in free customer both resolve to the "paid" soft tier.
   const anonymousSoft: Viewer = { tier: "paid", preview: false };
   const freeSoft: Viewer = { tier: "paid", preview: false, owner: false, userId: "u4", plan: "free" };
@@ -29,7 +29,7 @@ describe("shortlist access", () => {
     for (const viewer of [owner, plus, trial]) expect(shortlistAccess(viewer, {})).toBe("full");
   });
   it("locks it for free customers and for anonymous visitors while PAYWALL is off", () => {
-    for (const viewer of [freeCustomer, passive, anonymousSoft, freeSoft, { tier: "free", preview: false } as Viewer]) expect(shortlistAccess(viewer, {})).toBe("locked");
+    for (const viewer of [freeCustomer, anonymousSoft, freeSoft, { tier: "free", preview: false } as Viewer]) expect(shortlistAccess(viewer, {})).toBe("locked");
   });
   it("hides it for everyone with SHORTLIST_VIEW off", () => {
     for (const viewer of [owner, plus, anonymousSoft]) expect(shortlistAccess(viewer, { SHORTLIST_VIEW: "off" })).toBe("hidden");
@@ -62,6 +62,14 @@ describe("shortlist inputs", () => {
     label.instrument.sector = "Biotech";
     const inputs = shortlistInputs([row("CHIP"), label, row("NONE")], "2026-11-10", facts, new Map());
     expect(inputs.map((input) => [input.ticker, input.theme])).toEqual([["CHIP", "ai-semis"], ["BIO", "healthcare"], ["NONE", "unknown"]]);
+  });
+
+  it("passes the list membership through to the shortlist ranking", () => {
+    const extended = row("AEXT");
+    extended.instrument.list = "extended";
+    const inputs = shortlistInputs([extended, row("ZCORE")], "2026-11-10", new Map(), new Map());
+    expect(inputs.map((input) => input.collectOnly)).toEqual([true, false]);
+    expect(buildShortlist("2026-11-10", inputs).kept.map((entry) => entry.ticker)).toEqual(["ZCORE", "AEXT"]);
   });
 });
 

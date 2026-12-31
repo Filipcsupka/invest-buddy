@@ -180,7 +180,7 @@ Run the command from the repo root. The Keychain item is readable from a login s
 
 ## Cost and limits
 
-### Change gate and monthly budget
+### Change gate
 
 Run `npm run watch` to poll EDGAR submissions. It records each CIK and accession once, using the collector's four requests per second SEC limiter. Run `npm run detect -- --output /work/gate.json` after collection, then pass the file to both `run-extract.mjs --symbols-file /work/gate.json` and `run-judge.mjs --symbols-file /work/gate.json`. An empty `symbols` array ends both AI steps without a model call. Failed extractions and unknown symbols keep their database gate pending; symbols with ended universe membership are skipped. In the capacity drain, unchanged-input skips suppress the final failure exit; ended-member skips do not. A full manual review uses `--force`.
 

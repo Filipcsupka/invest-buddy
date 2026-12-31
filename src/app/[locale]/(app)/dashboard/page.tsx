@@ -13,7 +13,7 @@ import { MacroEvents } from "@/components/macro-events";
 import { storedMacroEvents } from "@/data/macro-calendar-store";
 import { DataStatus } from "@/components/data-status";
 import { getViewer } from "@/viewer/get-viewer";
-import { canOpenFunds, canSeeStockData, investorPath, vendorLicensed, type Viewer } from "@/viewer/viewer";
+import { canOpenFunds, canSeeStockData, investorPath, type Viewer } from "@/viewer/viewer";
 import { marketsViewable } from "@/markets/gate";
 import { InvestorPaths } from "@/components/dashboard/investor-paths";
 import { PlanRow } from "@/components/dashboard/plan-row";
@@ -50,8 +50,8 @@ function pathBlock(locale: Locale, viewer: Viewer, stockAccess: boolean) {
   const path = investorPath(viewer);
   if (!path) return null;
   const indices = marketsViewable(viewer, process.env, "indices");
-  const cards = pathCards({ path, signedIn: Boolean(viewer.userId) && !viewer.preview, access: { active: stockAccess, passive: canOpenFunds(viewer), overview: true }, overviewHref: indices ? PATH_HREF.overview : PATH_HREF.overviewFallback });
-  return <InvestorPaths locale={locale} cards={cards} signedIn={Boolean(viewer.userId) && !viewer.preview} licensed={vendorLicensed()} />;
+  const cards = pathCards({ path, signedIn: Boolean(viewer.userId) && !viewer.preview, access: { active: stockAccess, overview: true }, overviewHref: indices ? PATH_HREF.overview : PATH_HREF.overviewFallback });
+  return <InvestorPaths locale={locale} cards={cards} signedIn={Boolean(viewer.userId) && !viewer.preview} />;
 }
 
 const etfData = (viewer: Viewer) => canOpenFunds(viewer) ? Promise.all([latestEtfBandChanges(), etfTopRated(SCORE_STRIP_LIMIT)]).then(([bands, top]) => ({ bands, top })) : Promise.resolve(null);
@@ -68,17 +68,18 @@ async function Dashboard({ params }: LocaleParams) {
   const stockAccess = dashboardStockAccess(viewer);
   if (!stockAccess) {
     // No stock access: the paths, the public US macro calendar and the disclosure. No score, price or portfolio read happens.
-    const [macroSchedule, etf] = await Promise.all([storedMacroEvents(new Date().toISOString().slice(0, 10)), etfData(viewer)]);
+    const macroRead = storedMacroEvents(new Date().toISOString().slice(0, 10));
     if (!viewer.userId || viewer.preview) return <div className={appPageClass}>
       <AppPageHead title={m.dashboard.title} lede={m.meta.dashboardVisitorDescription} actions={<IntentLink className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</IntentLink>} />
       <div className={`${styles.board} ${styles.visitor}`} data-visitor-board="">
         <ScannerSample locale={locale} />
-        <MacroEvents locale={locale} schedule={macroSchedule} />
+        <MacroEvents locale={locale} schedule={await macroRead} />
         <SecFacts locale={locale} embedded />
         <PlanRow locale={locale} />
       </div>
       <HeadDisclosure text={m.common.operatorDisclosure} />
     </div>;
+    const [macroSchedule, etf] = await Promise.all([macroRead, etfData(viewer)]);
     return <div className={appPageClass}>
       <AppPageHead title={m.dashboard.title} actions={<IntentLink className="button secondary" href={`/${locale}/methodology`}>{m.nav.methodology}</IntentLink>} />
       {pathBlock(locale, viewer, false)}

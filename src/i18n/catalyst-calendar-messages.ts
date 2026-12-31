@@ -3,7 +3,7 @@ import type { Locale } from "./index";
 /** Copy for the company page calendar. Kept apart from messages.ts so parallel branches do not collide. Dates only, no action wording (docs/wording-gate.md). */
 const en = {
   title: "Upcoming dates",
-  note: "Scheduled dates only. Scores do not change because of them.",
+  note: "Scheduled dates only. They do not affect scores.",
   earnings: "Earnings report",
   timeOfDay: { "pre-market": "before the market opens", "post-market": "after the market closes" },
   today: "today",

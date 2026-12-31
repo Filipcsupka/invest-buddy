@@ -40,6 +40,13 @@ function tone(metric: HeatMetric, value: number | null): string {
   return priceTone(metric, value);
 }
 
+async function treemapSizing(tickers: readonly string[]) {
+  const caps = await ownerMarketCaps(tickers);
+  if ([...caps.values()].some((cap) => cap > 0)) return { caps, revenues: new Map<string, number>(), sizing: "marketCap" as const };
+  const revenues = await annualRevenues(tickers);
+  return { caps, revenues, sizing: revenues.size ? "revenue" as const : "equal" as const };
+}
+
 async function Heatmap({ params, searchParams }: Props) {
   await requireStockData();
   const locale = await resolveLocale(params);
@@ -51,12 +58,10 @@ async function Heatmap({ params, searchParams }: Props) {
   const [data, portfolio] = await Promise.all([latestScores(), latestPortfolio()]);
   const tickers = data.rows.map((row) => row.instrument.ticker);
   const held = new Set(portfolio?.weights.filter((row) => row.weightPercent > 0).map((row) => row.symbol.toUpperCase()) ?? []);
-  const [signals, caps, revenues] = await Promise.all([
+  const [signals, { caps, revenues, sizing }] = await Promise.all([
     currentSignals(data.lastUpdated ?? data.rows[0]?.result.asOf ?? "", tickers, [...held]),
-    ownerMarketCaps(tickers),
-    annualRevenues(tickers),
+    treemapSizing(tickers),
   ]);
-  const sizing = caps.size ? "marketCap" : revenues.size ? "revenue" : "equal";
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
   const sectors = aggregateSectors(data.rows, metric);
   const session = data.rows.map((row) => row.result.asOf).sort().at(-1) ?? "";

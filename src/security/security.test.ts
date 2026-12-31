@@ -115,7 +115,22 @@ it("keeps the document limit at the page allowance and spends nothing on a refus
   const refused = rateLimit(req("/en/pricing", { ...address, ...router }), 0);
   expect(refused?.status).toBe(429);
   expect(Number(refused?.headers.get("retry-after"))).toBe(6);
-  expect(rateLimit(req("/en/pricing", { ...address, ...router }), 6_000)).toBeUndefined();
+  expect(rateLimit(req("/en/pricing", { ...address, ...router }), 12_000)).toBeUndefined();
+});
+
+it.each([[20, 2], [120, 12]])("leaves a mixed burst enough of the aggregate to serve the click as a document: allowance %i keeps %i", (allowance, headroom) => {
+  process.env.RATE_LIMIT_PAGES_PER_MIN = String(allowance);
+  for (const documents of [0, headroom, allowance / 2, allowance - headroom, allowance - 1]) {
+    const address = { "x-forwarded-for": `7.7.8.${documents}` };
+    for (let i = 0; i < documents; i += 1) expect(rateLimit(req("/en/pricing", { ...address, ...document }), 0)).toBeUndefined();
+    let prefetches = 0;
+    while (!rateLimit(req("/en/stocks", { ...address, ...router }), 0)) prefetches += 1;
+    const left = Math.min(headroom, allowance - documents);
+    expect(prefetches, `${documents} documents`).toBe(allowance + headroom - documents - left);
+    expect(rateLimit(req("/en/stocks", { ...address, ...router }), 0)?.status).toBe(429);
+    for (let i = 0; i < left; i += 1) expect(rateLimit(req("/en/stocks", { ...address, ...document }), 0), `${documents} documents, click ${i}`).toBeUndefined();
+    expect(rateLimit(req("/en/stocks", { ...address, ...document }), 0)?.status).toBe(429);
+  }
 });
 
 it("counts API calls apart from the page budget", () => {

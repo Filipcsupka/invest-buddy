@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PASSIVE_PRICE, PLUS_PRICE, formatEur } from "@/app/[locale]/pricing/plans";
+import { PLUS_PRICE, formatEur } from "@/app/[locale]/pricing/plans";
 import { dualWords } from "@/i18n/dual-score";
 import { getMessages } from "@/i18n";
 import { getPathMessages } from "@/i18n/path-messages";
@@ -24,15 +24,15 @@ describe.each(["en", "sk"] as const)("home below the hero (%s)", (locale) => {
     expect(ids).toEqual(["welcome-title", "story-title", "facts-title", "record-title", "plans-title", "faq-title", "join-title"]);
   });
 
-  it("lists the three plans with the pricing page prices and a link to pricing", () => {
+  it("lists the two plans with the pricing page prices and a link to pricing", () => {
     const plans = html.match(/<section[^>]*id="plans"[\s\S]*?<\/section>/)?.[0] ?? "";
     const paths = getPathMessages(locale).paths;
-    expect([...plans.matchAll(/<li data-plan="([^"]+)"/g)].map((match) => match[1])).toEqual(["overview", "passive", "active"]);
-    for (const id of ["overview", "passive", "active"] as const) {
+    expect([...plans.matchAll(/<li data-plan="([^"]+)"/g)].map((match) => match[1])).toEqual(["overview", "active"]);
+    for (const id of ["overview", "active"] as const) {
       expect(text(plans)).toContain(paths[id].plan);
       expect(text(plans)).toContain(paths[id].body);
     }
-    for (const price of [PASSIVE_PRICE, PLUS_PRICE]) {
+    for (const price of [PLUS_PRICE]) {
       expect(text(plans)).toContain(text(formatEur(locale, price.monthlyEur)));
       expect(text(plans)).toContain(text(formatEur(locale, price.yearlyEur)));
     }

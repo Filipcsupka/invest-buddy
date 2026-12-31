@@ -5,7 +5,7 @@ import { getPathMessages } from "@/i18n/path-messages";
 import { PLAN_PRICES, formatEur } from "@/app/[locale]/pricing/plans";
 import styles from "./plan-row.module.css";
 
-const plans = ["overview", "passive", "active"] as const;
+const plans = ["overview", "active"] as const;
 
 export function PlanRow({ locale }: { locale: Locale }) {
   const t = getPathMessages(locale);

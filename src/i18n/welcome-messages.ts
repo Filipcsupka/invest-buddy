@@ -8,7 +8,7 @@ import type { Locale } from "./index";
 const en = {
   hero: {
     title: "See how every score is built.",
-    lede: "One published rule set, applied the same way to every stock and shown to every visitor. Each score lists the rules it met, the rules it missed and the data behind them.",
+    lede: "One published rule set applies the same way to every stock, and every visitor can read it. Each score lists the rules met and missed, and the data behind them.",
     primary: "Create free account",
     secondary: "Read the method",
     signedIn: "Open the dashboard",
@@ -28,15 +28,15 @@ const en = {
     pass: "Met",
     fail: "Missed",
     none: "No data",
-    result: "{ticker} scores {data}/10 on Company data and {technical}/10 on the Technical score, so this sample shows {state}. The missed rules stay on the page. Live pages also apply the entry checks.",
+    result: "{ticker} scores {data}/10 on Company data and {technical}/10 on the Technical score, so this sample shows {state}. The missed rules are listed too. Live pages also apply the entry checks.",
     method: "Read every threshold",
   },
   areas: { items: { stocks: { title: "Stocks" } } },
   tiers: {
     freeTitle: "Free",
     freePrice: "No card needed",
-    free: ["The method, with every rule and threshold", "Dates of US data releases and Fed decisions on the dashboard", "Saved preferences in your account", "Index and economy views, once the data licence allows"],
-    plusStatus: "Opens when the data licence and billing are ready.",
+    free: ["ETF ratings and fund pages", "Indices, the economy page and the calendar", "The method, with every rule and threshold", "Dates of US data releases and Fed decisions on the dashboard", "Saved preferences in your account"],
+    plusStatus: "Opens when billing is ready.",
   },
   sticky: "Create free account",
 };
@@ -45,7 +45,7 @@ export type WelcomeMessages = typeof en;
 
 const sk: WelcomeMessages = {
   hero: {
-    title: "Pozrite sa, ako vzniká každé skóre",
+    title: "Pozrite sa, ako vzniká každé skóre.",
     lede: "Zverejnené pravidlá platia pre každú akciu rovnako a vidí ich každý návštevník. Pri každej akcii zistíte, ktoré pravidlá spĺňa, ktoré nie a z akých údajov skóre vychádza.",
     primary: "Vytvoriť bezplatný účet",
     secondary: "Prečítať metodiku",
@@ -66,15 +66,15 @@ const sk: WelcomeMessages = {
     pass: "Splnené",
     fail: "Nesplnené",
     none: "Bez údajov",
-    result: "{ticker} má {data}/10 za Údaje o firme a {technical}/10 za Technické skóre, preto táto ukážka ukazuje stav „{state}“. Na stránke vidíte aj nesplnené pravidlá. Stránky so skutočnými údajmi uplatňujú aj vstupné kontroly.",
+    result: "{ticker} má {data}/10 za Údaje o firme a {technical}/10 za Technické skóre, preto má v ukážke stav „{state}“. Na stránke vidíte aj nesplnené pravidlá. Stránky so skutočnými údajmi uplatňujú aj vstupné kontroly.",
     method: "Pozrieť všetky prahové hodnoty",
   },
   areas: { items: { stocks: { title: "Akcie" } } },
   tiers: {
     freeTitle: "Zadarmo",
     freePrice: "Bez platobnej karty",
-    free: ["Metodika so všetkými pravidlami a prahovými hodnotami", "Termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad", "Uložené nastavenia vo vašom účte", "Indexy a stránka Ekonomika, keď to umožní licencia na údaje"],
-    plusStatus: "Spustíme, keď budeme mať licenciu na údaje a pripravené platby.",
+    free: ["Hodnotenie ETF a stránky fondov", "Indexy, stránka Ekonomika a kalendár", "Metodika so všetkými pravidlami a prahovými hodnotami", "Termíny zverejnenia amerických údajov a rozhodnutí Fedu na stránke Prehľad", "Uložené nastavenia vo vašom účte"],
+    plusStatus: "Spustíme, keď budú pripravené platby.",
   },
   sticky: "Vytvoriť bezplatný účet",
 };

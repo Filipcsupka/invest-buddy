@@ -1,20 +1,30 @@
-import { afterEach, expect, it } from "vitest";
-import { recordSignalLabel } from "./record-signal";
+import { describe, expect, it } from "vitest";
+import { recordSignalDisplay } from "./record-signal";
 
-const originalAdvice = process.env.ADVICE_OUTPUT;
-afterEach(() => { if (originalAdvice === undefined) delete process.env.ADVICE_OUTPUT; else process.env.ADVICE_OUTPUT = originalAdvice; });
+const recordedEvent = { en: "Recorded rule event", sk: "Zaznamenaná udalosť podľa pravidiel" };
 
-it("localizes score and judge record codes", () => {
-  process.env.ADVICE_OUTPUT = "on";
-  expect(recordSignalLabel("sk", { tier: "BROKEN", state: "Criteria broken" })).toBe("Kritériá porušené");
-  expect(recordSignalLabel("sk", { tier: "ADD_THIRD", state: "ADD" })).toBe("Kúpiť · 1/3");
-  expect(recordSignalLabel("en", { tier: "ADD_HALF", state: "HIGH_CONVICTION_ADD" })).toBe("Buy · 1/2");
-  expect(recordSignalLabel("en", { tier: "SETUP", state: "Setup met (>=18)" })).toBe("Conditions met");
-});
+const rows = [
+  ["judge", "START_POSITION", "buy", "Buy", "Kúpiť"],
+  ["judge", "ADD", "buy", "Buy", "Kúpiť"],
+  ["judge", "HIGH_CONVICTION_ADD", "buy", "Buy", "Kúpiť"],
+  ["judge", "THESIS_BROKEN", "thesis-broken", "Thesis broken", "Téza neplatí"],
+  ["score", "Setup met (>=18)", "buy", "Buy", "Kúpiť"],
+  ["score", "Criteria broken", "thesis-broken", "Thesis broken", "Téza neplatí"],
+  ["judge", "REDUCE", undefined, recordedEvent.en, recordedEvent.sk],
+  ["score", "Watch", undefined, recordedEvent.en, recordedEvent.sk],
+] as const;
 
-it("shows rule states without action or tier labels when advice is off", () => {
-  process.env.ADVICE_OUTPUT = "off";
-  expect(recordSignalLabel("en", { tier: "ADD_THIRD", state: "ADD" })).toBe("Recorded rule event");
-  expect(recordSignalLabel("sk", { tier: "STARTER", state: "START_POSITION" })).toBe("Zaznamenaná udalosť podľa pravidiel");
-  expect(recordSignalLabel("en", { tier: "SETUP", state: "Setup met (>=18)" })).toBe("Conditions met");
+describe.each(["en", "sk"] as const)("stored record states in %s", (locale) => {
+  it.each(rows)("maps %s state %s with advice on and off", (source, state, verdict, en, sk) => {
+    const signal = { source, state };
+    const label = locale === "en" ? en : sk;
+    expect(recordSignalDisplay(locale, signal, true)).toEqual({ verdict, label });
+
+    const withoutAdvice = source === "judge" ? recordedEvent[locale]
+      : verdict === "buy" ? (locale === "en" ? "Conditions met" : "Podmienky splnené") : label;
+    expect(recordSignalDisplay(locale, signal, false)).toEqual({
+      verdict: source === "judge" ? undefined : verdict,
+      label: withoutAdvice,
+    });
+  });
 });

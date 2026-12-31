@@ -73,7 +73,7 @@ describe("DataStatus block", () => {
 
   it("notes the guard when coverage is limited and omits the analyst count", () => {
     const html = renderToStaticMarkup(<DataStatus locale="en" lastUpdated={null} stale={false} detail={{ datasets: dates, coverage: coverageOf(5, 9, 12), now: NOW }} />);
-    expect(html).toContain(`Below the ${COVERAGE_GUARD_PERCENT}% coverage guard`);
+    expect(html).toContain(`Data covers less than ${COVERAGE_GUARD_PERCENT}% of the points`);
     expect(html.toLowerCase()).not.toContain("analyst");
   });
 
